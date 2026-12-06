@@ -20,6 +20,10 @@ const KEEP = [
   'tower:type', 'tower:construction', 'barrier', 'power', 'amenity', 'tourism', 'historic', 'information', 'waterway',
   'surface', 'name', 'sport', 'leisure', 'colour', 'aerialway', 'bridge', 'tunnel', 'width', 'lanes', 'denotation',
   'oneway', 'junction', 'building:part', 'min_height', 'roof:height', 'layer', 'railway', 'ref', 'water', 'wildlife',
+  // peaks need their height (Rio's Sugarloaf, Corcovado), lifeguard posts are emergency=lifeguard, the lagoon is water=lagoon
+  'ele', 'emergency', 'lifeguard',
+  // bridge types, surveyed tree species, landmark ids (London)
+  'bridge:structure', 'species', 'genus', 'roof:levels', 'wikidata',
 ];
 // land cover and roadside features the renderer uses beyond forests/buildings
 const EXTRA = [
@@ -144,7 +148,9 @@ for (const { id } of index) {
     for (const el of tall) seen.set(el.type + el.id, el);
     process.stdout.write(` +${tall.length} tall`);
   }
-  const out = compact([...seen.values()]);
+  // sports-ground floodlight masts (man_made=mast, tower:type=lighting: 108 around Rio's pitches) are not antennas,
+  // and the engine draws every mast as a transmitter tower
+  const out = compact([...seen.values()].filter((el) => !(el.tags?.man_made === 'mast' && el.tags?.['tower:type'] === 'lighting')));
   const json = JSON.stringify(out);
   writeFileSync(`public/osm/${id}.json`, json);
   const count = (f) => out.filter(f).length;

@@ -243,6 +243,19 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   nodes take their own single tile. Where: `Terrain.visit`, `FINE_Z`, `loadTexture`.
 - **`sanitize` cannot eat retaining walls.** Its cliff limit is `max(150 m, 4 pixels)`, far above any wall, so the
   1 m detail is safe at every zoom; it now skips NaN "no data" pixels. Where: `elevation.ts` `sanitize`.
+- **Terrarium z15 tiles are not a city DEM (Rio).** Voids come as whole squares of one constant height (the Lagoa read 85,
+  38 and 97 m in different squares, the sea +4 to +20 m) and roofs of 30 to 100 m towers stay in, so a flat beach avenue
+  had 20 to 37 m bumps. Fix: `scripts/dem-bare-earth.py` (Copernicus GLO-30, hydro-flattened, minus smoothed OSM building
+  heights x 1.3 and canopy x 0.6, land floor 3 m because the terrain shader paints ground under ~1.6 m as water), baked
+  with `bake-dem.py` into local z15 tiles. Check a new flat city with a profile print before shooting anything.
+- **Overpass can answer 200 with half a result.** A `remark` field (runtime or memory exceeded) means partial data.
+  `fetch-city-osm.mjs` rejects it, caches per box and retries; keep queries small (split by group).
+- **Sports-ground floodlights tagged `man_made=mast` + `tower:type=lighting` draw as transmitter towers.** `bake-osm.mjs`
+  drops them (108 in Rio).
+- **`bake-routes.mjs` used to wipe hand-added `tunnels`, `cuts`, `underpasses`, `leadIn`.** It now copies them from the
+  existing route file.
+- **The sun is a fixed preset and not latitude-aware** (noon sun in the south, azimuth 185). Southern hemisphere routes
+  have the sun behind the rider heading north-wards; the terrain photo de-light direction is also hard-coded.
 
 - **Banff has no open lidar.** NRCan's HRDEM mosaics (1 m, 2 m) and the East Kootenay lidar item list Banff in their STAC
   bbox but hold no pixels there (the coverage edge is near 115.45 W / 51.15 N): a STAC hit is only the project envelope.
@@ -253,6 +266,21 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   forest route more than tripled the count (330,000 for Banff). Use `--corridor` to set the count.
 - **A route that rides a road twice (out and back) draws its ribbon twice.** Where the two passes are the same OSM way
   the asphalt z-fights; separate carriageways are fine. See `research/banff/structures.md`.
+
+- **London's first bake had no viaducts, no tree species and no skyline parts.** `KEEP` dropped `railway`,
+  `bridge:structure`, `species`, `genus` (the base query fetched trees and bridges but their tags were discarded at
+  compaction), and the bake's skyline query takes `way[building]` only, so far towers lose their `building:part`s.
+  Fix: `KEEP` gained those tags; `research/london/fetch-extras.mjs` fetches railways, `man_made=bridge`, leisure and
+  tall parts/relations in 16 route tiles and merges with `--add=`. Re-bake the base file after any `KEEP` change:
+  `--add=` cannot restore tags the first bake already dropped. Where: `scripts/bake-osm.mjs`.
+- **A city route can span several canopy-height tiles; the old crop script wrote only the largest.** Fix: reproject
+  every tile into one UTM grid and take the max. Where: `scripts/chm-crop.py` (London fits one tile; the code is for the
+  next city).
+- **Deep metro tubes look like tunnels the route "runs in".** A parallel-way test against `tunnel=yes` ways lists
+  hundreds of Tube lines. `scripts/structures.mjs` keeps road tunnels only and counts the rest.
+- **Overpass mirrors die mid-job.** kumi.systems answered with a database error and overpass-api.de refused connections
+  for an hour; maps.mail.ru carried the whole London bake. Retry per tile with a pause, and check the element count of
+  every tile (one tile was missing from a first run).
 
 ## Capture and review
 
