@@ -646,7 +646,7 @@ float tBump = 0.0;
     // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
     float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
     vec3 mud = mix(vec3(0.062, 0.058, 0.034), vec3(0.052, 0.062, 0.04), sw) * (0.5 + 0.9 * max(uSunDir.y, 0.12));
-    water = mix(mud, refl * 0.55, fres * 0.55) + uSunColor * glint * 0.25;
+    water = mix(mud, refl * 0.55, fres * 0.55) + uSunColor * glint * 0.06;
   }
   if (uPhotoSea > 0.5) {
     // far out: converge to the open-sea plane's shading (Ocean.ts) so the hand-over is invisible

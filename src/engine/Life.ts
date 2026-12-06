@@ -507,7 +507,7 @@ export class Life extends WorldGroup {
       c.visible = false;
       this.add(c);
     }
-    const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], '#fff27a'), taxi()];
+    const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], this.london ? '#9ea3a8' : '#fff27a'), taxi()];
     for (let i = 0; i < 18; i++) {
       const o = bases[(i * 5) % bases.length].clone(true);
       o.visible = false;

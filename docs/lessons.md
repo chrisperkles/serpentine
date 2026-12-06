@@ -604,3 +604,17 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   hardly any detail. Fix: it carries the bank texture's clumps and a little straw, and a patchy gravel seam (verge mask,
   noise threshold, 0.4 weight) breaks the edge. The mask is 4.5 m wide and blurred, so a real narrow ditch line needs
   geometry or a distance field, not this mask. Not done.
+
+## London streets (london-streets agent)
+
+- **Sea-level water floods a 2 m city.** The terrain shader turns everything under ~1.6 m into water and `Engine` adds an
+  ocean plane when `route.minEle < 40`. Biome flag `noSea` switches both off (`uNoSea`, `Engine.ts`). Where: `biome.ts` London block.
+- **Thames colour.** The lake shader reflects the sky (bright blue). `murkyWater` (`uMurk`) mixes an opaque silt brown-green
+  with sky only at grazing angles; the sun glint is cut to 6 % or it shows a white patch.
+- **Missing parks mean grey ground.** The first London bake had no park or grass relations (Regent's Park, St James's):
+  the `streets` ground is pavement outside OSM parks. `public/osm/london-extra.json` (fetched with
+  scratchpad `fetch-streets.mjs`, merged in `loadOsmElements`) adds them, plus post boxes, phone boxes, bollards, crossings,
+  Tube entrances. `landuse=grass` counts as park only for route id `london` (`parseOsm`).
+- **Yellow kerb lines are measured from the kerb, not the ribbon.** In the street profile the asphalt runs on to
+  `uHalf + STREET_LEDGE`; lines at `uHalf - 0.4` sat in mid carriageway.
+- **Vehicles are Groups.** `Life.cars` is typed `THREE.Group[]`: wrap a procedural Mesh in a Group.

@@ -109,3 +109,8 @@ filled when the board exists.
 
 2026-12-06: route line baked (24.31 km, no turn-arounds). Brief written from general knowledge; the board and the
 fact sheet are being collected. Nothing reviewed yet.
+
+2026-12-06 (london-streets): london biome with `noSea`, murky Thames, red Mall (0-1.48 km, last 640 m), double yellow lines,
+plane/lime/oak tints, avenue rows (Mall, Constitution Hill, Embankment), OSM street trees, black lamp columns, pillar boxes,
+K6 boxes, bollards, zebra beacons, flags on The Mall, procedural red buses and black cabs, hotspot crowds. Open: people stand
+on water at Tower Bridge (deck belongs to `structures`), no tube roundels seen yet, zebra stripes unverified by eye.
