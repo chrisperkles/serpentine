@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { markShared } from './dispose.ts';
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0 || 1;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -89,7 +89,7 @@ if (uv.y > 0.25 && uv.y < 0.5 && uv.x < 0.5) vColor.xyz /= max(instanceColor.xyz
   return mat;
 }
 
-class Builder {
+export class Builder {
   pos: number[] = [];
   nor: number[] = [];
   uv: number[] = [];
@@ -198,7 +198,7 @@ class Builder {
   }
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
+export const UP = new THREE.Vector3(0, 1, 0);
 
 /** Norway spruce, height 1, crown radius ~0.24 at the crown base. */
 export function spruceGeometry(seed = 1, crownBase = 0.35): THREE.BufferGeometry {
