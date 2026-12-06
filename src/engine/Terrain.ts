@@ -7,6 +7,7 @@ import { demZoomFor, hasDetailAt, heightAtMerc, heightAtMercSmooth, heightBest, 
 import { loadImageryTile, type ImagerySource } from '../geo/imagery.ts';
 import { tileBoundsMerc, type WorldFrame } from '../geo/mercator.ts';
 import { pointAt, type Route, type RouteIndex } from '../geo/route.ts';
+import { rockRelief } from './banffRock.ts';
 import { terrainMaterial } from './terrainMaterial.ts';
 import { UNDERPASS_HALF, UNDERPASS_SIDE } from './Tunnel.ts';
 
@@ -134,6 +135,8 @@ export interface TerrainOptions {
    * the lanes in Sydney); city routes sink it further. groundHeight keeps 0.45 so placed objects do not move.
    */
   roadSink?: number;
+  /** Rockies (biome.rockies): ridged relief on the steep ground above the valley. */
+  rockRelief?: boolean;
 }
 
 export class Terrain extends THREE.Group {
@@ -151,7 +154,7 @@ export class Terrain extends THREE.Group {
 
   constructor(opts: TerrainOptions) {
     super();
-    this.opts = { detail: 2.3, maxConcurrent: 14, cutWidth: 14, roadSink: 0.45, ...opts };
+    this.opts = { detail: 2.3, maxConcurrent: 14, cutWidth: 14, roadSink: 0.45, rockRelief: false, ...opts };
     this.underpasses = opts.route.underpasses.map((u) => {
       const p = pointAt(opts.route, u.s);
       return { x: p.x, z: p.z, fx: Math.sin(p.heading), fz: -Math.cos(p.heading), floor: p.ele - 0.45 };
@@ -343,6 +346,27 @@ export class Terrain extends THREE.Group {
           minH = Math.min(minH, h);
           maxH = Math.max(maxH, h);
         }
+      }
+    }
+    if (this.opts.rockRelief) {
+      const k = this.opts.frame.k;
+      const run = stepM * k * 2;
+      const src = heights.slice();
+      for (let j = 1; j < G - 1; j++) {
+        for (let i = 1; i < G - 1; i++) {
+          const g = j * G + i;
+          const h = src[g];
+          if (h < 1620) continue;
+          const slope = Math.hypot(src[g + 1] - src[g - 1], src[g + G] - src[g - G]) / run;
+          const wx = (mx0 + (i - 1) * stepM - frame.mx0) * k, wz = -(my1 - (j - 1) * stepM - frame.my0) * k;
+          heights[g] = h + rockRelief(wx, wz, h, slope, stepM * k);
+        }
+      }
+      minH = Infinity;
+      maxH = -Infinity;
+      for (let j = 1; j < G - 1; j++) for (let i = 1; i < G - 1; i++) {
+        minH = Math.min(minH, heights[j * G + i]);
+        maxH = Math.max(maxH, heights[j * G + i]);
       }
     }
     node.minH = minH;

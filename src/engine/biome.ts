@@ -83,6 +83,11 @@ export interface Biome {
   // Fields that only one of the three 2026-12 loops uses live in that route's block below, so that branches
   // working on the routes in parallel merge without conflicts. Keep each addition inside its own block.
   // ----- Banff & Lake Minnewanka: fields -----
+  /** Height bands (m) of the valley-floor look and of summit snow; Alpine default 1450–1900 and 1500–1950. */
+  lowlandBand?: [number, number];
+  snowBand?: [number, number];
+  /** Layered tilted limestone walls, scree, conifer slopes and glacial lakes (Rockies; terrainMaterial banff block). */
+  rockies?: boolean;
   // (Banff fields go above this line)
   // ----- London Parks & Thames: fields -----
   // (London fields go above this line)
@@ -174,6 +179,13 @@ export const BANFF: Biome = {
   id: 'banff',
   buildings: 'banff',
   // ----- Banff values go below this line -----
+  // tree line about 2,300 m; late September snow only on the summits above ~2,700 m
+  lowlandBand: [1500, 2300],
+  snowBand: [2650, 3000],
+  rockies: true,
+  // late-September Bow valley: cured blond grass, little green left; pale glacial gravel
+  grass: [new THREE.Color(0.95, 1.05, 0.52), new THREE.Color(1.4, 1.18, 0.62), new THREE.Color(1.25, 1.12, 0.8)],
+  lawnTint: [1.6, 1.1, 0.62],
 };
 
 // Central London: starts from Alpine's road and ground code like the other city routes; left-hand traffic.

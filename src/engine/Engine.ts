@@ -22,6 +22,7 @@ import { Road } from './Road.ts';
 import { Sky } from './Sky.ts';
 import { Terrain } from './Terrain.ts';
 import { TerrainShadow } from './TerrainShadow.ts';
+import { buildHoodoos } from './banffRock.ts';
 import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask } from './terrainMaterial.ts';
 import { Vegetation } from './Vegetation.ts';
 import { GroundCover } from './GroundCover.ts';
@@ -360,6 +361,7 @@ export class Engine {
       detail: this.preset.detail,
       cutWidth: biome.id === 'mediterranean' ? 3.2 : 14,
       roadSink: biome.lawn || biome.streets || biome.suburb ? 1.1 : 0.45,
+      rockRelief: !!biome.rockies,
     });
     const road = new Road(route, halfWidth, biome);
     const rider = new Rider(style);
@@ -418,6 +420,16 @@ export class Engine {
           const n = index.nearest(x, z, 25);
           return n.index < 0 || n.turn ? null : (pointAt(route, n.f * route.step).heading * 180) / Math.PI;
         });
+      }
+      if (biome.rockies) {
+        // the hoodoos stand on the bluff beyond the viewpoint (OSM), on the river side of the road
+        const [hx, hz] = lonLatToWorld(frame, -115.520055, 51.18854);
+        const rn = index.nearest(hx, hz, 400);
+        if (rn.index >= 0) {
+          const dx = hx - route.x[rn.index], dz = hz - route.z[rn.index];
+          const dl = Math.hypot(dx, dz) || 1;
+          landmarks.add(buildHoodoos(hx + (dx / dl) * 40, hz + (dz / dl) * 40, dx / dl, dz / dl, (x, z) => terrain.groundHeight(x, z)));
+        }
       }
       if (this.world !== world) return;
       if (route.bridges.length || route.overpasses.length) {
