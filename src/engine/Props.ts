@@ -14,6 +14,7 @@ import { lonLatToWorld } from '../geo/mercator.ts';
 import { markShared, WorldGroup } from './dispose.ts';
 import { tramLines, tramTrack } from './Tram.ts';
 import { RioProps } from './rioProps.ts';
+import { londonFurniture } from './londonProps.ts';
 
 const POI_MODEL: Record<string, string> = {
   bench: 'prop-bench.glb',
@@ -99,6 +100,7 @@ export class Props extends WorldGroup {
     this.add(this.towers(osm, groundAt, models, biome));
     this.add(this.fences(osm, index, groundAt, halfWidth, biome));
     if (biome?.viennaLamps) this.add(viennaLamps(route, index, osm, groundAt, halfWidth));
+    if (biome?.id === 'london') this.add(londonFurniture(route, index, osm, groundAt, halfWidth));
     if (biome?.id === 'sydney') this.add(sydneyLandmarks(route, index, osm, groundAt));
     if (biome?.id === 'rio') {
       const rio = new RioProps();

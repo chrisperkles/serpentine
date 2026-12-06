@@ -66,10 +66,14 @@ function roadMaterial(halfWidth: number, biome: Biome, turn = false) {
     // Mallorca: sun-bleached lighter asphalt, mostly no edge lines, asphalt up to the wall
     shader.uniforms.uMed = { value: biome.id === 'mediterranean' ? 1 : 0 };
     shader.uniforms.uAsphalt = { value: tex.color };
+    // red-brown surfaced stretches (The Mall): two [from, to] ranges along the route, empty ones switch it off
+    const red = biome.redRoad ?? [];
+    shader.uniforms.uRed = { value: new THREE.Vector4(red[0]?.[0] ?? 0, red[0]?.[1] ?? -1, red[1]?.[0] ?? 0, red[1]?.[1] ?? -1) };
     // Central Park's drives: a solid line splits the lane for people on foot (the inside of the loop) from the wheels
     shader.uniforms.uLane = { value: biome.carFree ? halfWidth - 2.5 : 0 };
     // city streets carry no edge lines (they are for country roads)
     shader.uniforms.uStreet = { value: biome.streets ? 1 : 0 };
+    shader.uniforms.uYellow = { value: biome.id === 'london' ? 1 : 0 };
     const prof = cityProfile(biome);
     shader.uniforms.uKerb = { value: prof?.kind ?? 0 };
     shader.uniforms.uOuter = { value: prof ? prof.pts[prof.pts.length - 1][0] : 0 };
@@ -88,11 +92,13 @@ uniform vec2 uDash;
 uniform float uMed;
 uniform float uLane;
 uniform float uStreet;
+uniform float uYellow;
 uniform float uKerb;
 uniform float uOuter;
 uniform vec3 uKerbCol;
 uniform vec3 uPaveCol;
 uniform sampler2D uAsphalt;
+uniform vec4 uRed;
 varying vec2 vRoad;
 float gPaint;
 ${PAVING_GLSL}
@@ -120,6 +126,12 @@ float rn(vec2 p) {
   float patches = smoothstep(0.58, 0.72, rn(p * vec2(0.35, 0.06) + 3.1));
   asphalt = mix(asphalt, asphalt * vec3(0.7, 0.7, 0.72), patches);
   asphalt *= 0.9 + 0.2 * rn(p * vec2(0.08, 0.02));
+  {
+    float rr = max(smoothstep(uRed.x - 4.0, uRed.x + 4.0, along) * (1.0 - smoothstep(uRed.y - 4.0, uRed.y + 4.0, along)) * step(uRed.x, uRed.y),
+      smoothstep(uRed.z - 4.0, uRed.z + 4.0, along) * (1.0 - smoothstep(uRed.w - 4.0, uRed.w + 4.0, along)) * step(uRed.z, uRed.w));
+    // red-brown asphalt, not paint: the scan keeps its cracks and grain under the tint
+    asphalt = mix(asphalt, asphalt * vec3(1.75, 0.82, 0.68) + vec3(0.03, 0.0, 0.0), rr * 0.8);
+  }
   // wheel tracks are polished a bit darker
   float tk = (a - uHalf * 0.5) / 0.45;
   float track = exp(-tk * tk);
@@ -133,6 +145,10 @@ float rn(vec2 p) {
   float lane = step(abs(across + uLane), 0.06) * step(0.01, uLane);
   gPaint = max(max(edge, centre), lane) * wear;
   vec3 col = mix(asphalt, paint * wear, max(max(edge, centre), lane));
+  // London: double yellow lines along the kerbs (waiting restrictions), broken where a side street or bus stop opens
+  float yl = max(step(abs(a - (uHalf + uOuter - 0.6)), 0.055), step(abs(a - (uHalf + uOuter - 0.84)), 0.055)) * uYellow * step(0.35, rn(vec2(floor(along / 18.0), 7.0)));
+  col = mix(col, vec3(0.78, 0.6, 0.06) * wear, yl);
+  gPaint = max(gPaint, yl * wear);
   // gravel shoulder
   float sh = smoothstep(uHalf - 0.02, uHalf + 0.06, a);
   // a thin dark seam of grit and soil where the asphalt meets the verge
@@ -229,7 +245,7 @@ export class Road extends WorldGroup {
     }
     // rural delineator posts and guard rails need the terrain: Roadside.ts
     // Vienna's lamps stand where OSM maps them (Props), not on a regular row
-    if (route.category === 'city' && !biome.viennaLamps) this.add(biome.parkLamps ? parkLamps(route, halfWidth) : lamps(route, halfWidth));
+    if (route.category === 'city' && !biome.viennaLamps && biome.id !== 'london') this.add(biome.parkLamps ? parkLamps(route, halfWidth) : lamps(route, halfWidth));
   }
 
   /** Asphalt ribbon along a polyline, in chunks so frustum culling works on long routes. */

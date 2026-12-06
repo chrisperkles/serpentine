@@ -25,6 +25,9 @@ export const terrainUniforms = {
   uBareAbove: { value: 1e5 },
   uKarst: { value: 0 },
   uPhotoSea: { value: 0 },
+  /** London: the river is opaque brown-green (never the sky-blue of a lake) and the sea-level rule is off (the route lies 2 to 36 m up). */
+  uMurk: { value: 0 },
+  uNoSea: { value: 0 },
   /** Mediterranean rock faces (Poly Haven marble_cliff_02, CC0), tri-planar near the camera. */
   uCliffTex: { value: blank as THREE.Texture },
   uCliffNor: { value: blank as THREE.Texture },
@@ -87,6 +90,8 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uMeadowPush.value = b.meadowPush;
   terrainUniforms.uKarst.value = b.karst;
   terrainUniforms.uPhotoSea.value = b.id === 'mediterranean' ? 1 : 0;
+  terrainUniforms.uMurk.value = b.murkyWater ? 1 : 0;
+  terrainUniforms.uNoSea.value = b.noSea ? 1 : 0;
   terrainUniforms.uCliffSlope.value.set(...(b.cliffSlope ?? [0.42, 0.62]));
   terrainUniforms.uRockOchre.value = b.rockOchre ?? 1;
   terrainUniforms.uBareAbove.value = b.bareAbove ?? 1e5;
@@ -173,6 +178,8 @@ uniform float uStreet;
 uniform vec2 uCliffSlope;
 uniform float uRockOchre;
 uniform float uPhotoSea;
+uniform float uMurk;
+uniform float uNoSea;
 uniform sampler2D uCliffTex;
 uniform sampler2D uCliffNor;
 uniform vec2 uMaskSize;
@@ -648,7 +655,7 @@ float tBump = 0.0;
   vec2 muv = (p - uMaskOrigin) / uMaskSize;
   float mask = (muv.x > 0.0 && muv.y > 0.0 && muv.x < 1.0 && muv.y < 1.0) ? texture2D(uWaterMask, muv).r : 0.0;
   // DEM sea level (national DEMs store the sea as 0); coastal flats a metre up are land
-  float sea = (1.0 - smoothstep(mix(0.4, 0.08, uPhotoSea), mix(1.6, 0.35, uPhotoSea), vAtmoWorld.y)) * (1.0 - smoothstep(0.01, 0.04, slope)) * (1.0 - canopy) * (1.0 - verge);
+  float sea = (1.0 - smoothstep(mix(0.4, 0.08, uPhotoSea), mix(1.6, 0.35, uPhotoSea), vAtmoWorld.y)) * (1.0 - smoothstep(0.01, 0.04, slope)) * (1.0 - canopy) * (1.0 - verge) * (1.0 - uNoSea);
   tWater = clamp(max(smoothstep(0.35, 0.75, mask), sea), 0.0, 1.0);
   tShallow = 1.0 - smoothstep(0.55, 0.97, mask);
   diffuseColor.rgb *= tc;
@@ -733,6 +740,11 @@ float tBump = 0.0;
     body = mix(body, vec3(0.2, 0.38, 0.34) * lit, tShallow * 0.8);
     vec3 sky2 = mix(shore, atmoSky(rf), smoothstep(0.05, 0.4, rf.y));
     water = mix(body, sky2, fr * 0.85) + uSunColor * pow(max(dot(rf, uSunDir), 0.0), 600.0) * 5.0;
+  } else if (uMurk > 0.5) {
+    // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
+    float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
+    vec3 mud = mix(vec3(0.062, 0.058, 0.034), vec3(0.052, 0.062, 0.04), sw) * (0.5 + 0.9 * max(uSunDir.y, 0.12));
+    water = mix(mud, refl * 0.55, fres * 0.55) + uSunColor * glint * 0.06;
   }
   if (uPhotoSea > 0.5) {
     // far out: converge to the open-sea plane's shading (Ocean.ts) so the hand-over is invisible
