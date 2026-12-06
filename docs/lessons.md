@@ -211,6 +211,19 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   nodes take their own single tile. Where: `Terrain.visit`, `FINE_Z`, `loadTexture`.
 - **`sanitize` cannot eat retaining walls.** Its cliff limit is `max(150 m, 4 pixels)`, far above any wall, so the
   1 m detail is safe at every zoom; it now skips NaN "no data" pixels. Where: `elevation.ts` `sanitize`.
+- **Terrarium z15 tiles are not a city DEM (Rio).** Voids come as whole squares of one constant height (the Lagoa read 85,
+  38 and 97 m in different squares, the sea +4 to +20 m) and roofs of 30 to 100 m towers stay in, so a flat beach avenue
+  had 20 to 37 m bumps. Fix: `scripts/dem-bare-earth.py` (Copernicus GLO-30, hydro-flattened, minus smoothed OSM building
+  heights x 1.3 and canopy x 0.6, land floor 3 m because the terrain shader paints ground under ~1.6 m as water), baked
+  with `bake-dem.py` into local z15 tiles. Check a new flat city with a profile print before shooting anything.
+- **Overpass can answer 200 with half a result.** A `remark` field (runtime or memory exceeded) means partial data.
+  `fetch-city-osm.mjs` rejects it, caches per box and retries; keep queries small (split by group).
+- **Sports-ground floodlights tagged `man_made=mast` + `tower:type=lighting` draw as transmitter towers.** `bake-osm.mjs`
+  drops them (108 in Rio).
+- **`bake-routes.mjs` used to wipe hand-added `tunnels`, `cuts`, `underpasses`, `leadIn`.** It now copies them from the
+  existing route file.
+- **The sun is a fixed preset and not latitude-aware** (noon sun in the south, azimuth 185). Southern hemisphere routes
+  have the sun behind the rider heading north-wards; the terrain photo de-light direction is also hard-coded.
 
 ## Capture and review
 
