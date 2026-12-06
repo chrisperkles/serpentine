@@ -730,3 +730,20 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   (`procedural` hook), `londonLandmarks.ts`, `scenes/london.json`.
 - **Measure buildings with the camera tool, not the chase cam.** A facade needs a custom camera 10 to 30 m off the road
   (`engine.cameraOverride`); the capture queue (`cap.sh`) makes captures wait for a slot.
+
+## London landmarks round 1 (london-fix-a)
+- **OSM parts that are right in plan can still read wrong: redraw them, keep the footprints.** St Paul's is ~110 stacked
+  `building:part` ways (the dome is a pyramid of flat slabs) and from Ludgate Hill read as a white stepped tower; the Tower
+  of London's walls and towers took the generic apartment-block facade (cream, arched windows); the London Eye is ~450
+  stepped boxes. Fix: switch every element inside the footprint off in `scenes/london.json` `osmTags`
+  (`building:part=no` / `building=no`) and build the landmark in code (`londonStPauls.ts`, `londonTower.ts`,
+  `londonEye.ts`, shared `londonKit.ts`). The Tower is data-driven: `scripts/bake-london-tower.mjs` bakes the OSM
+  footprints into `londonTowerData.ts` (re-run it, then patch the printed ids into `osmTags`), `londonTower.ts` classifies
+  them (wall, round tower, D-tower, block, White Tower and turrets) and adds battlements, slits and cones.
+- **A landmark behind a street's left wall is hidden at the standard frame.** From the saddle at km 16.15 the dome (111 m
+  at 357 m) sits behind the corner building at the street's left edge; only the west tower shows. 16.0 km shows the dome.
+  Likewise the London Eye lies right of the road at 22.1 to 22.45 km (York Road) and behind the rider on Westminster
+  Bridge (22.85 km): hero frame is 22150 to 22300, not 22850. Compute the bearing and distance from the route before
+  blaming a model for being "missing".
+- **Placing a mirrored landmark: `rot` is added to a south-facing model.** In `Landmarks.build` a model's +Z faces bearing
+  180 + `rot`; St Paul's west front faces bearing 264, so `rot` is 84. The Eye's wheel normal faces east (97 deg): `rot` -82.8.

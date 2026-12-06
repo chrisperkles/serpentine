@@ -113,6 +113,15 @@ screens and the Walkie-Talkie from code; the OSM London Eye, Westminster, St Pau
 Open: the Palace is a tall five-row slab, the Shard has a flat top, Tower Bridge is the structures agent's, shop
 fronts are generic, no chimney pots, Whitehall and the City fronts are repeated patterns.
 
+## Status (landmarks, 2026-12-06, london-fix-a)
+
+St Paul's (lead dome on the colonnaded drum, lantern and gilt cross, two west towers, two-storey portico, 111 m), the
+Tower of London (ragstone curtain walls with battlements and slits, round and D-shaped towers under slate cones, the
+pale White Tower with four capped turrets, built from the OSM footprints) and the London Eye (thin white 120 m wheel,
+36 spokes, 32 capsules, A-frame on the land side) are drawn in code; the OSM parts are switched off. Frame positions:
+the dome shows at km 16.0 (16.15 has only the west tower behind the street's left wall); the Eye shows at 22.1 to 22.45
+and is behind the rider on Westminster Bridge; the keep peeks over the walls at 18.3 to 18.4 right of centre.
+
 ## Status (earlier)
 
 2026-12-06: route line baked (24.31 km, no turn-arounds). Brief written from general knowledge; the board and the
