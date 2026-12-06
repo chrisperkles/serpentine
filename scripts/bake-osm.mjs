@@ -22,6 +22,8 @@ const KEEP = [
   'oneway', 'junction', 'building:part', 'min_height', 'roof:height', 'layer', 'railway', 'ref', 'water', 'wildlife',
   // peaks need their height (Rio's Sugarloaf, Corcovado), lifeguard posts are emergency=lifeguard, the lagoon is water=lagoon
   'ele', 'emergency', 'lifeguard',
+  // bridge types, surveyed tree species, landmark ids (London)
+  'bridge:structure', 'species', 'genus', 'roof:levels', 'wikidata',
 ];
 // land cover and roadside features the renderer uses beyond forests/buildings
 const EXTRA = [

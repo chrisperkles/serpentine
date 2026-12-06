@@ -254,6 +254,21 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - **A route that rides a road twice (out and back) draws its ribbon twice.** Where the two passes are the same OSM way
   the asphalt z-fights; separate carriageways are fine. See `research/banff/structures.md`.
 
+- **London's first bake had no viaducts, no tree species and no skyline parts.** `KEEP` dropped `railway`,
+  `bridge:structure`, `species`, `genus` (the base query fetched trees and bridges but their tags were discarded at
+  compaction), and the bake's skyline query takes `way[building]` only, so far towers lose their `building:part`s.
+  Fix: `KEEP` gained those tags; `research/london/fetch-extras.mjs` fetches railways, `man_made=bridge`, leisure and
+  tall parts/relations in 16 route tiles and merges with `--add=`. Re-bake the base file after any `KEEP` change:
+  `--add=` cannot restore tags the first bake already dropped. Where: `scripts/bake-osm.mjs`.
+- **A city route can span several canopy-height tiles; the old crop script wrote only the largest.** Fix: reproject
+  every tile into one UTM grid and take the max. Where: `scripts/chm-crop.py` (London fits one tile; the code is for the
+  next city).
+- **Deep metro tubes look like tunnels the route "runs in".** A parallel-way test against `tunnel=yes` ways lists
+  hundreds of Tube lines. `scripts/structures.mjs` keeps road tunnels only and counts the rest.
+- **Overpass mirrors die mid-job.** kumi.systems answered with a database error and overpass-api.de refused connections
+  for an hour; maps.mail.ru carried the whole London bake. Retry per tile with a pause, and check the element count of
+  every tile (one tile was missing from a first run).
+
 ## Capture and review
 
 - **A screenshot with pending tiles shows blurry or low-detail terrain** that looks like a bug. Re-shoot after
