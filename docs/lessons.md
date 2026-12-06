@@ -212,6 +212,16 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - **`sanitize` cannot eat retaining walls.** Its cliff limit is `max(150 m, 4 pixels)`, far above any wall, so the
   1 m detail is safe at every zoom; it now skips NaN "no data" pixels. Where: `elevation.ts` `sanitize`.
 
+- **Banff has no open lidar.** NRCan's HRDEM mosaics (1 m, 2 m) and the East Kootenay lidar item list Banff in their STAC
+  bbox but hold no pixels there (the coverage edge is near 115.45 W / 51.15 N): a STAC hit is only the project envelope.
+  Read a window of the COG and count valid pixels before planning a bake. Where: `research/banff/sources.md`.
+- **A canopy tile boundary silently dropped half the route.** `chm-city.py` wrote only the largest of several quadkey
+  tiles. Fix: `scripts/chm-mosaic.py` warps every tile into one UTM grid first. Where: `scripts/chm-mosaic.py`.
+- **`bake-trees.py --window` does nothing at 1 m pixels** (the window rounds to the same odd size), and `--fill` on a
+  forest route more than tripled the count (330,000 for Banff). Use `--corridor` to set the count.
+- **A route that rides a road twice (out and back) draws its ribbon twice.** Where the two passes are the same OSM way
+  the asphalt z-fights; separate carriageways are fine. See `research/banff/structures.md`.
+
 ## Capture and review
 
 - **A screenshot with pending tiles shows blurry or low-detail terrain** that looks like a bug. Re-shoot after

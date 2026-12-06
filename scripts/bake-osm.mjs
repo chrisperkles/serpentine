@@ -19,7 +19,7 @@ const KEEP = [
   'building:colour', 'building:material', 'roof:orientation', 'highway', 'leaf_type', 'leaf_cycle', 'man_made',
   'tower:type', 'tower:construction', 'barrier', 'power', 'amenity', 'tourism', 'historic', 'information', 'waterway',
   'surface', 'name', 'sport', 'leisure', 'colour', 'aerialway', 'bridge', 'tunnel', 'width', 'lanes', 'denotation',
-  'oneway', 'junction', 'building:part', 'min_height', 'roof:height', 'layer',
+  'oneway', 'junction', 'building:part', 'min_height', 'roof:height', 'layer', 'railway', 'ref', 'water', 'wildlife',
 ];
 // land cover and roadside features the renderer uses beyond forests/buildings
 const EXTRA = [
@@ -31,6 +31,10 @@ const EXTRA = [
   'node["tourism"~"^(information|viewpoint)$"]', 'node["historic"~"^(wayside_cross|wayside_shrine|memorial)$"]',
   'node["natural"~"^(peak|tree)$"]', 'node["sport"="free_flying"]', 'way["sport"="free_flying"]',
   'node["highway"="turning_circle"]',
+  // national parks: rail line, camp and picnic sites, car parks, golf, wildlife crossings (Banff)
+  'way["railway"~"^(rail|abandoned|disused|narrow_gauge)$"]', 'way["tourism"~"^(camp_site|picnic_site|viewpoint|caravan_site)$"]',
+  'node["tourism"~"^(camp_site|picnic_site|caravan_site)$"]', 'way["amenity"="parking"]', 'way["leisure"~"^(golf_course|park|pitch|playground|picnic_table)$"]',
+  'way["landuse"="recreation_ground"]', 'node["leisure"="picnic_table"]', 'way["bridge"]', 'way["tunnel"]',
 ];
 
 function boxes(coords, corridor) {
