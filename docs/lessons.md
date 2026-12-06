@@ -134,6 +134,10 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   ribbon with edge lines on the ground beyond the embankments. `railway` ways are never route bridges (a shallow crossing
   under one read as riding on it). Structure lists can live in `public/bridges/<id>.json` as
   `{ways, bridges, overpasses}`; `bake-bridges.mjs` keeps them on a re-bake.
+- **Rio's Tunel Novo was a rock burrow.** A city road tunnel is lined and portalled. `tunnelStyle: "lined"` in
+  `public/bridges/<id>.json` (not the route file) makes `Tunnel.ts` draw a smooth tiled bore (dark dado, pale walls, a
+  lamp strip every 3 m) and a built portal face at each mouth: columns across the cutting from the arch up to the
+  ground sampled just outside the mouth (a fixed-height face stood half buried in Rio's 12 m cutting). Rock stays the default.
 - **No retaining walls although OSM has 168 on Sa Calobra.** They are hillside terrace walls (marges), a median
   120 m from the road; OSM rarely maps a road's own walls. And the old test read the ground at the wall line, which
   is flattened to the road, so every wall looked "at road level". Fix: classify walls by the ground 3 m further out,
@@ -694,3 +698,8 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - OSM footprints in Banff are whole blocks. Cut them into bays (6.5 to 20 m) and give each its own cross-section, roof and colour (`banffBuildings.ts`).
 - Townsite pavement: biome `townGround` paints only the route's built-up stretches into the mask B channel (`banffTown.ts`); the terrain shader then weights the `streets` ground by that channel (`uTown`).
 - Yellow centre line: double solid where the heading changes more than 0.087 rad over 30 m, dashed on straights (`Road.ts`, `uYellow`).
+## Landmark bridges and gates (London)
+
+- Tower Bridge, Wellington Arch: hand-built in `src/engine/londonBridges.ts`, driven by data (`landmark: "tower"`, `towers`, `height`, overpass `style: "gate"`). Draw the chain as many short boxes (about 1.5 m); long ones show stair-steps from the slope.
+- The DEM holds Tower Bridge's own piers as hills in the river. `lower` ranges in the bridge entry drop the terrain to the water within `lowerReach` of the route (Terrain.flatten hook, only runs for bridges that set it).
+- OSM models such landmarks as floating building parts. `clear` circles (lon, lat, r) in the bridge file filter buildings out before `new Buildings`; a gate's plinth must leave the passage open or the road runs into a wall.

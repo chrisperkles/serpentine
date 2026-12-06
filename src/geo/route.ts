@@ -4,7 +4,7 @@
 import { DEM_MAX_Z, elevationAtMercSync, localDemCovers, localDetailZoom, preloadDemBest, preloadDemForPoints } from './elevation.ts';
 import { coincidentSamples } from './shared.ts';
 import { cutUnderOverpasses, findOverpasses, findRouteBridges, finishOverpasses, loadBridgeInput, shapeDeck, type Overpass, type RouteBridge } from './bridges.ts';
-import { lonLatToMerc, makeFrame, mercToLonLat, mercToWorld, type WorldFrame } from './mercator.ts';
+import { lonLatToMerc, lonLatToWorld, makeFrame, mercToLonLat, mercToWorld, type WorldFrame } from './mercator.ts';
 
 export type RouteCategory = 'climb' | 'rolling' | 'flat' | 'city';
 
@@ -96,6 +96,10 @@ export interface Route {
   underpasses: Underpass[];
   /** Where the route rides on a deck over water, a valley, a road or rails (geo/bridges.ts); ele is the deck there. */
   bridges: RouteBridge[];
+  /** World circles where OSM buildings are left out (a landmark structure stands there). */
+  clear: { x: number; z: number; r: number }[];
+  /** How tunnels are drawn: 'lined' (city bore, built portals) or the default rough rock. */
+  tunnelStyle?: string;
   /** 1 where the route rides a road it already rode (geo/shared.ts): builders skip these samples. */
   dupe: Uint8Array;
   /** Bridges crossing over the route. */
@@ -325,6 +329,8 @@ export async function buildRoute(data: RouteData): Promise<Route> {
     tunnels,
     underpasses,
     bridges,
+    clear: bin.clear.map((c) => { const [cx, cz] = lonLatToWorld(frame, c.lon, c.lat); return { x: cx, z: cz, r: c.r }; }),
+    tunnelStyle: bin.tunnelStyle,
     dupe: coincidentSamples(x, z, heading, step),
     overpasses,
     ...turns(data, frame, { x, z, ele, n, step }, demZ),

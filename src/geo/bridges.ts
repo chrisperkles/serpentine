@@ -10,7 +10,7 @@
 import { lonLatToWorld, type WorldFrame } from './mercator.ts';
 
 export type BridgeStyle = 'girder' | 'arch' | 'plain';
-export type OverpassStyle = 'concrete' | 'brick-arch' | 'steel';
+export type OverpassStyle = 'concrete' | 'brick-arch' | 'steel' | 'gate';
 
 /** A baked OSM way with bridge=*: [lon, lat] vertices and the tags the renderer reads. */
 export interface BridgeWay {
@@ -54,6 +54,16 @@ export interface SceneBridge {
   /** Steepest grade (%) of the ramps up to the deck; default 4.5. */
   maxGrade?: number;
   without?: Without;
+  /** A hand-built landmark round the deck (engine/londonBridges.ts): 'tower' = Tower Bridge. */
+  landmark?: string;
+  /** Route metres of the landmark's towers. */
+  towers?: number[];
+  /** Height of the landmark above its deck (m). */
+  height?: number;
+  /** Route-metre ranges where the DEM holds the bridge's own piers and towers: the terrain there is lowered to the water. */
+  lower?: [number, number][];
+  /** How far from the route (m) that lowering reaches; default 45. */
+  lowerReach?: number;
 }
 
 /** One entry of scenes/<id>.json "overpasses". */
@@ -75,6 +85,9 @@ export interface SceneOverpass {
   tracks?: number;
   colour?: string;
   kind?: 'road' | 'rail';
+  /** A gate's height above the road (m) and whether it carries a bronze quadriga. */
+  height?: number;
+  quadriga?: boolean;
   /** Metres of plain road drawn beyond each embankment, so a highway does not stop in the meadow (default 320 for a motorway). */
   run?: number;
   /** Wildlife fence along that road (default on for a motorway). */
@@ -97,6 +110,11 @@ export interface RouteBridge {
   camber: number;
   maxGrade: number;
   without: Without;
+  landmark?: string;
+  towers?: number[];
+  height?: number;
+  lower?: [number, number][];
+  lowerReach: number;
   /** Where it came from: the OSM ways it follows, or the scene file alone. */
   ways: number[];
   /** What the OSM tags say (highway class, `bridge:structure`, layer, material). */
@@ -139,6 +157,8 @@ export interface Overpass {
   /** Plain road drawn beyond the embankments (m) and whether it carries a wildlife fence. */
   run: number;
   fence: boolean;
+  height?: number;
+  quadriga?: boolean;
 }
 
 const MATCH = 6.5;
@@ -289,6 +309,11 @@ function makeBridge(a: number, b: number, ways: BridgeWay[], over?: SceneBridge)
     camber: over?.camber ?? Math.min(1.2, length * 0.0025),
     maxGrade: over?.maxGrade ?? 4.5,
     without: over?.without ?? {},
+    landmark: over?.landmark,
+    towers: over?.towers,
+    height: over?.height,
+    lower: over?.lower,
+    lowerReach: over?.lowerReach ?? 45,
     ways: ways.map((w) => w.id),
     tags,
     rampA: 0, rampB: 0, floor: 0,
@@ -317,7 +342,9 @@ export function findRouteBridges(
   }
   const length = (x.length - 1) * step;
   let bridges: RouteBridge[] = groups.map((g) => makeBridge(g.a, g.b, g.ways));
-  for (const e of scene) {
+  for (const e0 of scene) {
+    // metres in the scene file are without the lead-in
+    const e: SceneBridge = { ...e0, towers: e0.towers?.map((t) => t + shift), lower: e0.lower?.map(([p, q]) => [p + shift, q + shift] as [number, number]) };
     let from = e.from !== undefined ? e.from + shift : undefined;
     let to = e.to !== undefined ? e.to + shift : undefined;
     if (from === undefined && e.lon !== undefined && e.lat !== undefined) {
@@ -652,7 +679,7 @@ function applySceneOverpasses(
       opening: e.opening ?? (roadHalf + 2.4) / Math.max(0.4, Math.sin(angle)),
       kind: rail ? 'rail' : 'road', tracks: e.tracks ?? 2, style: e.style ?? (rail ? 'brick-arch' : 'concrete'), name: e.name, colour: e.colour,
       clearance: e.clearance ?? 5.5, deckY: 0, startEnd: half < OVERPASS_CLIP, endEnd: half < OVERPASS_CLIP, ways: [], layer: 1,
-      run: e.run ?? 0, fence: e.fence ?? false,
+      run: e.run ?? 0, fence: e.fence ?? false, height: e.height, quadriga: e.quadriga,
     }];
   }
   return out.sort((p, q) => p.s - q.s);
@@ -696,11 +723,15 @@ export interface BridgeInput {
   bridges: SceneBridge[];
   overpasses: SceneOverpass[];
   auto: boolean;
+  /** Places (lon, lat, radius m) where OSM buildings are left out: a landmark brings its own. */
+  clear: { lon: number; lat: number; r: number }[];
+  /** 'lined': tunnels are tiled city bores with built portals instead of bare rock (Tunnel.ts). */
+  tunnelStyle?: string;
 }
 
 /** The baked bridge ways and the scene's corrections for a preset route; empty for anything else. */
 export async function loadBridgeInput(id: string): Promise<BridgeInput> {
-  const empty: BridgeInput = { ways: [], bridges: [], overpasses: [], auto: true };
+  const empty: BridgeInput = { ways: [], bridges: [], overpasses: [], auto: true, clear: [] };
   if (!id || typeof fetch === 'undefined') return empty;
   const get = async (url: string) => {
     try {
@@ -715,11 +746,14 @@ export async function loadBridgeInput(id: string): Promise<BridgeInput> {
   // public/bridges/<id>.json is either the baked way array, or { ways, bridges, overpasses, bridgesAuto } so a route's
   // structures can live next to its data; the scene file (owned by the look agents) may add to or override them.
   const own = ways && !Array.isArray(ways) ? ways : {};
-  const list = (k: 'bridges' | 'overpasses') => [...(Array.isArray(own[k]) ? own[k] : []), ...(Array.isArray(scene?.[k]) ? scene[k] : [])];
+  const tunnelStyle: string | undefined = typeof own.tunnelStyle === 'string' ? own.tunnelStyle : undefined;
+  const list = (k: 'bridges' | 'overpasses' | 'clear') => [...(Array.isArray(own[k]) ? own[k] : []), ...(Array.isArray(scene?.[k]) ? scene[k] : [])];
   return {
     ways: Array.isArray(ways) ? (ways as BridgeWay[]) : Array.isArray(own.ways) ? own.ways : [],
     bridges: list('bridges'),
     overpasses: list('overpasses'),
     auto: scene?.bridgesAuto !== false && own.bridgesAuto !== false,
+    tunnelStyle,
+    clear: list('clear'),
   };
 }

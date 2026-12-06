@@ -377,7 +377,7 @@ export class Engine {
     const landmarks = new Landmarks();
     this.scene.add(landmarks);
     const world: World = {
-      route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth), bridges: null,
+      route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth, (x, z) => terrain.groundHeight(x, z)), bridges: null,
       // coastal routes: open sea to the horizon beyond the streamed terrain
       ocean: route.minEle < 40 && !biome.noSea ? new Ocean() : null,
       signs: null,
@@ -481,7 +481,11 @@ export class Engine {
         .catch((e) => console.warn('life failed', e));
       decorStage = 'Building villages';
       await new Promise((r) => setTimeout(r, 0));
-      const buildings = new Buildings(osm, index, heightAt, 320, biome, halfWidth + 0.4);
+      // a landmark structure brings its own walls: OSM buildings inside its clear circles are left out
+      const osmB = route.clear.length
+        ? { ...osm, buildings: osm.buildings.filter((b) => !route.clear.some((c) => { for (let k = 0; k + 1 < b.ring.length; k += 2) if (Math.hypot(b.ring[k] - c.x, b.ring[k + 1] - c.z) < c.r) return true; return false; })) }
+        : osm;
+      const buildings = new Buildings(osmB, index, heightAt, 320, biome, halfWidth + 0.4);
       if (this.world !== world) return;
       world.buildings = buildings;
       this.scene.add(buildings);

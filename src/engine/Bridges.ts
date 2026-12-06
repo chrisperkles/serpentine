@@ -11,6 +11,7 @@ import type { Overpass, RouteBridge } from '../geo/bridges.ts';
 import { patchMaterial } from './atmosphere.ts';
 import type { Biome } from './biome.ts';
 import { markShared, WorldGroup } from './dispose.ts';
+import { Frame, towerBridge, triumphalGate } from './londonBridges.ts';
 
 type V3 = [number, number, number];
 type RGB = [number, number, number];
@@ -360,6 +361,16 @@ export class Bridges extends WorldGroup {
     }
     this.parapets(b, stations, hw, body);
     if (b.lamps) this.addLamps(b, stations, hw);
+    if (b.landmark === 'tower' && b.towers?.length === 2) {
+      // Tower Bridge: the deck above is the roadway; towers, walkways and chains are drawn round it
+      const at = (s: number) => {
+        const p = pointAt(route, s, this.tmp);
+        return { f: new Frame(p.x, p.z, Math.sin(p.heading), -Math.cos(p.heading)), y: p.ele - 0.05 };
+      };
+      towerBridge({ stone: this.q.stone, steel: this.q.steel, concrete: this.q.concrete }, {
+        at, a: b.a, b: b.b, towers: [b.towers[0], b.towers[1]], waterY: b.floor, half: hw, height: b.height, groundAt: this.groundAt,
+      });
+    }
   }
 
   /** Strips of the walking surface across the deck: pavement, asphalt, pavement. */
@@ -645,7 +656,22 @@ export class Bridges extends WorldGroup {
     }
   }
 
+  /** A triumphal gate over the road (style 'gate'): the road runs through its arch. */
+  private gate(o: Overpass) {
+    const p = pointAt(this.route, o.s, this.tmp);
+    const f = new Frame(o.x, o.z, Math.sin(p.heading), -Math.cos(p.heading));
+    let total = 0;
+    for (let i = 1; i < o.axis.length / 2; i++) total += Math.hypot(o.axis[i * 2] - o.axis[i * 2 - 2], o.axis[i * 2 + 1] - o.axis[i * 2 - 1]);
+    triumphalGate({ stone: this.q.stone, steel: this.q.steel, concrete: this.q.concrete }, {
+      f, y: p.ele - 0.05, opening: o.opening, halfL: o.width / 2, halfW: total / 2, height: o.height ?? 17, quadriga: o.quadriga ?? true,
+    });
+  }
+
   private overpass(o: Overpass) {
+    if (o.style === 'gate') {
+      this.gate(o);
+      return;
+    }
     const hw = o.width / 2;
     const rail = o.kind === 'rail';
     const arch = o.style === 'brick-arch';

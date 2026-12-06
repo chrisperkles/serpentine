@@ -42,6 +42,8 @@ the second form keeps hand-written structures next to the data (look agents edit
 are read and the lists are concatenated. Overpass entries also take `run` (m of road drawn beyond the embankments, default 320
 for motorways) and `fence` (wildlife fence along it).
 
+`tunnelStyle: "lined"` in the same file draws the route's tunnels as lined city bores with built portals (Rio's Tunel Novo).
+
 ## Scene file options (`public/scenes/<id>.json`)
 
 OSM is often incomplete, so every detail can be set. Metres are along the route as it is without a lead-in.
