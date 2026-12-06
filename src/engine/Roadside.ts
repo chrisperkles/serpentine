@@ -408,6 +408,9 @@ export class Roadside extends WorldGroup {
       const bend = route.radius[i] < 150;
       next = i + Math.round((bend ? 25 : 50) / route.step);
       const h = route.heading[i];
+      if (route.dupe[i]) continue; // the same road ridden twice: its posts stand once
+      // a deck has its own railing: posts inside it would stand on the slab
+      if (route.bridges.some((b) => i * route.step > b.a - 2 && i * route.step < b.b + 2)) continue;
       for (const side of [1, -1] as const) {
         if (railAt(side, i)) continue;
         const off = hw + 0.75;

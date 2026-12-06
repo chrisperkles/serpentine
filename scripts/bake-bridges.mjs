@@ -45,15 +45,17 @@ function boxes(coords) {
 
 async function overpass(q) {
   let last;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     for (const url of ENDPOINTS) {
       try {
         const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { 'User-Agent': 'serpentine-bake/0.1 (personal indoor cycling app)' }, signal: AbortSignal.timeout(120000) });
-        if (!res.ok) throw new Error(`${url} ${res.status}`);
-        return (await res.json()).elements;
-      } catch (e) { last = e; }
+        // an overloaded mirror answers 200 with an XML error page: read as text, accept only JSON
+        const text = await res.text();
+        if (!res.ok || !text.trimStart().startsWith('{')) throw new Error(`${url} ${res.status} ${text.slice(0, 60).replace(/\s+/g, ' ')}`);
+        return JSON.parse(text).elements;
+      } catch (e) { last = e; await new Promise((r) => setTimeout(r, 2000)); }
     }
-    await new Promise((r) => setTimeout(r, 3000));
+    await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
   }
   throw last;
 }
@@ -121,6 +123,9 @@ for (const id of ids) {
     for (const k of KEEP) if (el.tags[k] !== undefined) tags[k] = el.tags[k];
     out.push({ id: el.id, tags, geometry: pts.map(([lon, lat]) => [Math.round(lon * 1e6) / 1e6, Math.round(lat * 1e6) / 1e6]) });
   }
-  writeFileSync(`public/bridges/${id}.json`, JSON.stringify(out));
+  // a hand-written structure list (bridges/overpasses/bridgesAuto) in the old file survives a re-bake
+  let extras = null;
+  try { const old = JSON.parse(readFileSync(`public/bridges/${id}.json`, 'utf8')); if (!Array.isArray(old)) extras = old; } catch { /* first bake */ }
+  writeFileSync(`public/bridges/${id}.json`, JSON.stringify(extras ? { ...extras, ways: out } : out));
   console.log(`\n${id}: ${out.length} bridge ways of ${seen.size} in the corridor`);
 }

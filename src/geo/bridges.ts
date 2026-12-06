@@ -75,6 +75,10 @@ export interface SceneOverpass {
   tracks?: number;
   colour?: string;
   kind?: 'road' | 'rail';
+  /** Metres of plain road drawn beyond each embankment, so a highway does not stop in the meadow (default 320 for a motorway). */
+  run?: number;
+  /** Wildlife fence along that road (default on for a motorway). */
+  fence?: boolean;
 }
 
 export interface RouteBridge {
@@ -132,6 +136,9 @@ export interface Overpass {
   endEnd: boolean;
   ways: number[];
   layer: number;
+  /** Plain road drawn beyond the embankments (m) and whether it carries a wildlife fence. */
+  run: number;
+  fence: boolean;
 }
 
 const MATCH = 6.5;
@@ -296,7 +303,8 @@ export function findRouteBridges(
   ways: BridgeWay[], frame: WorldFrame, x: ArrayLike<number>, z: ArrayLike<number>, step: number, scene: SceneBridge[] = [], shift = 0,
   auto = true,
 ): RouteBridge[] {
-  const raw = auto ? detectSpans(ways, frame, x, z, step) : [];
+  // a railway never carries a road route; a shallow crossing under one must not read as riding on it
+  const raw = auto ? detectSpans(ways.filter((w) => !w.tags.railway), frame, x, z, step) : [];
   raw.sort((p, q) => p.a - q.a);
   // ways of one bridge, and a road bridge with a cycle path beside it, make one span
   const groups: { a: number; b: number; ways: BridgeWay[] }[] = [];
@@ -587,12 +595,14 @@ export function findOverpasses(
     const tags = best.way.tags;
     const layer = parseInt(tags.layer ?? '1', 10);
     const rail = !!tags.railway;
+    const motorway = /^(motorway|trunk)$/.test(tags.highway ?? '');
     out.push({
       s: sMid, x: c.x + nx * shift, z: c.z + nz * shift, axis, at: cl.at, width, angle: c.angle,
       opening: (roadHalf + 2.4) / Math.max(0.4, Math.sin(c.angle)) + Math.abs(Math.cos(c.angle)) * 0.5,
       kind: rail ? 'rail' : 'road', tracks: rail ? group.length : 1, style: guessOverpassStyle(tags), name: tags.name,
       clearance: 5.5 + (Number.isFinite(layer) && layer >= 2 ? 3 * (layer - 1) : 0),
       deckY: 0, startEnd: cl.startEnd, endEnd: cl.endEnd, ways: group.map((g) => g.way.id), layer: Number.isFinite(layer) ? layer : 1,
+      run: motorway ? 320 : 0, fence: motorway,
     });
   }
   return applySceneOverpasses(out, scene, frame, x, z, step, roadHalf);
@@ -613,6 +623,8 @@ function applySceneOverpasses(
       if (e.style) hit.style = e.style;
       if (e.name !== undefined) hit.name = e.name;
       if (e.clearance !== undefined) hit.clearance = e.clearance;
+      if (e.run !== undefined) hit.run = e.run;
+      if (e.fence !== undefined) hit.fence = e.fence;
       if (e.width !== undefined) hit.width = e.width;
       if (e.opening !== undefined) hit.opening = e.opening;
       if (e.colour) hit.colour = e.colour;
@@ -640,6 +652,7 @@ function applySceneOverpasses(
       opening: e.opening ?? (roadHalf + 2.4) / Math.max(0.4, Math.sin(angle)),
       kind: rail ? 'rail' : 'road', tracks: e.tracks ?? 2, style: e.style ?? (rail ? 'brick-arch' : 'concrete'), name: e.name, colour: e.colour,
       clearance: e.clearance ?? 5.5, deckY: 0, startEnd: half < OVERPASS_CLIP, endEnd: half < OVERPASS_CLIP, ways: [], layer: 1,
+      run: e.run ?? 0, fence: e.fence ?? false,
     }];
   }
   return out.sort((p, q) => p.s - q.s);
@@ -699,10 +712,14 @@ export async function loadBridgeInput(id: string): Promise<BridgeInput> {
     }
   };
   const [ways, scene] = await Promise.all([get(`/bridges/${id}.json`), get(`/scenes/${id}.json`)]);
+  // public/bridges/<id>.json is either the baked way array, or { ways, bridges, overpasses, bridgesAuto } so a route's
+  // structures can live next to its data; the scene file (owned by the look agents) may add to or override them.
+  const own = ways && !Array.isArray(ways) ? ways : {};
+  const list = (k: 'bridges' | 'overpasses') => [...(Array.isArray(own[k]) ? own[k] : []), ...(Array.isArray(scene?.[k]) ? scene[k] : [])];
   return {
-    ways: Array.isArray(ways) ? (ways as BridgeWay[]) : [],
-    bridges: Array.isArray(scene?.bridges) ? scene.bridges : [],
-    overpasses: Array.isArray(scene?.overpasses) ? scene.overpasses : [],
-    auto: scene?.bridgesAuto !== false,
+    ways: Array.isArray(ways) ? (ways as BridgeWay[]) : Array.isArray(own.ways) ? own.ways : [],
+    bridges: list('bridges'),
+    overpasses: list('overpasses'),
+    auto: scene?.bridgesAuto !== false && own.bridgesAuto !== false,
   };
 }
