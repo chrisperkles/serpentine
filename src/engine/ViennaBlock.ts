@@ -484,8 +484,21 @@ const ONION: [number, number][] = [[1, 0], [1.2, 0.1], [1.26, 0.2], [1.1, 0.34],
  * One Ring block or one 3D part of a monument: straight walls from the ground (or the part's min_height) to the eaves
  * with the stone cornice, then the roof the OSM tags ask for, or the one a Gründerzeit block of that size would have.
  */
+/** London (londonBlock.ts) reuses these blocks with its own stone, storey height and facade surface. */
+export interface ViennaOpts {
+  surf?: number;
+  wall?: THREE.Color;
+  roof?: THREE.Color;
+  /** Metres per storey of untagged blocks (Vienna 4.2). */
+  storey?: number;
+  /** Rusticated base and mezzanine mouldings (stone fronts); brick terraces have none. */
+  banded?: boolean;
+  /** Overrides the German name test for monuments (London). */
+  monument?: boolean;
+}
+
 export function addViennaBlock(
-  bld: Building, b: Builder, heightAt: (x: number, z: number) => number, seed: number, ox: number, oz: number,
+  bld: Building, b: Builder, heightAt: (x: number, z: number) => number, seed: number, ox: number, oz: number, opts?: ViennaOpts,
 ) {
   const ring = simplify(bld.ring);
   if (ring.length < 3) return;
@@ -514,7 +527,7 @@ export function addViennaBlock(
   const name = bld.name ?? '';
   const mat = bld.material;
   const glass = mat === 'glass' || mat === 'metal' || mat === 'steel';
-  const monument = !glass && (MONUMENT.test(name) || (part && (!!bld.wallColour || mat === 'stone')));
+  const monument = !glass && (opts?.monument ?? (MONUMENT.test(name) || (part && (!!bld.wallColour || mat === 'stone'))));
 
   // --- roof shape: the tag, else what a block of this kind carries
   let kind = roofKindOf(bld.roofTag);
@@ -540,7 +553,7 @@ export function addViennaBlock(
     wallTop = gmax + H - rise;
   } else {
     const lv = bld.levels ?? Math.max(1, Math.round((bld.height - 1) / 3));
-    wallTop = gmax + lv * 4.2 + 1.2;
+    wallTop = gmax + lv * (opts?.storey ?? 4.2) + 1.2;
     if (capKind) rise = rr ?? (kind === 'spire' ? Math.min(sizeM * 2.2, 16) : sizeM * 0.5);
     else if (kind !== 'flat') rise = rr ?? 4;
   }
@@ -554,6 +567,8 @@ export function addViennaBlock(
     wall = parseColour(bld.wallColour, GLASS[Math.floor(rnd(seed) * GLASS.length)]).clone();
     wall.getHSL(hsl, THREE.SRGBColorSpace);
     wall.setHSL(hsl.h, Math.min(hsl.s, 0.5), Math.min(Math.max(hsl.l, 0.08), 0.6), THREE.SRGBColorSpace);
+  } else if (opts?.wall) {
+    wall = opts.wall.clone();
   } else if (bld.wallColour) {
     // tagged colours are often pure black or white or garish: keep the hue, cap saturation, keep it stone-light
     wall = parseColour(bld.wallColour, VIENNA_WALLS[0]).clone();
@@ -568,7 +583,7 @@ export function addViennaBlock(
     wall.multiplyScalar(0.96 + rnd(seed + 5) * 0.08);
   }
   // verdigris only on domes and spires: as the default for a monument's main roof it laid a mint slab over the Parliament
-  const roofDefault = (monument && capKind) ? VERDIGRIS : VIENNA_ROOFS[Math.floor(rnd(seed + 7) * VIENNA_ROOFS.length)];
+  const roofDefault = (monument && capKind) ? VERDIGRIS : opts?.roof ?? VIENNA_ROOFS[Math.floor(rnd(seed + 7) * VIENNA_ROOFS.length)];
   const roofCol = parseColour(bld.roofColour, roofDefault).clone();
   if (bld.roofColour) {
     roofCol.getHSL(hsl, THREE.SRGBColorSpace);
@@ -582,13 +597,13 @@ export function addViennaBlock(
   }
 
   // --- walls: the shader counts storeys from baseY and finds the cornice from topY (the eaves)
-  const surf = glass ? CURTAIN : monument ? VMONUMENT : VIENNA;
+  const surf = glass ? CURTAIN : monument ? VMONUMENT : opts?.surf ?? VIENNA;
   b.setBase(gmax, wallTop);
   const total = wallTop - gmax;
   // storey heights are fixed here, not hashed in the shader, so the geometry can follow them: a rusticated ground
   // floor and a mezzanine in a greyer, darker stone than the plaster above, with a moulding at each joint (aux = top
   // of the mezzanine; the shader reads it)
-  const banded = !glass && total >= 8 && bottom < gmax + 1;
+  const banded = !glass && total >= 8 && bottom < gmax + 1 && opts?.banded !== false;
   const yG = Math.min(3.9 + 0.9 * rnd(seed + 51), total * 0.45);
   const mz = total >= 17;
   const yMtop = yG + (mz ? 3.2 : 0);

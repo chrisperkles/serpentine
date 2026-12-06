@@ -1,6 +1,6 @@
 {
   "biomeTweaks": {
-    "buildings": "vienna",
+    "buildings": "london",
     "streets": true,
     "streetLife": true,
     "avenueTrees": true,
@@ -10,7 +10,39 @@
     "leftHand": true,
     "meadowPush": 0,
     "centreLine": true,
-    "dash": [3, 6],
+    "dash": [
+      3,
+      6
+    ],
     "ferns": false
-  }
+  },
+  "osmTags": {
+    "150920358": {
+      "building": "no"
+    }
+  },
+  "procedural": [
+    {
+      "kind": "nelson",
+      "lon": -0.12793,
+      "lat": 51.50776
+    },
+    {
+      "kind": "monument",
+      "lon": -0.0859,
+      "lat": 51.51
+    },
+    {
+      "kind": "eros",
+      "lon": -0.13425,
+      "lat": 51.50994
+    },
+    {
+      "kind": "screens",
+      "lon": -0.13355,
+      "lat": 51.51012,
+      "rot": 69,
+      "lift": 8
+    }
+  ]
 }
