@@ -1,0 +1,13 @@
+{
+  "title": "London Parks & Thames",
+  "shots": [
+    { "at": 250, "cam": "chase", "seconds": 4, "time": "morning", "label": "The Mall", "speed": 28 },
+    { "at": 3450, "cam": "drone", "seconds": 4, "time": "noon", "label": "Hyde Park", "speed": 30 },
+    { "at": 10050, "cam": "side", "seconds": 4, "time": "golden", "label": "Regent's Park", "speed": 30 },
+    { "at": 12750, "cam": "chase", "seconds": 4, "time": "noon", "label": "Regent Street", "speed": 28 },
+    { "at": 16100, "cam": "chase", "seconds": 4, "time": "morning", "label": "St Paul's", "speed": 26 },
+    { "at": 18560, "cam": "heli", "seconds": 5, "time": "golden", "label": "Tower Bridge", "speed": 30 },
+    { "at": 22820, "cam": "chase", "seconds": 5, "time": "morning", "label": "Westminster", "speed": 28 },
+    { "at": 23800, "cam": "rise", "seconds": 4, "time": "golden", "label": "Back to The Mall", "speed": 28 }
+  ]
+}

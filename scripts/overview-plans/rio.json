@@ -1,0 +1,12 @@
+{
+  "title": "Rio Beaches & Lagoa",
+  "shots": [
+    { "at": 1950, "cam": "chase", "seconds": 4, "time": "morning", "label": "Ipanema", "speed": 30 },
+    { "at": 4950, "cam": "drone", "seconds": 5, "time": "golden", "label": "Copacabana", "speed": 32 },
+    { "at": 6050, "cam": "side", "seconds": 4, "time": "golden", "label": "Avenida Atlântica", "speed": 30 },
+    { "at": 7280, "cam": "chase", "seconds": 4, "time": "noon", "label": "Túnel Novo", "speed": 36 },
+    { "at": 10950, "cam": "chase", "seconds": 4, "time": "morning", "label": "Humaitá", "speed": 28 },
+    { "at": 14450, "cam": "heli", "seconds": 5, "time": "golden", "label": "Lagoa", "speed": 32 },
+    { "at": 18750, "cam": "chase", "seconds": 4, "time": "noon", "label": "Leblon", "speed": 30 }
+  ]
+}
