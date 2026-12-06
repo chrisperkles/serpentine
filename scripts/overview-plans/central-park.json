@@ -1,0 +1,11 @@
+{
+  "title": "Central Park",
+  "shots": [
+    { "at": 600, "cam": "chase", "seconds": 4, "time": "golden", "label": "South end", "speed": 30 },
+    { "at": 3300, "cam": "orbit", "seconds": 4, "time": "golden", "label": "Around the rider", "speed": 28 },
+    { "at": 4300, "cam": "drone", "seconds": 4, "time": "noon", "label": "Drone", "speed": 32 },
+    { "at": 6100, "cam": "rise", "seconds": 4, "time": "noon", "label": "Rising over the loop", "speed": 30 },
+    { "at": 7800, "cam": "side", "seconds": 4, "time": "golden", "label": "Alongside", "speed": 34 },
+    { "at": 9300, "cam": "heli", "seconds": 4, "time": "golden", "label": "Closing the loop", "speed": 32 }
+  ]
+}
