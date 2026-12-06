@@ -2079,7 +2079,7 @@ ${SYDNEY_GLSL}
     // the mean of wall and windows where the pattern is too fine to draw
     col = mix(col, base * mix(0.84, 0.76, step(zone, 0.5)) + sky * 0.03, (1.0 - fine) * wallF * 0.9);
     diffuseColor.rgb = mix(diffuseColor.rgb, col, wallF);
-  } else if (sid >= 17 && sid <= 19) {
+  } else if (sid >= 25 && sid <= 27) {
 ${LONDON_GLSL}
   } else if (sid == 13) {
     // slate, clay and verdigris roofs: courses of tiles in rows along the eaves, and dormers on the steep lower

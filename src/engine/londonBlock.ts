@@ -10,7 +10,7 @@ import { rnd, simplify, type Builder } from './Buildings.ts';
 import { addViennaBlock, outNormals, post, type ViennaOpts } from './ViennaBlock.ts';
 
 /** Surface ids of the London facade shader: brick, Portland stone, stucco. */
-export const LBRICK = 17, LSTONE = 18, LSTUCCO = 19;
+export const LBRICK = 25, LSTONE = 26, LSTUCCO = 27;
 
 const srgb = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 
@@ -180,7 +180,7 @@ function colonnade(bld: Building, b: Builder, heightAt: (x: number, z: number) =
 export const LONDON_GLSL = /* glsl */ `
     // London. 17: brick (stock or red) with white sashes, stone sills and flat-arch heads; 18: Portland stone with a
     // rusticated base, a tall first floor under pediments and a plain attic; 19: stucco with a giant order of columns.
-    float kind = float(sid - 17);
+    float kind = float(sid - 25);
     float uc = dot(wp.xz, vec2(-n.z, n.x)) / max(length(n.xz), 0.001);
     float bid = fHash(vec2(vBaseY * 7.31 + diffuseColor.r * 91.0, vTopY * 3.17 + diffuseColor.g * 57.0));
     float total = vTopY - vBaseY;
