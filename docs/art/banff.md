@@ -79,7 +79,9 @@ filled when the board exists.
 
 ## Open issues
 
-- The engine's snow and tree-line heights are set for the Alps and sit on this valley floor.
+- (Fixed 12-06) snow and tree-line bands are per biome now (tree line 2,300 m, snow above ~2,650 m).
+- Mountain faces are procedural (beds, scree, ridged relief) on the 30 m model, not lidar; far slopes have no individual trees.
+- The hoodoos are 70 chess-piece-ish pillars on a buff till patch; the bluff itself is not in the DEM and the forest agent's trees may stand among them.
 - The shared stretch must not draw two roads on top of each other: one two-way road is ridden in both directions
   (about km 5.2 to 5.9 and 19.0 to 19.7), see `research/banff/structures.md`.
 - No open lidar covers Banff (Canada's HRDEM ends east of the park), so terrain stays on the global 30 m model.

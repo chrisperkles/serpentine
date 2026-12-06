@@ -628,3 +628,14 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   re-read every 2 s in `onBeforeRender` (it hides at y = -4000 until the DEM answers), so a corrected terrain moves it.
 - Beach placement uses `osm.shore.sand` polygons; until the ground agent's sea and sand land, the sand polygons lie
   under the drawn sea at Leblon, so the crowd stands in the water there.
+- **Alpine height bands on a Rockies valley floor.** The terrain shader hard-coded the vegetated-bank band (1450 to 1900 m)
+  and the snow band (1500 to 1950 m): at Banff's 1,400 to 1,510 m road they turned pale limestone into snow and green
+  slopes into earth banks. Fix: `uBands` from `biome.lowlandBand` / `snowBand` (Alpine defaults unchanged). Where:
+  `terrainMaterial.ts`, `biome.ts` BANFF.
+- **The 30 m DEM (smoothed again for z13 and up) turns a 1,500 m limestone wall into a rounded hill, and the Esri photo
+  on it is a green smear.** Fix (biome `rockies`): slopes above the valley are painted from geology (conifer forest below
+  a wandering tree line, scree fans, bare rock in beds dipping south-west, snow only on summits), and `banffRock.ts`
+  adds world-keyed ridged relief to the mesh (octaves fade in with mesh cell size so LOD borders do not crack).
+  Keep photo luminance out of the rock colour (clamped, half weight): tile-to-tile imagery differences showed as pale seams.
+- **Water streaks** came from stretched value noise in the generic water normals; the Rockies lake uses its own nearly flat
+  normals, an opaque blue-green body colour and a lighter shallow band from the water mask edge.
