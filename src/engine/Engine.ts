@@ -419,6 +419,7 @@ export class Engine {
           return n.index < 0 || n.turn ? null : (pointAt(route, n.f * route.step).heading * 180) / Math.PI;
         });
       }
+      if (biome.id === 'rio') landmarks.addRio(frame, (x, z) => terrain.groundHeight(x, z));
       if (this.world !== world) return;
       if (route.bridges.length || route.overpasses.length) {
         // decks, piers and parapets stand on the terrain the heights above were preloaded for

@@ -14,6 +14,7 @@ import { parkBenches, type BenchSpot } from './Props.ts';
 import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
+import { RioLife } from './rioLife.ts';
 
 const CANOPIES = ['#f5a11a', '#d7263d', '#1b98e0', '#2bb673', '#f4d35e', '#7b2cbf', '#ff6b35', '#e0e0e0'];
 const KITS = ['#e63946', '#1d3557', '#2a9d8f', '#f4a261', '#f1f1ee', '#111214', '#ffb703', '#8338ec'];
@@ -40,7 +41,7 @@ function rng(seed: number) {
 }
 
 /** Clone a model and give the listed materials their own colour. */
-function tinted(src: THREE.Group, names: string[], colour: string): THREE.Group {
+export function tinted(src: THREE.Group, names: string[], colour: string): THREE.Group {
   const o = src.clone(true);
   o.traverse((c) => {
     const m = c as THREE.Mesh;
@@ -271,6 +272,8 @@ export class Life extends WorldGroup {
   /** Vienna tram stops: platforms near the route, spots along them and the groups waiting there. */
   private stopSpots: Spot[] = [];
   private stops: Cluster[] = [];
+  /** Rio's Sunday seafront, taxis, lagoon and birds (rioLife.ts). */
+  private rio: RioLife | null = null;
 
   async build(
     route: Route,
@@ -324,6 +327,7 @@ export class Life extends WorldGroup {
       this.index = index;
       this.coverAt = coverAt;
       await this.buildSuburb(index, osm, r);
+      if (biome?.id === 'rio') await this.buildRio(index, osm);
       this.pending = false;
       return;
     }
@@ -936,6 +940,21 @@ export class Life extends WorldGroup {
       this.pedicabs.push({ obj: g, rider, s: 0, speed: 3 + r() * 1.2, phase: r() * 6, lateral: 1.3, on: false });
     }
     this.makeCyclists(10, r);
+  }
+
+  /** Rio: taxis and buses join the traffic pool, the closed seafront drops its kerbside cars, the rest is RioLife's own. */
+  private async buildRio(index: RouteIndex, osm: OsmWorld) {
+    const rio = new RioLife();
+    await rio.build(this.route!, index, osm, this.groundAt, this.halfWidth);
+    this.add(rio);
+    for (const o of [...rio.taxis, ...rio.buses]) {
+      o.visible = false;
+      this.add(o);
+      this.cars.push(o);
+    }
+    for (const b of rio.buses) this.coaches.add(b);
+    this.parkSpots = this.parkSpots.filter((sp) => rio.closed(sp.s) < 0.5);
+    this.rio = rio;
   }
 
   /**
@@ -1735,6 +1754,7 @@ export class Life extends WorldGroup {
       w.obj.rotation.y = Math.atan2(-hx, -hz);
     }
     this.traffic(dt, route, riderS, riderDir, riderSpeed, time);
+    this.rio?.update(dt, riderS, riderDir, riderSpeed, time);
     if (this.carFree) {
       this.jog(dt, route, riderS, riderDir);
       this.sit(route, riderS, riderDir);
@@ -1978,10 +1998,17 @@ export class Life extends WorldGroup {
         this.vehicles.splice(i, 1);
         continue;
       }
+      // Rio's closed seafront: cars only on the land-side carriageway, none going the rider's way
+      const lat = this.rio ? this.rio.carLateral(v.s, v.dir, v.lateral) : v.lateral;
+      if (lat === null) {
+        v.obj.visible = false;
+        this.vehicles.splice(i, 1);
+        continue;
+      }
       const p = pointAt(route, v.s, this.tmp);
       const h = p.heading + (v.dir < 0 ? Math.PI : 0);
       // keep right: offset to the right of the vehicle's own direction
-      v.obj.position.set(p.x + Math.cos(h) * v.lateral * this.keep, p.ele + 0.04, p.z + Math.sin(h) * v.lateral * this.keep);
+      v.obj.position.set(p.x + Math.cos(h) * lat * this.keep, p.ele + 0.04, p.z + Math.sin(h) * lat * this.keep);
       v.obj.rotation.set(Math.atan((p.grade * v.dir) / 100), -h, 0, 'YXZ');
     }
   }
