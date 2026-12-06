@@ -29,10 +29,12 @@ const PRESETS = [
   // Bondi → Bronte → Coogee coast roads, Randwick, through Centennial Park, Oxford St back to Bondi
   { id: 'sydney', name: 'Sydney Coast & Park', region: 'Sydney, AU', category: 'city', loop: true, from: [151.2743, -33.8908], via: [[151.2680, -33.9040], [151.2665, -33.9140], [151.2587, -33.9210], [151.2420, -33.9150], [151.2290, -33.8960], [151.2480, -33.8890]] },
   { id: 'vienna-ring', name: 'Wiener Ringstraße', region: 'Wien, AT', category: 'city', loop: true, from: [16.3823, 48.2090], via: [[16.3786, 48.2057], [16.3762, 48.2033], [16.3742, 48.2016], [16.3698, 48.2023], [16.3677, 48.2028], [16.3628, 48.2043], [16.3615, 48.2124], [16.3637, 48.2145], [16.3671, 48.2158], [16.3737, 48.2149], [16.3766, 48.2123], [16.3790, 48.2116]] },
+  // Starts at Buffalo Street so that the first 450 m of Banff Avenue run straight at Cascade Mountain (the town's postcard);
+  // the loop closes down Wolf Street and Beaver Street.
   // Up Banff Avenue towards Cascade Mountain, under the Trans-Canada, Lake Minnewanka Scenic Drive clockwise (Bankhead,
   // the lake, the dam, Two Jack Lake with Mount Rundle ahead), back under the highway, Tunnel Mountain Road past the
   // hoodoos into town. This direction puts each mountain in front of the rider. Vias sit on the road, not in car parks.
-  { id: 'banff', name: 'Banff & Lake Minnewanka', region: 'Alberta, CA', category: 'rolling', loop: true, from: [-115.5708, 51.1784], via: [[-115.5230, 51.2330], [-115.4975, 51.2300], [-115.5230, 51.1880]] },
+  { id: 'banff', name: 'Banff & Lake Minnewanka', region: 'Alberta, CA', category: 'rolling', loop: true, from: [-115.57106, 51.17431], via: [[-115.5708, 51.1784], [-115.5230, 51.2330], [-115.4975, 51.2300], [-115.5230, 51.1880], [-115.56906, 51.17828], [-115.56906, 51.1750]] },
   // The Mall, Constitution Hill, Hyde Park's carriage drives, Baker Street, Regent's Park Outer Circle clockwise, Portland
   // Place, Regent Street, Trafalgar Square, Strand, Fleet Street, St Paul's, Tower Hill, Tower Bridge, Tooley Street,
   // Southwark Street, Stamford Street, Westminster Bridge, Parliament Square, Horse Guards Road

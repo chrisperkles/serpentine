@@ -1,8 +1,8 @@
 # Banff & Lake Minnewanka: art brief
 
-A loop in Banff National Park, Alberta: up Banff Avenue out of town towards Cascade Mountain, under the Trans-Canada
-Highway, the Lake Minnewanka Scenic Drive clockwise (Bankhead, the lake, across the dam, Two Jack Lake), back under
-the highway, Tunnel Mountain Road past the hoodoos and down into town. 27.7 km, 255 m of climbing, between 1,388 m
+A loop in Banff National Park, Alberta: from Buffalo Street up Banff Avenue through the town centre, straight at
+Cascade Mountain, out of town and under the Trans-Canada Highway, the Lake Minnewanka Scenic Drive clockwise (Bankhead, the lake, across the dam, Two Jack Lake), back under
+the highway, Tunnel Mountain Road past the hoodoos and down into town by Wolf Street and Beaver Street. 28.6 km, 255 m of climbing, between 1,388 m
 (town) and about 1,510 m. About 2 km around the interchange are ridden in both directions. Fact sheet:
 `research/banff/facts.md`.
 
@@ -15,13 +15,13 @@ lake water, pale grey limestone walls with the first snow on the summits. Elk on
 
 | # | km | Moment | What has to be right |
 |---|---|---|---|
-| B1 | 0 to 3 | Banff Avenue | Cascade Mountain (2,998 m) fills the end of the street: a banded grey pyramid 1,600 m above the road. Low timber-and-stone buildings on both sides |
-| B2 | about 4.5 and 19.5 | Under the Trans-Canada | A real highway bridge over the road, the wildlife fence, and the shared stretch drawn as one road |
-| B3 | 6 to 8 | Bankhead | Dense lodgepole pine to the kerb, Cascade's east wall close on the left |
-| B4 | 9 to 10.6 | Lake Minnewanka | The road drops to a long turquoise lake between rock walls (Mount Inglismaldie 2,964 m and Mount Girouard 2,995 m on the far side), boat docks, then the dam crest with water on the left |
-| B5 | 12.6 | Two Jack Lake | The small lake on the left and Mount Rundle's tilted wedge ahead |
-| B6 | 23.6 | The hoodoos | The Bow valley opens: the river far below, pale earth pillars on the bluff, Mount Rundle's wall behind |
-| B7 | 26 to 27.7 | Down into town | Douglas-firs, lodges, the town's roofs |
+| B1 | 0 to 0.5 | Banff Avenue | Cascade Mountain (2,998 m) stands dead ahead over the end of the street: a banded grey pyramid 1,600 m above the road, 17° above the horizon. Two- to three-storey timber-and-stone shop fronts on both sides. From km 0.5 the avenue bends north-east and the mountain moves to the left |
+| B2 | about 4.8 and 20.0 | Under the Trans-Canada | A real highway bridge over the road, the wildlife fence, and the shared stretch drawn as one road |
+| B3 | 6.5 to 8.5 | Bankhead | Dense lodgepole pine to the kerb, Cascade's east wall close on the left |
+| B4 | 9.5 to 11 | Lake Minnewanka | The road drops to a long turquoise lake between rock walls (Mount Inglismaldie 2,964 m and Mount Girouard 2,995 m on the far side), boat docks, then the dam crest with water on the left |
+| B5 | 13.0 | Two Jack Lake | The small lake on the left and Mount Rundle's tilted wedge ahead |
+| B6 | 24.0 | The hoodoos | The Bow valley opens: the river far below, pale earth pillars on the bluff, Mount Rundle's wall behind |
+| B7 | 26.5 to 28.6 | Down into town | Douglas-firs, lodges, the town's roofs |
 
 ## Km by km
 
@@ -29,16 +29,17 @@ Names per km: `research/banff/km-table.md` (from OSM). Anchors measured on the r
 
 | km | Elevation | What's there |
 |---|---|---|
-| 0 | 1,388 m | Banff Avenue at Wolf Street |
-| 0 to 3.5 | 1,388 to 1,400 m | Banff Avenue north-east: hotels, then forest |
-| 3.5 to 5.5 | 1,400 m | Shared stretch (also km 18.5 to 20.5): the railway, the Trans-Canada interchange, Cascade Ponds turn-off |
-| 7.6 | 1,457 m | Bankhead, the old coal town |
-| 10.1 | 1,478 m | Lake Minnewanka day-use area and boat docks |
-| 10.6 | 1,470 m | The dam |
-| 12.6 | 1,494 m | Two Jack Lake |
-| 18.5 to 20.5 | 1,400 m | Shared stretch back |
-| 20.5 to 27 | 1,400 to 1,450 m | Tunnel Mountain Road: campgrounds, the hoodoos viewpoint 23.6, resorts |
-| 27.7 | 1,388 m | Banff Avenue |
+| 0 | 1,388 m | Banff Avenue at Buffalo Street |
+| 0 to 0.45 | 1,388 m | Banff Avenue through the town centre (Caribou Street, Wolf Street at 0.4) |
+| 0.5 to 3.9 | 1,388 to 1,400 m | Banff Avenue north-east: hotels, then forest |
+| 3.9 to 5.9 | 1,400 m | Shared stretch (also km 19.0 to 21.0): the railway bridge 4.6, the Trans-Canada bridges 4.8, Cascade Ponds turn-off |
+| 8.0 | 1,457 m | Bankhead, the old coal town |
+| 10.6 | 1,478 m | Lake Minnewanka day-use area and boat docks |
+| 11.0 | 1,470 m | The dam |
+| 13.0 | 1,494 m | Two Jack Lake |
+| 19.0 to 21.0 | 1,400 m | Shared stretch back |
+| 21.0 to 27.5 | 1,400 to 1,450 m | Tunnel Mountain Road: campgrounds, the hoodoos viewpoint 24.0, resorts |
+| 28.0 to 28.6 | 1,388 m | Wolf Street, Beaver Street, Buffalo Street |
 
 ## Look targets
 
@@ -79,7 +80,9 @@ filled when the board exists.
 ## Open issues
 
 - The engine's snow and tree-line heights are set for the Alps and sit on this valley floor.
-- The shared stretch (km 3.5 to 5.5 and 18.5 to 20.5) must not draw two roads on top of each other.
+- The shared stretch must not draw two roads on top of each other: one two-way road is ridden in both directions
+  (about km 5.2 to 5.9 and 19.0 to 19.7), see `research/banff/structures.md`.
+- No open lidar covers Banff (Canada's HRDEM ends east of the park), so terrain stays on the global 30 m model.
 - The backdrop peaks need more terrain detail than the road corridor gets.
 
 ## Feedback log
@@ -90,5 +93,6 @@ filled when the board exists.
 
 ## Status
 
-2026-12-06: route line baked (27.70 km, clockwise so that each mountain lies ahead). Brief written from the fact
+2026-12-06: route line baked (28.60 km, clockwise, starting at Buffalo Street so that Cascade Mountain is dead ahead
+on Banff Avenue). Map data, 104k trees and the scene are baked. Brief written from the fact
 sheet and general knowledge; the board is being collected. Nothing reviewed yet.
