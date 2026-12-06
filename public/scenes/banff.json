@@ -1,0 +1,9 @@
+{
+  "imagery": "esri",
+  "biomeTweaks": {
+    "ferns": false,
+    "centreLine": false,
+    "posts": "es",
+    "buildings": "savoie"
+  }
+}
