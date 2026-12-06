@@ -621,3 +621,9 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   hardly any detail. Fix: it carries the bank texture's clumps and a little straw, and a patchy gravel seam (verge mask,
   noise threshold, 0.4 weight) breaks the edge. The mask is 4.5 m wide and blurred, so a real narrow ditch line needs
   geometry or a distance field, not this mask. Not done.
+
+## Landmark bridges and gates (London)
+
+- Tower Bridge, Wellington Arch: hand-built in `src/engine/londonBridges.ts`, driven by data (`landmark: "tower"`, `towers`, `height`, overpass `style: "gate"`). Draw the chain as many short boxes (about 1.5 m); long ones show stair-steps from the slope.
+- The DEM holds Tower Bridge's own piers as hills in the river. `lower` ranges in the bridge entry drop the terrain to the water within `lowerReach` of the route (Terrain.flatten hook, only runs for bridges that set it).
+- OSM models such landmarks as floating building parts. `clear` circles (lon, lat, r) in the bridge file filter buildings out before `new Buildings`; a gate's plinth must leave the passage open or the road runs into a wall.

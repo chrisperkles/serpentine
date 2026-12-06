@@ -440,6 +440,16 @@ export class Terrain extends THREE.Group {
       const dx = x - b.x, dz = z - b.z;
       if (Math.abs(dx * b.fx + dz * b.fz) < UNDERPASS_HALF && Math.abs(dx * b.fz - dz * b.fx) < UNDERPASS_SIDE) return b.floor;
     }
+    // the DEM holds a bridge's own towers and piers as hills in the river: lowered to the water where the scene says so
+    for (const b of route.bridges) {
+      if (!b.lower) continue;
+      const nn = routeIndex.nearest(x, z, b.lowerReach);
+      if (nn.index < 0 || nn.turn) continue;
+      const sn = nn.f * route.step;
+      if (!b.lower.some(([p, q]) => sn >= p && sn <= q)) continue;
+      const w = smooth01((b.lowerReach - nn.dist) / 10);
+      return h + (Math.min(h, b.floor) - h) * w;
+    }
     const near = routeIndex.nearest(x, z, roadHalfWidth + 17);
     if (near.index < 0) return h;
     const s = near.f * route.step;
