@@ -7,8 +7,9 @@ over Tower Bridge, the south bank streets past the Shard, back over Westminster 
 and The Mall. 24.3 km, 45 m of climbing, between 2 and 36 m above sea level. A city route (`category: city`),
 ridden on the left. Data notes: `research/london/`.
 
-**Mood:** a bright early-summer morning with broken cloud. Pale Portland stone and cream stucco in soft sun, full green
-plane trees, red buses and black cabs, flags on The Mall, the Thames brown and wide under the bridges.
+**Mood:** a bright morning with broken cloud. Pale Portland stone and cream stucco in soft sun, big plane trees, red
+buses and black cabs, flags on The Mall, the Thames brown and wide under the bridges. Foliage follows the real date
+as on every route: green in summer, gold and rust in the December captures.
 
 **Hero categories** (scorecard, need 4+): built environment, sense of place.
 
@@ -63,7 +64,7 @@ Granite river walls along the Embankment.
 
 **Vegetation.** London plane above all (tall, open crown, mottled cream and olive bark), in avenues on The Mall, the
 Embankment and the park drives. Lime, horse chestnut and oak in the parks. Street trees are sparse in the City and on
-Regent Street. Full green, no autumn colour. Never spruce or palms.
+Regent Street. Never spruce or palms.
 
 **Buildings.** OSM's 3D parts carry most of it. Regent Street, Whitehall, the City's older blocks: Portland stone,
 five to seven storeys, rusticated base, cornice, mansard or flat roof. Regent's Park terraces: cream stucco with giant
