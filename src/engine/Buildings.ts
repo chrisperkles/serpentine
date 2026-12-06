@@ -12,6 +12,7 @@ import { ALPINE, type Biome } from './biome.ts';
 import { WorldGroup } from './dispose.ts';
 import { addRioBuilding, RIO_GLSL, setRioStreet } from './rioBlock.ts';
 import { addBanffBuilding, BANFF_GLSL } from './banffBuildings.ts';
+import { addLondonBlock, LONDON_GLSL, setLondonRoute } from './londonBlock.ts';
 import { addViennaBlock, insetRing, ledge, outNormals, projection, quoins, VIENNA_ROOFS, VIENNA_WALLS, VROOF } from './ViennaBlock.ts';
 
 const BUCKET = 600;
@@ -78,6 +79,8 @@ interface Style {
   rio?: boolean;
   /** Banff's townsite: footprints cut into shop-front bays under steep metal roofs (banffBuildings.ts, surfaces 21-24). */
   banff?: boolean;
+  /** London street wall (londonBlock.ts, facade surfaces 25-27). */
+  london?: boolean;
 }
 
 const V = (r: number, g: number, b: number) => new THREE.Vector3(r, g, b);
@@ -120,7 +123,7 @@ const STYLES: Record<Biome['buildings'], Style> = {
   // ----- London: stone, stucco and brick city blocks (starts as Vienna) -----
   london: {
     med: false, flatTowns: true, walls: VIENNA_WALLS, roofs: VIENNA_ROOFS, woodTop: 0, balcony: 'none', pitch: [27, 35],
-    shutters: [V(0.2, 0.2, 0.2), V(0.2, 0.2, 0.2)], city: true, vienna: true,
+    shutters: [V(0.2, 0.2, 0.2), V(0.2, 0.2, 0.2)], city: true, vienna: true, london: true,
   },
   // ----- Rio: beachfront apartment slabs (starts as Sydney) -----
   rio: {
@@ -226,6 +229,7 @@ function addBuilding(
   bld: Building, b: Builder, heightAt: (x: number, z: number) => number, seed: number, ox: number, oz: number, style: Style,
 ) {
   if (style.rio) return addRioBuilding(bld, b, heightAt, seed, ox, oz);
+  if (style.london) return addLondonBlock(bld, b, heightAt, seed, ox, oz);
   if (style.vienna) return addViennaBlock(bld, b, heightAt, seed, ox, oz);
   if (style.city && parkIndex && lowParkBuilding(bld)) return addParkBuilding(bld, b, heightAt, seed, ox, oz);
   if (style.city) return addManhattanBlock(bld, b, heightAt, seed, ox, oz);
@@ -2090,6 +2094,8 @@ ${SYDNEY_GLSL}
     // the mean of wall and windows where the pattern is too fine to draw
     col = mix(col, base * mix(0.84, 0.76, step(zone, 0.5)) + sky * 0.03, (1.0 - fine) * wallF * 0.9);
     diffuseColor.rgb = mix(diffuseColor.rgb, col, wallF);
+  } else if (sid >= 25 && sid <= 27) {
+${LONDON_GLSL}
   } else if (sid == 13) {
     // slate, clay and verdigris roofs: courses of tiles in rows along the eaves, and dormers on the steep lower
     // slope of a mansard. The roof's own slope gives the metres along it, measured from the eaves.
@@ -2110,7 +2116,7 @@ ${SYDNEY_GLSL}
 }`,
       );
   };
-  return patchMaterial(mat, { key: `facade6:${style.city ? 'city' : 'house'}` });
+  return patchMaterial(mat, { key: `facade7:${style.city ? 'city' : 'house'}` });
 }
 
 /** Whether any point along the footprint's edges (every ~1.5 m) lies within `clear` of the route. */
@@ -2128,6 +2134,28 @@ function reachesRoad(ring: Float32Array, index: RouteIndex, clear: number): bool
   }
   return false;
 }
+
+/** Whether a point lies in a mapped water polygon (outer ring, not in a hole). */
+function inWater(osm: OsmWorld, x: number, z: number): boolean {
+  for (const w of osm.water) {
+    const [x0, z0, x1, z1] = w.bbox;
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    if (!pointInRing(ringPts(w.outer), x, z)) continue;
+    if (w.holes.some((h) => pointInRing(ringPts(h), x, z))) continue;
+    return true;
+  }
+  return false;
+}
+const ptsCache = new WeakMap<Float32Array, THREE.Vector2[]>();
+const ringPts = (r: Float32Array) => {
+  let out = ptsCache.get(r);
+  if (!out) {
+    out = [];
+    for (let i = 0; i < r.length; i += 2) out.push(new THREE.Vector2(r[i], r[i + 1]));
+    ptsCache.set(r, out);
+  }
+  return out;
+};
 
 /** The route being built around (Sydney only): houses turn their verandahs to the street it runs along. */
 let sydneyStreet: RouteIndex | null = null;
@@ -2157,6 +2185,7 @@ export class Buildings extends WorldGroup {
     const style = STYLES[biome.buildings] ?? STYLES.flachgau;
     sydneyStreet = style.sydney ? index : null;
     setRioStreet(style.rio ? index : null);
+    if (style.london) setLondonRoute(index);
     parkIndex = biome.carFree ? index : null;
     banffStreet = style.banff ? (x, z) => { const h = index.nearest(x, z, 160); return h.index >= 0 ? h.dist : 1e9; } : null;
     const mat = facadeMaterial(style);
@@ -2166,6 +2195,8 @@ export class Buildings extends WorldGroup {
       // skyline: tall buildings count from any distance
       // 3D parts always come as a set: a tower without its podium would float
       if (!bld.part && bld.height < 30 && index.nearest(x, z, corridor).index < 0) return;
+      // London: OSM has buildings whose footprint is the Thames (piers, pontoons, boats); they stood in the river
+      if (style.london && !bld.part && inWater(osm, x, z)) return;
       // old-town streets are narrower than our road: a house whose footprint reaches the asphalt
       // would stand on it (St. Wolfgang, Kitzbühel). Leave it out; the street keeps its other walls
       if (clear > 0 && index.nearest(x, z, 120).index >= 0 && reachesRoad(bld.ring, index, clear)) return;

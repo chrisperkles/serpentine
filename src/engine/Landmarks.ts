@@ -7,6 +7,7 @@ import { lonLatToWorld, type WorldFrame } from '../geo/mercator.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { markShared, WorldGroup } from './dispose.ts';
 import { RioLandmarks } from './rioLandmarks.ts';
+import { makeLondonLandmark } from './londonLandmarks.ts';
 
 export interface Placement {
   model: string; // file in /models
@@ -29,8 +30,12 @@ export interface Placement {
   alignRoute?: boolean;
 }
 
+/** A landmark built in code (londonLandmarks.ts), placed like a model. */
+export interface ProceduralPlacement { kind: string; lon: number; lat: number; rot?: number; scale?: number; lift?: number }
+
 export interface RouteScene {
   placements?: Placement[];
+  procedural?: ProceduralPlacement[];
   [extra: string]: unknown;
 }
 
@@ -80,6 +85,16 @@ export class Landmarks extends WorldGroup {
     /** The route's heading in degrees (clockwise from north) at the nearest road point, or null off the road. */
     roadHeading?: (x: number, z: number) => number | null,
   ) {
+    for (const p of scene.procedural ?? []) {
+      const obj = makeLondonLandmark(p.kind);
+      if (!obj) continue;
+      const [x, z] = lonLatToWorld(frame, p.lon, p.lat);
+      const y = groundAt(x, z);
+      obj.position.set(x, (Number.isFinite(y) ? y : 0) + (p.lift ?? 0), z);
+      obj.rotation.y = -THREE.MathUtils.degToRad(p.rot ?? 0);
+      if (p.scale) obj.scale.setScalar(p.scale);
+      this.add(obj);
+    }
     for (const p of scene.placements ?? []) {
       try {
         const [x, z] = lonLatToWorld(frame, p.lon, p.lat);

@@ -105,7 +105,15 @@ filled when the board exists.
 |---|---|---|---|
 | 2026-12-06 | "Build me Banff, London and Rio next... It needs at least the quality as the New York loop." | He loves the Central Park and Sydney loops: chill to ride, exciting setting | Building |
 
-## Status
+## Status (buildings, 2026-12-06, london-built)
+
+Street wall in three fronts (brick, Portland stone, stucco) with sash windows and shop fronts; Regent's Park terraces
+with colonnades and pediments; National Gallery, Nelson's Column, Victoria Memorial, Eros, Monument, Piccadilly
+screens and the Walkie-Talkie from code; the OSM London Eye, Westminster, St Paul's dome, Gherkin and Shard kept.
+Open: the Palace is a tall five-row slab, the Shard has a flat top, Tower Bridge is the structures agent's, shop
+fronts are generic, no chimney pots, Whitehall and the City fronts are repeated patterns.
+
+## Status (earlier)
 
 2026-12-06: route line baked (24.31 km, no turn-arounds). Brief written from general knowledge; the board and the
 fact sheet are being collected. Nothing reviewed yet.

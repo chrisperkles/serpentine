@@ -1,3 +1,76 @@
 {
-  "biome": "london"
+  "biome": "london",
+  "osmTags": {
+    "150920358": {
+      "building": "no"
+    },
+    "153342467": {
+      "building:part": "no"
+    },
+    "153342470": {
+      "building:part": "no"
+    },
+    "153342472": {
+      "building:part": "no"
+    },
+    "153342474": {
+      "building:part": "no"
+    },
+    "583919299": {
+      "building:part": "no"
+    },
+    "1171085532": {
+      "building:part": "no"
+    },
+    "1386955197": {
+      "building:part": "no"
+    },
+    "1386955198": {
+      "building:part": "no"
+    },
+    "374945234": {
+      "building": "no"
+    }
+  },
+  "procedural": [
+    {
+      "kind": "nelson",
+      "lon": -0.12793,
+      "lat": 51.50776
+    },
+    {
+      "kind": "monument",
+      "lon": -0.0859,
+      "lat": 51.51
+    },
+    {
+      "kind": "eros",
+      "lon": -0.13425,
+      "lat": 51.50994
+    },
+    {
+      "kind": "screens",
+      "lon": -0.13355,
+      "lat": 51.51012,
+      "rot": 69,
+      "lift": 8
+    },
+    {
+      "kind": "gallery",
+      "lon": -0.1283,
+      "lat": 51.50888,
+      "rot": 0
+    },
+    {
+      "kind": "walkie",
+      "lon": -0.08357,
+      "lat": 51.51117,
+      "rot": 20
+    },
+    {
+      "kind": "memorial",
+      "lon": -0.14059,
+      "lat": 51.50184
+    }
+  ]
 }
