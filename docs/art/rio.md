@@ -101,5 +101,7 @@ filled when the board exists.
 
 ## Status
 
+2026-12-06 rio-green-built: coconut and imperial palms (beach rows, lagoon row), tropical almonds, forest crowns with infill, apartment facades with balcony relief, pastel town houses, favela hills left to OSM footprints. Open: dense hill forest still thin on far slopes, Copacabana Palace not singled out (OSM parts carry no name), no dedicated Rio Sul tower (any building over 95 m is dark glass).
+
 2026-12-06: route line baked (19.40 km). Brief written from general knowledge; the board and the fact sheet are being
 collected. Nothing reviewed yet.

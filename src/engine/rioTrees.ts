@@ -114,31 +114,30 @@ export function imperialPalmGeometry(seed = 1): THREE.BufferGeometry {
 export function almondGeometry(seed = 1): THREE.BufferGeometry {
   const b = new Builder();
   const r = rng(seed * 11 + 9);
-  const trunk = [V(0, -0.05, 0), V((r() - 0.5) * 0.03, 0.25, (r() - 0.5) * 0.03), V((r() - 0.5) * 0.04, 0.55, (r() - 0.5) * 0.04)];
-  b.tube(trunk, [0.016, 0.012, 0.008], 6, REGIONS.barkDark, (i) => [0.8 - 0.05 * i, 0.74, 0.68]);
-  const tiers: [number, number, number][] = [[0.34, 0.4, 0.8], [0.52, 0.33, 0.9], [0.7, 0.24, 1], [0.86, 0.13, 1.05]];
+  const trunk = [V(0, -0.05, 0), V((r() - 0.5) * 0.03, 0.18, (r() - 0.5) * 0.03), V((r() - 0.5) * 0.04, 0.42, (r() - 0.5) * 0.04)];
+  b.tube(trunk, [0.02, 0.015, 0.01], 6, REGIONS.barkDark, (i) => [0.8 - 0.05 * i, 0.74, 0.68]);
+  const tiers: [number, number, number][] = [[0.28, 0.42, 0.8], [0.42, 0.4, 0.88], [0.56, 0.33, 0.95], [0.69, 0.24, 1], [0.8, 0.14, 1.05]];
   tiers.forEach(([y, R, ao0], ti) => {
-    const arms = 4 + (ti < 2 ? 1 : 0);
+    const arms = 5;
     const aa = r() * 6;
-    for (let k = 0; k < arms; k++) {
+    for (let k = 0; k < arms && ti < 3; k++) {
       const a = aa + (k / arms) * Math.PI * 2 + (r() - 0.5) * 0.5;
       const out = V(Math.cos(a), 0, Math.sin(a));
-      const from = V(trunk[Math.min(2, ti)].x, y - 0.03, trunk[Math.min(2, ti)].z);
-      const to = from.clone().addScaledVector(out, R * 0.75).add(V(0, 0.03, 0));
-      if (ti < 3) b.tube([from, to], [0.0065, 0.003], 4, REGIONS.barkDark, () => [0.7, 0.66, 0.6]);
+      const from = V(trunk[Math.min(2, ti)].x, y - 0.04, trunk[Math.min(2, ti)].z);
+      b.tube([from, from.clone().addScaledVector(out, R * 0.7).add(V(0, 0.04, 0))], [0.007, 0.003], 4, REGIONS.barkDark, () => [0.7, 0.66, 0.6]);
     }
-    // a flat layer of big leaf cards, thicker near the rim, lying almost horizontal
-    const cards = Math.round(22 + R * 40);
+    // a thick layer of big leaf cards, each tier a shallow pillow so it reads from the side as well as from above
+    const cards = Math.round(40 + R * 90);
     for (let q = 0; q < cards; q++) {
       const a = r() * Math.PI * 2;
-      const d = Math.sqrt(0.15 + r() * 0.85) * R;
-      const ctr = V(Math.cos(a) * d, y + (r() - 0.4) * 0.07, Math.sin(a) * d);
-      const s = (0.07 + r() * 0.05) * (ti === 3 ? 0.8 : 1);
+      const d = Math.sqrt(0.1 + r() * 0.9) * R;
+      const ctr = V(Math.cos(a) * d, y + (r() - 0.35) * 0.1 * (1 - 0.5 * d / R), Math.sin(a) * d);
+      const s = (0.1 + r() * 0.07) * (ti === 4 ? 0.8 : 1);
       const sp = r() * Math.PI;
       const e1 = V(Math.cos(sp), 0, Math.sin(sp)).multiplyScalar(s);
-      const e2 = V(-Math.sin(sp), (r() - 0.5) * 0.25, Math.cos(sp)).multiplyScalar(s);
-      const nn = V((r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3).normalize();
-      const ao = ao0 * (0.55 + 0.45 * Math.min(1, d / R + 0.3));
+      const e2 = V(-Math.sin(sp), (r() - 0.5) * 0.7, Math.cos(sp)).multiplyScalar(s);
+      const nn = V((r() - 0.5) * 0.5, 1, (r() - 0.5) * 0.5).normalize();
+      const ao = ao0 * (0.5 + 0.5 * Math.min(1, d / R + 0.3)) * (0.75 + 0.25 * (y));
       b.quadC(
         [ctr.clone().sub(e1).sub(e2), ctr.clone().add(e1).sub(e2), ctr.clone().add(e1).add(e2), ctr.clone().sub(e1).add(e2)],
         [nn, nn, nn, nn], REGIONS.leaves, [[ao * 0.7, ao * 0.7, ao * 0.7], [ao * 0.7, ao * 0.7, ao * 0.7], [ao, ao, ao], [ao, ao, ao]] as RGB[], q % 2 === 0,
@@ -234,6 +233,24 @@ export function beachPalmSpots(
     if (phase > 40 || hash(i, 1) > 0.7) continue;
     const lat = hw + 9 + hash(i, 2) * 6 + (hash(i, 4) > 0.55 ? 9 : 0);
     out.push([x + rx * sd * lat + (hash(i, 5) - 0.5) * 2, z + rz * sd * lat + (hash(i, 6) - 0.5) * 2, i * 31 + 7]);
+  }
+  return out;
+}
+
+/**
+ * Imperial palms in a formal row along the lagoon's east and south shore (route metres 12900 to 17200, water on the
+ * right): one every 10 to 13 m, a few metres inside the kerb, as on the Avenida Epitacio Pessoa.
+ */
+export function lagoonPalmSpots(
+  route: { n: number; step: number; x: ArrayLike<number>; z: ArrayLike<number>; heading: ArrayLike<number> }, hw: number,
+): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  const hash = (a: number, b: number) => { const s = Math.sin(a * 91.3 + b * 17.9) * 43758.5453; return s - Math.floor(s); };
+  const every = Math.max(1, Math.round(11.5 / route.step));
+  for (let i = Math.floor(12900 / route.step); i < Math.min(route.n - 3, Math.floor(17200 / route.step)); i += every) {
+    const h = route.heading[i], rx = Math.cos(h), rz = Math.sin(h);
+    const lat = hw + 7 + hash(i, 2) * 1.5;
+    out.push([route.x[i] + rx * lat + (hash(i, 5) - 0.5) * 1.5, route.z[i] + rz * lat + (hash(i, 6) - 0.5) * 1.5, i * 17 + 3]);
   }
   return out;
 }

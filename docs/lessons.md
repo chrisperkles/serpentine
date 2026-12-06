@@ -589,3 +589,19 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   hardly any detail. Fix: it carries the bank texture's clumps and a little straw, and a patchy gravel seam (verge mask,
   noise threshold, 0.4 weight) breaks the edge. The mask is 4.5 m wide and blurred, so a real narrow ditch line needs
   geometry or a distance field, not this mask. Not done.
+
+## Rio trees and buildings (2026-12)
+
+- **Sea and beach cannot be read from the height model on Rio's seafront.** The road is flattened to ~0 m and the beach
+  is ~0 m too, so `sydneyGround(heightAt)` called the whole avenue "sea" and every beach palm was culled. Fix: for
+  `rioTrees` the zero set of `sydneyGround` is the OSM beach sand (`sandMask` in `rioTrees.ts`), i.e. `seaDist` means
+  distance to the sand. Canopy "trees" standing in the sea (ships, buoys: their impostor top cards hung over the water
+  as dark slivers) are dropped only within 250 m of the sand where the raw DEM is below 1 m; inland 0 m cells are land.
+- **Palm trunk and frond sizes are in crown-width units** like every model here: coconut crown radius ~0.26, imperial
+  ~0.15, almond ~0.4, forest dome ~0.36 to 0.42; fronds use the `grass` atlas region (long blades), almond and forest
+  cards the `leaves` region. The first almond (tiers of flat sparse cards) read as a Norfolk pine from the side: tiers
+  need thick overlapping cards with random tilt.
+- **Rio facades** (`rioBlock.ts`, surfaces 17 and 18): `aux` of 17 = type*100 + storeys (+1000 on an elevated part);
+  storeys come from the wall height so the roof closes on a floor. Balcony slab-and-rail boxes (surface 18, `aux` =
+  the box's bottom y) are real relief only on walls whose outward side is nearer the route than their inward side, within
+  140 m; elsewhere the shader paints the same band flat.
