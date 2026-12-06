@@ -20,6 +20,8 @@ const KEEP = [
   'tower:type', 'tower:construction', 'barrier', 'power', 'amenity', 'tourism', 'historic', 'information', 'waterway',
   'surface', 'name', 'sport', 'leisure', 'colour', 'aerialway', 'bridge', 'tunnel', 'width', 'lanes', 'denotation',
   'oneway', 'junction', 'building:part', 'min_height', 'roof:height', 'layer',
+  // viaducts, bridge types, surveyed tree species, landmark ids (London)
+  'railway', 'bridge:structure', 'species', 'genus', 'roof:levels', 'wikidata',
 ];
 // land cover and roadside features the renderer uses beyond forests/buildings
 const EXTRA = [
