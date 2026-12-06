@@ -576,3 +576,11 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   hardly any detail. Fix: it carries the bank texture's clumps and a little straw, and a patchy gravel seam (verge mask,
   noise threshold, 0.4 weight) breaks the edge. The mask is 4.5 m wide and blurred, so a real narrow ditch line needs
   geometry or a distance field, not this mask. Not done.
+
+## Banff forest, town and life (banff-forest-town)
+- A scene JSON without `"biome"` silently runs the default biome: `scenes/banff.json` had none, so every Banff biome field was dead. Check `biome` first when a route "ignores" its biome.
+- `biomeTweaks` are spread over the biome, so an old tweak (`buildings:'savoie'`, `posts`, `centreLine:false`) overrides the route's own style.
+- Baking trees: `--fill` with `--min-height 3` gave 384k trees on Banff (too many); `--min-height 7` gave 247k.
+- OSM footprints in Banff are whole blocks. Cut them into bays (6.5 to 20 m) and give each its own cross-section, roof and colour (`banffBuildings.ts`).
+- Townsite pavement: biome `townGround` paints only the route's built-up stretches into the mask B channel (`banffTown.ts`); the terrain shader then weights the `streets` ground by that channel (`uTown`).
+- Yellow centre line: double solid where the heading changes more than 0.087 rad over 30 m, dashed on straights (`Road.ts`, `uYellow`).

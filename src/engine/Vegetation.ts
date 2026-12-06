@@ -10,6 +10,7 @@ import { broadleafGeometry, figGeometry, gumGeometry, norfolkPineGeometry, parkT
 import { ALPINE, type Biome } from './biome.ts';
 import { impostorGeometry, renderImpostorAtlas } from './impostors.ts';
 import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, parkTint, pineTint, sydneyTint } from './season.ts';
+import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
@@ -205,7 +206,9 @@ export class Vegetation extends WorldGroup {
     // Park: the conifer slots carry plane (F) and elm (O), the broadleaf slots two oaks
     // Sydney: Norfolk pine (F) and Moreton Bay fig (O) in the conifer slots, a tall gum (F) and a leafy street tree (O),
     // then an angophora (A) and a coastal banksia (B)
-    const near4: Record<'spruceF' | 'spruceO' | 'beechF' | 'beechO', THREE.BufferGeometry> & Partial<Record<Kind, THREE.BufferGeometry>> = biome.sydneyTrees
+    const near4: Record<'spruceF' | 'spruceO' | 'beechF' | 'beechO', THREE.BufferGeometry> & Partial<Record<Kind, THREE.BufferGeometry>> = biome.banffTrees
+      ? banffGeometries()
+      : biome.sydneyTrees
       ? {
         spruceF: norfolkPineGeometry(3),
         spruceO: figGeometry(5),
@@ -236,7 +239,8 @@ export class Vegetation extends WorldGroup {
         };
     const near: Record<Kind, THREE.BufferGeometry> = { extraA: near4.beechF, extraB: near4.beechF, ...near4 };
     // distant trees: impostor cards rendered from the near models (fallback: simple solids)
-    const cells = biome.sydneyTrees ? 6 : 4;
+    const six = biome.sydneyTrees || biome.banffTrees;
+    const cells = six ? 6 : 4;
     const far: Record<Kind, THREE.BufferGeometry> = o.renderer
       ? {
         spruceF: impostorGeometry(0, cells),
@@ -285,7 +289,7 @@ export class Vegetation extends WorldGroup {
       const renderer = o.renderer;
       void treeAtlasReady(biome.atlas).then((tex) => {
         if (this.disposed) return;
-        farMat.map = renderImpostorAtlas(renderer, biome.sydneyTrees ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
+        farMat.map = renderImpostorAtlas(renderer, six ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
         farMat.needsUpdate = true;
         blank.dispose();
       });
@@ -353,6 +357,7 @@ export class Vegetation extends WorldGroup {
       markRoad(mask, W, H, x0, z0, cell, road.pts, road.width / 2 + 0.8);
     }
     const sydney = o.biome?.sydneyTrees ? sydneyGround(route, osm, o.heightAt, o.corridor + 100) : null;
+    const banff = o.biome?.banffTrees ? banffGround(route, osm, o.corridor + 100) : null;
     // Sydney: tall trees already standing, so the promenade pines added below keep their distance
     const tallAt = new Map<number, number[]>();
     const tkey = (x: number, z: number) => Math.floor(x / 10) * 100003 + Math.floor(z / 10);
@@ -399,6 +404,12 @@ export class Vegetation extends WorldGroup {
         else if (sp === 'angophora') add('extraA', x, y - 0.3, z, Math.min(Math.max(cr, h * 0.4), h * 0.75) / 0.46 * jitter, h * (0.75 + hash2(i, 47) * 0.3), r2 * 6.283, tint);
         else if (sp === 'coastal') add('extraB', x, y - 0.3, z, Math.min(Math.max(cr, h * 0.35), h * 0.8) / 0.36 * (0.8 + hash2(i, 49) * 0.6), h * (0.7 + hash2(i, 43) * 0.5), r2 * 6.283, tint);
         else add('beechO', x, y - 0.3, z, Math.min(Math.max(cr, h * 0.3), h * 0.55) / 0.33 * jitter, Math.min(h, 16) * tall, r2 * 6.283, tint);
+        continue;
+      }
+      if (banff) {
+        placeBanffTree(banff, add, tint, {
+          i, x, y, z, h, cr: t.crown[i], kind: t.kind[i], edge: t.open[i] === 1 || near.dist < hw + 14, dist: near.dist - hw, s: near.f * route.step,
+        });
         continue;
       }
       const park = o.biome?.parkTrees === true;

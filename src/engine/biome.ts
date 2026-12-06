@@ -83,6 +83,14 @@ export interface Biome {
   // Fields that only one of the three 2026-12 loops uses live in that route's block below, so that branches
   // working on the routes in parallel merge without conflicts. Keep each addition inside its own block.
   // ----- Banff & Lake Minnewanka: fields -----
+  /** The Bow Valley's trees: lodgepole pine, spruce, Douglas-fir and yellow aspen in the six tree slots (banffTrees.ts). */
+  banffTrees?: boolean;
+  /** North American Rockies roadside: wildlife instead of cattle, pickups and motorhomes, no Alpine wayside props (banffLife.ts). */
+  banffLife?: boolean;
+  /** Yellow centre line (double solid on bends, dashed on straights) instead of the white Alpine one. */
+  yellowCentre?: boolean;
+  /** Pavement instead of meadow inside the townsite only (banffTown.ts): the `streets` ground, gated by the built-up mask. */
+  townGround?: boolean;
   // (Banff fields go above this line)
   // ----- London Parks & Thames: fields -----
   // (London fields go above this line)
@@ -174,6 +182,13 @@ export const BANFF: Biome = {
   id: 'banff',
   buildings: 'banff',
   // ----- Banff values go below this line -----
+  posts: 'es',
+  centreLine: true,
+  banffTrees: true,
+  banffLife: true,
+  yellowCentre: true,
+  townGround: true,
+  dash: [3, 9],
 };
 
 // Central London: starts from Alpine's road and ground code like the other city routes; left-hand traffic.

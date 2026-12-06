@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { markShared } from './dispose.ts';
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0 || 1;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -30,8 +30,8 @@ export const REGIONS = {
   grass: { u0: 0.5, v0: 0.25, u1: 1, v1: 0.5 },
   flowers: { u0: 0.5, v0: 0, u1: 1, v1: 0.25 },
 };
-type Region = typeof REGIONS.branch;
-type RGB = [number, number, number];
+export type Region = typeof REGIONS.branch;
+export type RGB = [number, number, number];
 
 const atlases = new Map<string, { tex: THREE.Texture; ready: Promise<THREE.Texture> }>();
 
@@ -89,7 +89,7 @@ if (uv.y > 0.25 && uv.y < 0.5 && uv.x < 0.5) vColor.xyz /= max(instanceColor.xyz
   return mat;
 }
 
-class Builder {
+export class Builder {
   pos: number[] = [];
   nor: number[] = [];
   uv: number[] = [];
