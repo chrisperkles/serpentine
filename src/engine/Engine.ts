@@ -29,6 +29,7 @@ import { Landmarks, loadRouteScene, type Placement } from './Landmarks.ts';
 import { ALPINE, biomeFor, type Biome } from './biome.ts';
 import { Roadside, type BarrierSpan } from './Roadside.ts';
 import { Tunnels } from './Tunnel.ts';
+import { Bridges } from './Bridges.ts';
 import { Signs } from './Signs.ts';
 import { Ocean } from './Ocean.ts';
 import { Props } from './Props.ts';
@@ -64,6 +65,7 @@ interface World {
   props: Props;
   life: Life;
   tunnels: Tunnels;
+  bridges: Bridges | null;
   ocean: Ocean | null;
   signs: Signs | null;
   marks: SegmentMarks | null;
@@ -369,7 +371,7 @@ export class Engine {
     const landmarks = new Landmarks();
     this.scene.add(landmarks);
     const world: World = {
-      route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth),
+      route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth), bridges: null,
       // coastal routes: open sea to the horizon beyond the streamed terrain
       ocean: route.minEle < 40 ? new Ocean() : null,
       signs: null,
@@ -412,7 +414,16 @@ export class Engine {
       ]);
       if (this.world !== world) return;
       if (sceneDef && this.world === world) {
-        await landmarks.build(sceneDef, frame, (x, z) => terrain.groundHeight(x, z), (x, z) => index.nearest(x, z, halfWidth + 3.8).index >= 0);
+        await landmarks.build(sceneDef, frame, (x, z) => terrain.groundHeight(x, z), (x, z) => index.nearest(x, z, halfWidth + 3.8).index >= 0, (x, z) => {
+          const n = index.nearest(x, z, 25);
+          return n.index < 0 || n.turn ? null : (pointAt(route, n.f * route.step).heading * 180) / Math.PI;
+        });
+      }
+      if (this.world !== world) return;
+      if (route.bridges.length || route.overpasses.length) {
+        // decks, piers and parapets stand on the terrain the heights above were preloaded for
+        world.bridges = new Bridges(route, halfWidth, (x, z) => terrain.groundHeight(x, z), (x, z) => terrain.heightAt(x, z), biome);
+        this.scene.add(world.bridges);
       }
       if (this.world !== world) return;
       // per-route fixes for what OSM lacks or gets wrong (scenes/<id>.json "osmTags": { "<element id>": { tag: value } })
@@ -724,7 +735,7 @@ export class Engine {
     }
     clearTunnels();
     // everything else the ride built; models, atlases and textures cached for the session stay (dispose.ts)
-    for (const g of [w.road, w.trees, w.buildings, w.roadside, w.signs, w.props, w.life, w.tunnels, w.landmarks]) g?.dispose();
+    for (const g of [w.road, w.trees, w.buildings, w.roadside, w.signs, w.props, w.life, w.tunnels, w.bridges, w.landmarks]) g?.dispose();
     if (w.marks) {
       this.scene.remove(w.marks);
       w.marks.dispose();

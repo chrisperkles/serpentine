@@ -21,6 +21,11 @@ export interface Placement {
   tint?: string;
   /** Tilt with the ground slope (parked vehicles). */
   align?: boolean;
+  /**
+   * Turn the model to the road's heading where it stands (`rot` is added): a model on a bridge deck (docs/bridges.md).
+   * The model's nose points along the road, in the direction the route runs.
+   */
+  alignRoute?: boolean;
 }
 
 export interface RouteScene {
@@ -64,6 +69,8 @@ export class Landmarks extends WorldGroup {
   /** onRoad: parked vehicles (align) that would stand on the asphalt are left out. */
   async build(
     scene: RouteScene, frame: WorldFrame, groundAt: (x: number, z: number) => number, onRoad?: (x: number, z: number) => boolean,
+    /** The route's heading in degrees (clockwise from north) at the nearest road point, or null off the road. */
+    roadHeading?: (x: number, z: number) => number | null,
   ) {
     for (const p of scene.placements ?? []) {
       try {
@@ -73,7 +80,8 @@ export class Landmarks extends WorldGroup {
         const obj = src.clone(true);
         const y = groundAt(x, z);
         obj.position.set(x, (Number.isFinite(y) ? y : 0) + (p.lift ?? 0), z);
-        obj.rotation.y = -THREE.MathUtils.degToRad(p.rot ?? 0);
+        const rot = (p.rot ?? 0) + (p.alignRoute ? (roadHeading?.(x, z) ?? 0) : 0);
+        obj.rotation.y = -THREE.MathUtils.degToRad(rot);
         obj.scale.setScalar(p.scale ?? 1);
         if (p.align) {
           // pitch and roll from the ground 2 m ahead/behind and to the sides
