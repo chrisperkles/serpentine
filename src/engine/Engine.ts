@@ -371,7 +371,7 @@ export class Engine {
     const landmarks = new Landmarks();
     this.scene.add(landmarks);
     const world: World = {
-      route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth), bridges: null,
+      route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth, (x, z) => terrain.groundHeight(x, z)), bridges: null,
       // coastal routes: open sea to the horizon beyond the streamed terrain
       ocean: route.minEle < 40 ? new Ocean() : null,
       signs: null,

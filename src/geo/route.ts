@@ -96,6 +96,8 @@ export interface Route {
   underpasses: Underpass[];
   /** Where the route rides on a deck over water, a valley, a road or rails (geo/bridges.ts); ele is the deck there. */
   bridges: RouteBridge[];
+  /** How tunnels are drawn: 'lined' (city bore, built portals) or the default rough rock. */
+  tunnelStyle?: string;
   /** 1 where the route rides a road it already rode (geo/shared.ts): builders skip these samples. */
   dupe: Uint8Array;
   /** Bridges crossing over the route. */
@@ -325,6 +327,7 @@ export async function buildRoute(data: RouteData): Promise<Route> {
     tunnels,
     underpasses,
     bridges,
+    tunnelStyle: bin.tunnelStyle,
     dupe: coincidentSamples(x, z, heading, step),
     overpasses,
     ...turns(data, frame, { x, z, ele, n, step }, demZ),

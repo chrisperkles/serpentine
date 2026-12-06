@@ -696,6 +696,8 @@ export interface BridgeInput {
   bridges: SceneBridge[];
   overpasses: SceneOverpass[];
   auto: boolean;
+  /** 'lined': tunnels are tiled city bores with built portals instead of bare rock (Tunnel.ts). */
+  tunnelStyle?: string;
 }
 
 /** The baked bridge ways and the scene's corrections for a preset route; empty for anything else. */
@@ -715,11 +717,13 @@ export async function loadBridgeInput(id: string): Promise<BridgeInput> {
   // public/bridges/<id>.json is either the baked way array, or { ways, bridges, overpasses, bridgesAuto } so a route's
   // structures can live next to its data; the scene file (owned by the look agents) may add to or override them.
   const own = ways && !Array.isArray(ways) ? ways : {};
+  const tunnelStyle: string | undefined = typeof own.tunnelStyle === 'string' ? own.tunnelStyle : undefined;
   const list = (k: 'bridges' | 'overpasses') => [...(Array.isArray(own[k]) ? own[k] : []), ...(Array.isArray(scene?.[k]) ? scene[k] : [])];
   return {
     ways: Array.isArray(ways) ? (ways as BridgeWay[]) : Array.isArray(own.ways) ? own.ways : [],
     bridges: list('bridges'),
     overpasses: list('overpasses'),
     auto: scene?.bridgesAuto !== false && own.bridgesAuto !== false,
+    tunnelStyle,
   };
 }

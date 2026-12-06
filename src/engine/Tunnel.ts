@@ -23,10 +23,12 @@ export class Tunnels extends WorldGroup {
   private tmp: Partial<RoutePoint> = {};
   private route: Route;
   private hw: number;
+  private groundAt: (x: number, z: number) => number;
 
-  constructor(route: Route, hw: number) {
+  constructor(route: Route, hw: number, groundAt: (x: number, z: number) => number = () => NaN) {
     super();
     this.route = route;
+    this.groundAt = groundAt;
     this.hw = hw;
     const pts: number[] = [];
     const shader: { s0: number; s1: number; first: number; count: number; lamps: number; ramp: number }[] = [];
@@ -45,7 +47,8 @@ export class Tunnels extends WorldGroup {
     for (const [a, b] of route.tunnels) {
       this.spans.push({ a, b });
       this.add(this.tube(a, b));
-      this.add(this.portal(a + 4, 1), this.portal(b - 4, -1));
+      const inset = this.lined ? 1.2 : 4; // a built face stands at the mouth, rock collars sit a little inside
+      this.add(this.portal(a + inset, 1), this.portal(b - inset, -1));
       const l = line(a - 4, b + 4);
       if (l) shader.push({ s0: a, s1: b, ...l, lamps: 1, ramp: 3 });
     }
@@ -98,9 +101,14 @@ export class Tunnels extends WorldGroup {
     return this.spans.some(({ a, b }) => s > a - 6 && s < b + 6);
   }
 
+  private get lined(): boolean {
+    return this.route.tunnelStyle === 'lined';
+  }
+
   private profile(): [number, number][] {
     const W = this.hw + BORE.side;
-    const out: [number, number][] = [[-W, -0.3], [-W, BORE.wall]];
+    // a lined bore has a dark tiled dado: two vertices at its top edge give a sharp colour line
+    const out: [number, number][] = this.lined ? [[-W, -0.3], [-W, 1.1], [-W, 1.15], [-W, BORE.wall]] : [[-W, -0.3], [-W, BORE.wall]];
     const steps = 10;
     for (let k = 1; k < steps; k++) {
       const t = k / steps;
@@ -108,7 +116,9 @@ export class Tunnels extends WorldGroup {
       out.push([Math.cos(ang) * W, BORE.wall + Math.sin(ang) * (BORE.apex - BORE.wall)]);
     }
     // close the bore with a floor under the road (else the sky shows beside the asphalt)
-    out.push([W, BORE.wall], [W, -0.3], [-W, -0.3]);
+    out.push([W, BORE.wall]);
+    if (this.lined) out.push([W, 1.15], [W, 1.1]);
+    out.push([W, -0.3], [-W, -0.3]);
     return out;
   }
 
@@ -121,6 +131,7 @@ export class Tunnels extends WorldGroup {
     const step = 1.5;
     const n = Math.ceil((b - a + 2) / step) + 1;
     const lamps: THREE.Matrix4[] = [];
+    const colors: number[] = [];
     for (let i = 0; i < n; i++) {
       const s = a - 1 + i * step;
       const p = pointAt(this.route, s, this.tmp);
@@ -128,12 +139,13 @@ export class Tunnels extends WorldGroup {
       for (let j = 0; j < P; j++) {
         const [across, up] = prof[j];
         // rough-hewn rock: the bore wanders by a few decimetres
-        const rough = j > 0 && j < P - 1 ? (Math.sin(s * 1.7 + j * 2.1) * 0.12 + Math.sin(s * 0.53 + j * 0.7) * 0.18) : 0;
+        const rough = !this.lined && j > 0 && j < P - 1 ? (Math.sin(s * 1.7 + j * 2.1) * 0.12 + Math.sin(s * 0.53 + j * 0.7) * 0.18) : 0;
         const nx = j < P / 2 ? -1 : 1;
         pos.push(p.x + rx * (across + rough * nx), p.ele + up + rough * 0.5, p.z + rz * (across + rough * nx));
         uv.push(s, j / (P - 1));
+        if (this.lined) colors.push(...linedColor(up, j, P, s));
       }
-      if (i % 6 === 3) {
+      if (this.lined ? i % 2 === 0 : i % 6 === 3) {
         lamps.push(
           new THREE.Matrix4().compose(
             new THREE.Vector3(p.x, p.ele + BORE.apex - 0.08, p.z),
@@ -153,9 +165,10 @@ export class Tunnels extends WorldGroup {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
+    if (this.lined) geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const g = new THREE.Group();
-    const rock = new THREE.Mesh(geo, rockMaterial());
+    const rock = new THREE.Mesh(geo, this.lined ? linedMaterial() : rockMaterial());
     rock.material.side = THREE.DoubleSide;
     rock.receiveShadow = true;
     g.add(rock);
@@ -186,8 +199,71 @@ export class Tunnels extends WorldGroup {
     return g;
   }
 
+  /**
+   * A built portal face for a city tunnel: a pale concrete wall around the arch, a string course and a parapet above,
+   * set into the hillside (the face stands a metre inside the mouth, wing walls run back along the cutting).
+   */
+  private builtPortal(s: number, dir: 1 | -1): THREE.Mesh {
+    const p = pointAt(this.route, s, this.tmp);
+    const rx = Math.cos(p.heading), rz = Math.sin(p.heading);
+    const fx = Math.sin(p.heading) * dir, fz = -Math.cos(p.heading) * dir;
+    const W = this.hw + BORE.side;
+    const pos: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    const face = new THREE.Color().setRGB(0.74, 0.72, 0.66, THREE.SRGBColorSpace);
+    const dark = new THREE.Color().setRGB(0.5, 0.48, 0.44, THREE.SRGBColorSpace);
+    const V = (across: number, up: number, back: number, c: THREE.Color) => {
+      pos.push(p.x + rx * across - fx * back, p.ele + up, p.z + rz * across - fz * back);
+      col.push(c.r, c.g, c.b);
+      return pos.length / 3 - 1;
+    };
+    const Q = (a: number, b: number, c: number, d: number) => idx.push(a, b, c, a, c, d);
+    // the ground at the face: the road runs in a cutting, so the face fills the cutting's end up to the hillside
+    const ground = (x: number) => {
+      const g = this.groundAt(p.x + rx * x - fx * 1.2, p.z + rz * x - fz * 1.2);
+      return Number.isFinite(g) ? g - p.ele : 0;
+    };
+    const reach = (sg: number) => {
+      let x = W;
+      while (x < W + 30 && ground(sg * x) > 1.2) x += 1;
+      return Math.max(W + 2.2, x + 0.5);
+    };
+    const L = reach(-1), R = reach(1);
+    const archY = (x: number) => BORE.wall + Math.sqrt(Math.max(0, 1 - (x / W) ** 2)) * (BORE.apex - BORE.wall);
+    const topAt = (x: number) => Math.min(24, Math.max(BORE.apex + 1.6, ground(x) + 0.5));
+    const xs: number[] = [];
+    for (let x = -L; x < R; x += 0.9) xs.push(x);
+    xs.push(R);
+    for (let i = 0; i + 1 < xs.length; i++) {
+      const x0 = xs[i], x1 = xs[i + 1];
+      const inB0 = Math.abs(x0) < W, inB1 = Math.abs(x1) < W;
+      const b0 = inB0 ? archY(x0) : -0.3, b1 = inB1 ? archY(x1) : -0.3;
+      // the arch ring is a darker band, the rest of the face pale
+      Q(V(x0, b0, 0, inB0 ? dark : face), V(x1, b1, 0, inB1 ? dark : face), V(x1, topAt(x1), 0, face), V(x0, topAt(x0), 0, face));
+    }
+    // cornice along the top of the middle part: a flat lip and a dark band, as on a built portal
+    const mid = xs.filter((x) => Math.abs(x) <= W + 1.8);
+    for (let i = 0; i + 1 < mid.length; i++) {
+      const t0 = topAt(mid[i]), t1 = topAt(mid[i + 1]);
+      Q(V(mid[i], t0, 0, dark), V(mid[i + 1], t1, 0, dark), V(mid[i + 1], t1, 0.4, dark), V(mid[i], t0, 0.4, dark));
+      Q(V(mid[i], t0 - 0.5, 0.4, dark), V(mid[i + 1], t1 - 0.5, 0.4, dark), V(mid[i + 1], t1, 0.4, face), V(mid[i], t0, 0.4, face));
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, linedMaterial());
+    m.material.side = THREE.DoubleSide;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  }
+
   /** Rough rock collar around the opening, hiding where the bore meets the terrain. */
-  private portal(s: number, dir: 1 | -1): THREE.Mesh {
+  private portal(s: number, dir: 1 | -1): THREE.Object3D {
+    if (this.lined) return this.builtPortal(s, dir);
     const inner = this.profile();
     const p = pointAt(this.route, s, this.tmp);
     const rx = Math.cos(p.heading), rz = Math.sin(p.heading);
@@ -270,4 +346,22 @@ diffuseColor.rgb = mix(vec3(rkl), rkc, 0.35) * vec3(0.95, 0.93, 0.88) * 0.85;`,
   };
   rockMat = markShared(patchMaterial(mat, { key: 'tunnelrock2' }));
   return rockMat;
+}
+
+/** Colour of a lined bore at a profile vertex: dark dado to 1.1 m, pale tile above, a faint pale-to-white ceiling. */
+function linedColor(up: number, j: number, P: number, s: number): [number, number, number] {
+  const dado = up < 1.12;
+  const tile = 0.5 + 0.05 * Math.sin(s * 0.9); // slight panel banding along the bore
+  const v = dado ? 0.30 : j > 0 && j < P - 1 && up > BORE.wall ? 0.80 : tile + 0.28;
+  const c = new THREE.Color().setRGB(v, v * 0.985, v * 0.94, THREE.SRGBColorSpace);
+  return [c.r, c.g, c.b];
+}
+
+let linedMat: THREE.MeshStandardMaterial | null = null;
+
+/** Smooth tiled lining: vertex colours only, so the tunnel light in atmosphere.ts lights it like any other surface. */
+function linedMaterial(): THREE.MeshStandardMaterial {
+  if (linedMat) return linedMat;
+  linedMat = markShared(patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), { key: 'tunnellined' }));
+  return linedMat;
 }
