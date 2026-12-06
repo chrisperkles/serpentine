@@ -589,3 +589,14 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   hardly any detail. Fix: it carries the bank texture's clumps and a little straw, and a patchy gravel seam (verge mask,
   noise threshold, 0.4 weight) breaks the edge. The mask is 4.5 m wide and blurred, so a real narrow ditch line needs
   geometry or a distance field, not this mask. Not done.
+
+## Rio life hooks (rio-life)
+- **Sunday seafront.** `Life.traffic` asks `RioLife.carLateral(s, dir, lateral)`: on km 0 to 6.6 cars go only on the
+  land-side carriageway (found from OSM roads left of the route, median of five, `landLaneFrom`), against the route;
+  cars going the rider's way are removed (they would pass through the `free()` pool check if merely hidden: `visible`
+  is the pool's "in use" flag, so never hide a pooled vehicle, splice it). Parked kerb spots in the zone are dropped.
+- **Beach furniture is merged per 250 m of route** (`rioProps.ts`, `Batch`): parasols, towels, kit people (their
+  shared geometries, copied through a matrix) in one mesh per chunk with the PersonKit material. Statue height is
+  re-read every 2 s in `onBeforeRender` (it hides at y = -4000 until the DEM answers), so a corrected terrain moves it.
+- Beach placement uses `osm.shore.sand` polygons; until the ground agent's sea and sand land, the sand polygons lie
+  under the drawn sea at Leblon, so the crowd stands in the water there.

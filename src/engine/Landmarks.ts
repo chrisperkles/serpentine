@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lonLatToWorld, type WorldFrame } from '../geo/mercator.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { markShared, WorldGroup } from './dispose.ts';
+import { RioLandmarks } from './rioLandmarks.ts';
 
 export interface Placement {
   model: string; // file in /models
@@ -66,6 +67,13 @@ export async function loadRouteScene(routeId: string): Promise<RouteScene | null
 }
 
 export class Landmarks extends WorldGroup {
+  /** Rio: Christ the Redeemer and the Sugarloaf cable car, built in code (rioLandmarks.ts). */
+  addRio(frame: WorldFrame, groundAt: (x: number, z: number) => number) {
+    const rio = new RioLandmarks();
+    rio.build(frame, groundAt);
+    this.add(rio);
+  }
+
   /** onRoad: parked vehicles (align) that would stand on the asphalt are left out. */
   async build(
     scene: RouteScene, frame: WorldFrame, groundAt: (x: number, z: number) => number, onRoad?: (x: number, z: number) => boolean,
