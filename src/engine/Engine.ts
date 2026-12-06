@@ -306,7 +306,10 @@ export class Engine {
 
   setTime(id: string) {
     this.timeId = id;
-    const t = TIMES.find((x) => x.id === id) ?? TIMES[0];
+    let t = TIMES.find((x) => x.id === id) ?? TIMES[0];
+    // a route's own sun for a preset (Rio at midday in December: nearly overhead, from the north)
+    const own = this.biome?.sunTimes?.[t.id];
+    if (own) t = { ...t, sunElevation: own[0], sunAzimuth: own[1] };
     applyTime(t);
     this.updateEnvironment();
     // valley-fog inversions sit a fixed height above the valley floor of the route
@@ -649,7 +652,8 @@ export class Engine {
       sx.globalCompositeOperation = 'lighter';
       if (this.biome.sand && osm.shore) {
         sx.fillStyle = '#ff0000';
-        sx.fill(pathOf(osm.shore.sand), 'evenodd');
+        // Rio: the beach relation's inner rings are lifeguard posts and pitches on the sand, not holes in it
+        sx.fill(pathOf(this.biome.rioSea ? osm.shore.sand.map((p) => ({ ...p, holes: [] })) : osm.shore.sand), 'evenodd');
         sx.fillStyle = '#00ff00';
         sx.fill(pathOf(osm.shore.rock), 'evenodd');
         // cliff faces are lines: a strip a few metres wide along the top edge reads as rock
@@ -986,7 +990,7 @@ export class Engine {
       });
       this.updateGroupRiders(dt, route);
       const inTunnel = w.tunnels.contains(this.riderS);
-      this.rig.update(this.camera, dt, route, this.riderS, this.riderDir, this.lateral, (x, z) => (inTunnel ? NaN : w.terrain.heightAt(x, z)), inTunnel);
+      this.rig.update(this.camera, dt, route, this.riderS, this.riderDir, this.lateral, (x, z) => (inTunnel ? NaN : w.terrain.groundHeight(x, z)), inTunnel);
       this.cameraOverride?.(this.camera);
       w.terrain.update(this.camera);
       w.trees?.update(this.camera.position, this.preset.trees);

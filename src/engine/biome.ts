@@ -110,6 +110,14 @@ export interface Biome {
   // ----- Rio Beaches & Lagoa: fields -----
   /** Rio: coconut and imperial palms, tropical almonds, dark Atlantic-forest crowns in the Vegetation slots (rioTrees.ts). */
   rioTrees?: boolean;
+  /** The Atlantic shore: terrain water reads as green-blue sea with surf lines over a sloping sea floor (the baked DEM), lagoon as dark flat water. */
+  rioSea?: boolean;
+  /** Bare rock is smooth grey-brown granite with dark vertical water streaks instead of Sydney's bedded sandstone. */
+  granite?: boolean;
+  /** Seafront promenade right of the road: [from m, to m, pattern] with 1 = Ipanema/Leblon pills, 2 = Copacabana waves; mosaic width in m. */
+  promenade?: { spans: [number, number, 1 | 2][]; width: number };
+  /** Sun [elevation°, azimuth°] for a time preset on this route (the presets are Salzburg's October sun). */
+  sunTimes?: Record<string, [number, number]>;
   // (Rio fields go above this line)
 }
 
@@ -242,8 +250,21 @@ export const RIO: Biome = {
   id: 'rio',
   buildings: 'rio',
   leftHand: false,
+  // Pavement and kerbs from the Vienna street code (ground beside the road is pavement, lawn only inside OSM parks); no suburb or lawn
+  streets: true,
+  suburb: false,
+  lawn: false,
   // ----- Rio values go below this line -----
   rioTrees: true,
+  rioSea: true,
+  granite: true,
+  // km 0 to 3.1 Leblon and Ipanema (pills), 3.6 to 6.6 Copacabana (waves); 11 m of mosaic: OSM leaves 10 to 20 m of pavement before its beach polygon
+  promenade: { spans: [[0, 3050, 1], [3650, 6650, 2]], width: 11.5 },
+  stone: { tint: [1.0, 0.95, 0.88], lum: 0.42 },
+  sand: [0.95, 0.86, 0.66],
+  rock: new THREE.Color(0.62, 0.58, 0.53),
+  // December at 23 S: the midday sun stands 85 degrees up, a little north of the zenith
+  sunTimes: { noon: [85, 0] },
 };
 
 const BIOMES: Record<BiomeId, Biome> = {

@@ -6,6 +6,7 @@ import { patchMaterial } from './atmosphere.ts';
 import { ALPINE, type Biome } from './biome.ts';
 import { markShared, WorldGroup } from './dispose.ts';
 import { PAVING_GLSL } from './groundTextures.ts';
+import { MOSAIC_GLSL, promenadeAt } from './rioGround.ts';
 
 const SHOULDER = 0.55;
 
@@ -79,12 +80,14 @@ function roadMaterial(halfWidth: number, biome: Biome, turn = false) {
     const prof = cityProfile(biome);
     shader.uniforms.uKerb = { value: prof?.kind ?? 0 };
     shader.uniforms.uOuter = { value: prof ? prof.pts[prof.pts.length - 1][0] : 0 };
+    // Rio's seafront: the right-hand ledge widens into a mosaic promenade (per-vertex width and pattern in roadZ)
+    shader.uniforms.uRio = { value: biome.promenade ? 1 : 0 };
     // kerb stone and pavement tones: warm concrete in Sydney, grey granite in Vienna and Central Park
     shader.uniforms.uKerbCol = { value: new THREE.Vector3(...(biome.suburb ? [0.42, 0.4, 0.36] : biome.streets ? [0.34, 0.33, 0.31] : [0.36, 0.35, 0.33])) };
     shader.uniforms.uPaveCol = { value: new THREE.Vector3(0.32, 0.29, 0.245) };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nvarying vec2 vRoad;\nattribute float roadFlag;\nvarying float vNoPass;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv;\nvNoPass = roadFlag;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nattribute vec2 roadZ;\nvarying vec2 vRoad;\nvarying vec2 vZ;\nattribute float roadFlag;\nvarying float vNoPass;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv;\nvZ = roadZ;\nvNoPass = roadFlag;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -99,6 +102,8 @@ varying float vNoPass;
 uniform float uKerbYellow;
 uniform float uKerb;
 uniform float uOuter;
+uniform float uRio;
+varying vec2 vZ;
 uniform vec3 uKerbCol;
 uniform vec3 uPaveCol;
 uniform sampler2D uAsphalt;
@@ -106,6 +111,7 @@ uniform vec4 uRed;
 varying vec2 vRoad;
 float gPaint;
 ${PAVING_GLSL}
+${MOSAIC_GLSL}
 float rh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.7); }
 float rn(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -191,10 +197,16 @@ float rn(vec2 p) {
       float tone = mix(1.0, 0.9 + 0.2 * rh(sid), 1.0 - smoothstep(0.1, 0.45, kpix / 0.6));
       vec3 slab = uPaveCol * tone * (0.93 + 0.14 * rn(p * 9.0)) * (0.95 + 0.1 * rn(p * 1.3));
       slab = mix(slab, slab * 0.45, js);
+      float outer = mix(uOuter, vZ.x, uRio);
+      if (uRio > 0.5 && across > 0.0 && vZ.y > 0.5) {
+        // the calçadão: the mosaic replaces the slabs wherever the seafront ledge is wide enough to carry it
+        vec3 mos = rioMosaic(vec2(d - 0.25, along), vZ.y, kpix) * (0.95 + 0.1 * rn(p * 6.0));
+        slab = mix(slab, mos, smoothstep(3.3, 4.6, vZ.x));
+      }
       float edgeRow = 1.0 - smoothstep(0.17, 0.19, d);
       vec3 er = uKerbCol * 1.08 * (1.0 - jk * 0.5);
-      float lip = smoothstep(uOuter - 0.29, uOuter - 0.27, d);
-      float face = smoothstep(uOuter - 0.03, uOuter - 0.01, d);
+      float lip = smoothstep(outer - 0.29, outer - 0.27, d);
+      float face = smoothstep(outer - 0.03, outer - 0.01, d);
       kc = mix(slab, er, edgeRow);
       kc = mix(kc, uKerbCol * 1.15 * (1.0 - jk * 0.4), lip);
       kc = mix(kc, uKerbCol * 0.36, face);
@@ -202,7 +214,7 @@ float rn(vec2 p) {
     kc *= 1.0 - 0.4 * seam;
     col = mix(col, kc, smoothstep(-0.005, 0.02, d));
     diffuseColor.rgb = col;
-    diffuseColor.a = 1.0 - smoothstep(uOuter - 0.005, uOuter + 0.005, d);
+    diffuseColor.a = 1.0 - smoothstep(mix(uOuter, vZ.x, uRio) - 0.005, mix(uOuter, vZ.x, uRio) + 0.005, d);
   } else {
   diffuseColor.rgb = col;
   // a narrow strip of gravel then the verge (wide soft fades read as a grey smear)
@@ -237,9 +249,11 @@ interface Strip {
 export class Road extends WorldGroup {
   private profile: [number, number][] | null;
   private yellow = false;
+  private biome: Biome;
 
   constructor(route: Route, halfWidth: number, biome: Biome = ALPINE) {
     super();
+    this.biome = biome;
     this.profile = cityProfile(biome)?.pts ?? null;
     this.yellow = biome.yellowCentre === true;
     const mat = roadMaterial(halfWidth, biome);
@@ -268,7 +282,9 @@ export class Road extends WorldGroup {
     const side: [number, number][] = this.profile ?? [[0, 0], [SHOULDER, -0.12]];
     const cols = [...side.map(([o]) => -(halfWidth + o)).reverse(), 0, ...side.map(([o]) => halfWidth + o)];
     const drop = [...side.map(([, h]) => h).reverse(), 0, ...side.map(([, h]) => h)];
+    const prom = this.biome.promenade && this.profile ? this.biome : null;
     const pos = new Float32Array(n * cols.length * 3);
+    const zed = new Float32Array(n * cols.length * 2);
     const uv = new Float32Array(n * cols.length * 2);
     const nor = new Float32Array(n * cols.length * 3);
     const origin = new THREE.Vector3(r.x[0], r.ele[0], r.z[0]);
@@ -277,12 +293,27 @@ export class Road extends WorldGroup {
       const rx = Math.cos(h);
       const rz = Math.sin(h);
       const slope = Math.atan(r.grade[i] / 100);
+      // the seafront ledge on the right is wider (and its outer face deeper, down to the sand) than the pavement on the left
+      const pr = prom ? promenadeAt(prom, along0 + i * r.step) : null;
+      const wide = pr && pr.kind > 0 ? pr.width - STREET_LEDGE : 0;
+      const nSide = side.length;
       for (let c = 0; c < cols.length; c++) {
         const v = i * cols.length + c;
-        pos[v * 3] = r.x[i] + rx * cols[c] - origin.x;
-        pos[v * 3 + 1] = r.ele[i] + 0.06 + drop[c] - origin.y;
-        pos[v * 3 + 2] = r.z[i] + rz * cols[c] - origin.z;
-        uv[v * 2] = cols[c];
+        const rightC = c > nSide;
+        let col = cols[c];
+        let dr = drop[c];
+        if (wide > 0 && rightC && c >= nSide + 2) {
+          // right side points past the asphalt edge: the ledge and the lip move out with the width, the face goes down 0.9 m
+          const k = c - nSide - 1;
+          col += wide * (k >= 1 ? 1 : 0);
+          if (k === nSide - 1) dr = -0.9;
+        }
+        zed[v * 2] = rightC && prom && pr ? pr.width : STREET_LEDGE;
+        zed[v * 2 + 1] = rightC && pr ? pr.kind : 0;
+        pos[v * 3] = r.x[i] + rx * col - origin.x;
+        pos[v * 3 + 1] = r.ele[i] + 0.06 + dr - origin.y;
+        pos[v * 3 + 2] = r.z[i] + rz * col - origin.z;
+        uv[v * 2] = col;
         uv[v * 2 + 1] = along0 + i * r.step;
         nor[v * 3] = -Math.sin(h) * Math.sin(slope);
         nor[v * 3 + 1] = Math.cos(slope);
@@ -323,6 +354,7 @@ export class Road extends WorldGroup {
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('roadUv', new THREE.BufferAttribute(uv, 2));
       if (this.yellow) geo.setAttribute('roadFlag', new THREE.BufferAttribute(flag, 1));
+      geo.setAttribute('roadZ', new THREE.BufferAttribute(zed, 2));
       geo.setAttribute('uv', uvTex);
       geo.setIndex(idx);
       geo.boundingSphere = chunkSphere(pos, start * cols.length, (end + 1) * cols.length);

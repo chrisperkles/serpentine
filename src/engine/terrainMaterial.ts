@@ -66,6 +66,9 @@ export const terrainUniforms = {
   uGrLawn: { value: new THREE.Vector3(0.16, 0.25, 0.07) },
   uGrLeaf: { value: new THREE.Vector3(0.36, 0.17, 0.04) },
   uGrPave: { value: new THREE.Vector3(0.26, 0.255, 0.24) },
+  /** Rio: Atlantic sea with surf over the baked sloping sea floor, flat dark lagoon, granite instead of sandstone. */
+  uRioSea: { value: 0 },
+  uGranite: { value: 0 },
 };
 
 /** Beach and sandstone mask over the same area as the water mask (Sydney). */
@@ -101,6 +104,8 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uStoneLum.value = b.stone?.lum ?? 0.36;
   terrainUniforms.uSandTint.value.set(...(b.sand ?? [1, 1, 1]));
   terrainUniforms.uSandOn.value = b.sand ? 1 : 0;
+  terrainUniforms.uRioSea.value = b.rioSea ? 1 : 0;
+  terrainUniforms.uGranite.value = b.granite ? 1 : 0;
   terrainUniforms.uMeadowTint.value.set(...(b.lawnTint ?? [1, 1, 1]));
   terrainUniforms.uStreet.value = b.streets || b.townGround ? 1 : 0;
   terrainUniforms.uTown.value = b.townGround ? 1 : 0;
@@ -112,7 +117,9 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
   terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets || b.townGround ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney
-  const gr = b.suburb
+  const gr = b.rioSea
+    ? { lawn: [0.1, 0.2, 0.055], leaf: [0.3, 0.2, 0.07], pave: [0.31, 0.3, 0.28] }
+    : b.suburb
     ? { lawn: [0.2, 0.235, 0.07], leaf: [0.3, 0.21, 0.08], pave: [0.4, 0.385, 0.35] }
     : b.streets
       ? { lawn: [0.12, 0.18, 0.06], leaf: [0.38, 0.19, 0.05], pave: [0.33, 0.29, 0.23] }
@@ -194,6 +201,8 @@ uniform vec3 uStoneTint;
 uniform float uStoneLum;
 uniform vec3 uSandTint;
 uniform float uSandOn;
+uniform float uRioSea;
+uniform float uGranite;
 uniform vec3 uMeadowTint;
 uniform float uCity;
 uniform float uCityKind;
@@ -219,6 +228,7 @@ if (uPhotoSea > 0.5 && vAtmoWorld.y < 0.6 && length(vAtmoWorld.xz - cameraPositi
 vec3 tPert = vec3(0.0);
 float tWater = 0.0;
 float tShallow = 0.0;
+float tLagoon = 0.0;
 float tDetail = 1.0;
 float tBump = 0.0;
 #ifdef USE_MAP
@@ -561,6 +571,18 @@ float tBump = 0.0;
       if (uSandOn > 0.5) {
         // (crisp edge; sand does not lie on a 30 degree slope or on a headland ten metres up)
         float sandW = smoothstep(0.5 - fwsr, 0.5 + fwsr, sfc.r) * (1.0 - scree) * (1.0 - smoothstep(0.3, 0.5, slope)) * (1.0 - smoothstep(5.0, 10.0, vAtmoWorld.y));
+        if (uRioSea > 0.5) {
+          // Rio: the baked beach is a 4.5 % ramp from the water line up to the 3 m of the promenade and the streets, and the OSM
+          // sand polygons are patchy (Copacabana is a relation of loose segments), so low flat ground that is not the lagoon's bank is sand
+          vec2 mo = (p - uMaskOrigin) / uMaskSize;
+          float nearLag = 0.0;
+          for (int k = 0; k < 4; k++) {
+            vec2 off = vec2(k < 2 ? 14.0 : -14.0, (k == 0 || k == 3) ? 14.0 : -14.0) / uMaskSize;
+            nearLag = max(nearLag, texture2D(uWaterMask, mo + off).r);
+          }
+          float hs = smoothstep(0.2, 0.5, vAtmoWorld.y) * (1.0 - smoothstep(2.55, 2.95, vAtmoWorld.y)) * (1.0 - smoothstep(0.02, 0.06, slope));
+          sandW = max(sandW, hs * (1.0 - smoothstep(0.1, 0.5, nearLag)) * (1.0 - verge) * (1.0 - roadM) * (1.0 - scree));
+        }
         float wet = 1.0 - smoothstep(0.25, 1.0, vAtmoWorld.y + (tNoise(p * 0.6) - 0.5) * 0.4);
         vec3 sandC = vec3(0.74, 0.65, 0.47) * mix(vec3(1.0), uSandTint, 0.5) * (0.93 + 0.14 * tNoise(p * vec2(0.5, 2.4)) + 0.1 * (gv - 1.0));
         sandC *= mix(1.0, 0.62, wet * sandW);
@@ -579,6 +601,16 @@ float tBump = 0.0;
         float thin = (0.5 + 0.5 * sin((bedY * 4.3 + tNoise(q.xz * 0.3) * 2.0) * 6.2832)) * thinW;
         float streak = tNoise(vec2(q.x * 0.7 + q.z * 0.7, q.y * 0.07));
         vec3 sst = mix(vec3(0.34, 0.215, 0.105), vec3(0.55, 0.385, 0.2), thick) * (1.0 - 0.28 * thin) * (0.78 + 0.34 * streak);
+        if (uGranite > 0.5) {
+          // Rio's gneiss and granite: smooth grey-brown faces, no bedding, dark water streaks running down the slope
+          float gv1 = tNoise(vec2(q.x * 0.35 + q.z * 0.35, q.y * 0.045));
+          float gv2 = tNoise(vec2(q.x * 1.3 + q.z * 1.3, q.y * 0.11) + 5.0);
+          float runs = smoothstep(0.52, 0.8, gv1 * 0.65 + gv2 * 0.5);
+          vec3 gr = mix(vec3(0.25, 0.225, 0.2), vec3(0.4, 0.365, 0.32), tNoise(q.xz * 0.05 + q.y * 0.03));
+          gr = mix(gr, vec3(0.1, 0.095, 0.09), runs * 0.7);
+          gr *= 0.9 + 0.2 * tNoise(q.xz * 0.6 + q.y * 0.4);
+          sst = gr * mix(1.0, clamp(rd, 0.5, 1.5), 0.4);
+        }
         sst *= mix(1.0, clamp(rd, 0.45, 1.7), 0.5);
         base = mix(base, sst, sstW * cws);
         tDetail = mix(tDetail, 1.0, sstW * cws);
@@ -663,8 +695,11 @@ float tBump = 0.0;
   vec2 muv = (p - uMaskOrigin) / uMaskSize;
   float mask = (muv.x > 0.0 && muv.y > 0.0 && muv.x < 1.0 && muv.y < 1.0) ? texture2D(uWaterMask, muv).r : 0.0;
   // DEM sea level (national DEMs store the sea as 0); coastal flats a metre up are land
-  float sea = (1.0 - smoothstep(mix(0.4, 0.08, uPhotoSea), mix(1.6, 0.35, uPhotoSea), vAtmoWorld.y)) * (1.0 - smoothstep(0.01, 0.04, slope)) * (1.0 - canopy) * (1.0 - verge) * (1.0 - uNoSea);
+  // Rio: the baked shore climbs from 0.3 m at the water line and the sea floor falls to -1.5 m, so the water line is a tight band
+  float seaLo = mix(mix(0.4, 0.08, uPhotoSea), 0.0, uRioSea), seaHi = mix(mix(1.6, 0.35, uPhotoSea), 0.34, uRioSea);
+  float sea = (1.0 - smoothstep(seaLo, seaHi, vAtmoWorld.y)) * (1.0 - smoothstep(0.01, 0.04 + 0.06 * uRioSea, slope)) * (1.0 - canopy) * (1.0 - verge) * (1.0 - uNoSea);
   tWater = clamp(max(smoothstep(0.35, 0.75, mask), sea), 0.0, 1.0);
+  tLagoon = smoothstep(0.35, 0.75, mask) * (1.0 - sea);
   tShallow = 1.0 - smoothstep(0.55, 0.97, mask);
   diffuseColor.rgb *= tc;
 }
@@ -726,6 +761,14 @@ float tBump = 0.0;
   r.y = abs(r.y);
   float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-v, wnrm), 0.0), 5.0);
   vec3 deep = vec3(0.012, 0.035, 0.045) + gl_FragColor.rgb * 0.18;
+  float rDepth = max(-vAtmoWorld.y, 0.0);
+  if (uRioSea > 0.5) {
+    // the Atlantic: sand-green shallows turning blue-green over the first 50 m, dark flat green lagoon (daylight body colour)
+    float lit = 0.3 + 0.9 * clamp(uSunDir.y * 1.6, 0.0, 1.0);
+    vec3 sea = mix(vec3(0.16, 0.5, 0.4), vec3(0.015, 0.27, 0.34), pow(smoothstep(0.0, 1.5, rDepth), 0.75));
+    deep = mix(sea, vec3(0.014, 0.075, 0.06), tLagoon) * lit;
+    fres *= mix(0.55, 1.0, tLagoon);
+  }
   // Mediterranean: the orthophoto already shows the water body (turquoise over sand, dark over
   // seagrass and depth); use it as the refracted colour under the reflections
   deep = mix(deep, gl_FragColor.rgb * vec3(0.62, 0.78, 0.88), uPhotoSea);
@@ -753,6 +796,17 @@ float tBump = 0.0;
     float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
     vec3 mud = mix(vec3(0.062, 0.058, 0.034), vec3(0.052, 0.062, 0.04), sw) * (0.5 + 0.9 * max(uSunDir.y, 0.12));
     water = mix(mud, refl * 0.55, fres * 0.55) + uSunColor * glint * 0.06;
+  } else if (uRioSea > 0.5) {
+    // surf: breaker lines parallel to the shore (the sea floor is a 3 % ramp, so depth is distance), a trailing wash, a lace of swash
+    float sd = rDepth / 0.03;
+    float u = fract(sd / 17.0 + uTime * 0.04);
+    float brk = smoothstep(0.0, 0.04, u) * (1.0 - smoothstep(0.1, 0.38, u));
+    float fn = tNoise(wp * vec2(0.07, 0.07) + 3.0) * 0.6 + tNoise(wp * 0.45) * 0.4;
+    float lines = brk * smoothstep(0.3, 0.55, fn) * smoothstep(52.0, 36.0, sd) * smoothstep(3.0, 9.0, sd);
+    float swashW = 4.0 + 2.5 * sin(uTime * 0.5 + wp.x * 0.05) + 3.0 * tNoise(wp * 0.3);
+    float swash = (1.0 - smoothstep(0.3, swashW, sd)) * (0.55 + 0.45 * tNoise(wp * 1.7));
+    float foam = clamp(lines * 0.9 + swash * 0.8, 0.0, 1.0) * (1.0 - tLagoon) * (1.0 - smoothstep(250.0, 700.0, wd));
+    water = mix(water, vec3(0.8, 0.86, 0.86) * (0.35 + 0.7 * clamp(uSunDir.y * 1.6, 0.0, 1.0)), foam);
   }
   if (uPhotoSea > 0.5) {
     // far out: converge to the open-sea plane's shading (Ocean.ts) so the hand-over is invisible
