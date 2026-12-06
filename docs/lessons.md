@@ -604,3 +604,31 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   hardly any detail. Fix: it carries the bank texture's clumps and a little straw, and a patchy gravel seam (verge mask,
   noise threshold, 0.4 weight) breaks the edge. The mask is 4.5 m wide and blurred, so a real narrow ditch line needs
   geometry or a distance field, not this mask. Not done.
+
+## London buildings (london-built, 2026-12)
+
+- **London was Vienna in yellow.** The `london` style started as a copy of Vienna's: ochre plaster, arched ground
+  floors, Ringstrasse portals. Fix: `londonBlock.ts` picks a front per footprint from the district (metres along the
+  route, via `RouteIndex.nearest` and the route step) and the OSM tags, and calls `addViennaBlock` with `ViennaOpts`
+  (surface id, wall and roof colour, storey height 3.55 m, no rusticated base on brick, English monument test).
+  Facade surfaces 17 brick (stock and red, courses, white sashes with bars, stone sills, flat-arch heads), 18 Portland
+  stone (rusticated base, taller first floor with pediments), 19 cream stucco (giant order of columns); shop fronts
+  with pilasters, bulkhead, mullions, fascia and sign band on retail blocks, black doors and fanlights on terraces.
+  Where: `londonBlock.ts` (`LONDON_GLSL`), `ViennaBlock.ts` (`ViennaOpts`), `Buildings.ts` (`STYLES.london`).
+- **OSM `building:colour` words that are not CSS** (`light_brown`, `darkbrown`, `yellow-brown`) logged "Unknown color"
+  and fell back to the Vienna palette. A small table maps them (`londonColour`); saturation and lightness are tamed;
+  tagged glass blues were ultramarine and are now grey-green.
+- **Buildings stood in the Thames.** OSM maps piers, pontoons and boats as `building=yes` over water. Non-part
+  footprints whose first point lies in a mapped water polygon are left out (27 buildings). Where: `Buildings.ts` `inWater`.
+- **Terraces mapped at their eaves.** Nash terraces were two floors; stucco footprints in the Regent's Park zone are
+  raised to 16 m (three floors and an attic), and the street-facing long fronts get a free-standing colonnade with
+  entablature and a pediment over the middle (`colonnade`). The route-facing test uses the route index, not an
+  orientation guess.
+- **OSM already had Nelson's Column and the London Eye as 3D parts.** The Eye reads well as it is (rim, capsules,
+  A-frame). Nelson's shaft is a stack of stone parts and got a window grid; the parts are switched off in the scene's
+  `osmTags` (`building:part=no`) and a procedural column (`londonLandmarks.ts`, scene `procedural` entries) stands in.
+  Also procedural: the National Gallery (OSM has it only as a tourism point), the Walkie-Talkie, the Victoria Memorial
+  (the OSM polygon was a 26 m solid cylinder), Eros, the Monument, the Piccadilly screens. Where: `Landmarks.ts`
+  (`procedural` hook), `londonLandmarks.ts`, `scenes/london.json`.
+- **Measure buildings with the camera tool, not the chase cam.** A facade needs a custom camera 10 to 30 m off the road
+  (`engine.cameraOverride`); the capture queue (`cap.sh`) makes captures wait for a slot.

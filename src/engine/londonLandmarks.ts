@@ -175,11 +175,29 @@ function walkie(): THREE.Group {
   return k.build();
 }
 
+/** The Victoria Memorial: white marble steps and podium, a tall pedestal with the seated queen, the gilt Victory over all. */
+function memorial(): THREE.Group {
+  const k = new Kit();
+  const MARBLE = srgb(0.9, 0.89, 0.85);
+  k.cyl(MARBLE, 17, 16.5, 1.2, 0, 0, 0, 28);
+  k.cyl(MARBLE, 14, 13.5, 1.2, 0, 1.2, 0, 28);
+  k.cyl(MARBLE, 10, 9.6, 3.4, 0, 2.4, 0, 24);
+  k.box(MARBLE, 7.5, 12, 7.5, 0, 5.8, 0);
+  k.box(MARBLE, 8.6, 1.0, 8.6, 0, 17.8, 0);
+  k.box(MARBLE, 4.6, 3.2, 4.6, 0, 18.8, 0);
+  const v = victory();
+  v.position.y = 22;
+  const g = k.build();
+  g.add(v);
+  return g;
+}
+
 export function makeLondonLandmark(kind: string): THREE.Group | null {
   switch (kind) {
     case 'nelson': return nelson();
     case 'monument': return monument();
     case 'victory': return victory();
+    case 'memorial': return memorial();
     case 'eros': return eros();
     case 'screens': return screens();
     case 'gallery': return gallery();
