@@ -1,0 +1,94 @@
+# Banff & Lake Minnewanka: art brief
+
+A loop in Banff National Park, Alberta: up Banff Avenue out of town towards Cascade Mountain, under the Trans-Canada
+Highway, the Lake Minnewanka Scenic Drive clockwise (Bankhead, the lake, across the dam, Two Jack Lake), back under
+the highway, Tunnel Mountain Road past the hoodoos and down into town. 27.7 km, 255 m of climbing, between 1,388 m
+(town) and about 1,510 m. About 2 km around the interchange are ridden in both directions. Fact sheet:
+`research/banff/facts.md`.
+
+**Mood:** a clear morning in late September. Dark pine forest, aspen groves turned yellow, blond dry grass, turquoise
+lake water, pale grey limestone walls with the first snow on the summits. Elk on the meadows.
+
+**Hero categories** (scorecard, need 4+): ground and terrain, vegetation, light and atmosphere.
+
+## Hero moments
+
+| # | km | Moment | What has to be right |
+|---|---|---|---|
+| B1 | 0 to 3 | Banff Avenue | Cascade Mountain (2,998 m) fills the end of the street: a banded grey pyramid 1,600 m above the road. Low timber-and-stone buildings on both sides |
+| B2 | about 4.5 and 19.5 | Under the Trans-Canada | A real highway bridge over the road, the wildlife fence, and the shared stretch drawn as one road |
+| B3 | 6 to 8 | Bankhead | Dense lodgepole pine to the kerb, Cascade's east wall close on the left |
+| B4 | 9 to 10.6 | Lake Minnewanka | The road drops to a long turquoise lake between rock walls (Mount Inglismaldie 2,964 m and Mount Girouard 2,995 m on the far side), boat docks, then the dam crest with water on the left |
+| B5 | 12.6 | Two Jack Lake | The small lake on the left and Mount Rundle's tilted wedge ahead |
+| B6 | 23.6 | The hoodoos | The Bow valley opens: the river far below, pale earth pillars on the bluff, Mount Rundle's wall behind |
+| B7 | 26 to 27.7 | Down into town | Douglas-firs, lodges, the town's roofs |
+
+## Km by km
+
+Names per km: `research/banff/km-table.md` (from OSM). Anchors measured on the route line:
+
+| km | Elevation | What's there |
+|---|---|---|
+| 0 | 1,388 m | Banff Avenue at Wolf Street |
+| 0 to 3.5 | 1,388 to 1,400 m | Banff Avenue north-east: hotels, then forest |
+| 3.5 to 5.5 | 1,400 m | Shared stretch (also km 18.5 to 20.5): the railway, the Trans-Canada interchange, Cascade Ponds turn-off |
+| 7.6 | 1,457 m | Bankhead, the old coal town |
+| 10.1 | 1,478 m | Lake Minnewanka day-use area and boat docks |
+| 10.6 | 1,470 m | The dam |
+| 12.6 | 1,494 m | Two Jack Lake |
+| 18.5 to 20.5 | 1,400 m | Shared stretch back |
+| 20.5 to 27 | 1,400 to 1,450 m | Tunnel Mountain Road: campgrounds, the hoodoos viewpoint 23.6, resorts |
+| 27.7 | 1,388 m | Banff Avenue |
+
+## Look targets
+
+**Road.** Two-lane asphalt, yellow centre line (double solid where passing is banned), white edge lines, a narrow
+paved shoulder. Steel guard rail on wooden posts above drops. In town: wide pavements, parked cars. No Austrian
+delineator posts, no snow poles. Sign colours and the cattle grids at the interchange: unknown until the board exists.
+
+**Ground and rock.** Limestone and shale in clear tilted layers, pale grey to buff, with long scree fans below the
+walls. Mount Rundle: a wedge whose layers dip to the south-west. Valley floor: dry blond grass meadows, gravel and
+glacial till. The hoodoos: pale buff pillars. Lake water: opaque blue-green. Snow only on the summits, never on the
+valley floor.
+
+**Vegetation.** Lodgepole pine above all: thin straight trunks, short narrow crowns, dense even stands. White and
+Engelmann spruce as dark narrow spires near water. Big open-grown Douglas-firs on the dry slopes of Tunnel Mountain.
+Aspen groves with white trunks, yellow in this season. Tree line about 2,300 m. Never beech, oak, plane or palms.
+
+**Buildings.** In town two to three storeys: timber and river stone, steep roofs in green or brown metal with gables
+and dormers, hotels built as big lodges. On Tunnel Mountain: lodge resorts and campgrounds. Never: plaster
+farmhouses with flower balconies, onion domes, flat-roofed city blocks.
+
+**Landmarks.** Cascade Mountain, Mount Rundle (2,949 m), Tunnel Mountain, the hoodoos, the Minnewanka dam (an earth
+dam from 1941 with the road on its crest), the boat docks, Bankhead's ruins, the highway bridge.
+
+**Life.** Elk on meadows and verges, mule deer, bighorn sheep on the road near the lake (riders report them often;
+not yet sourced), ravens. Pickups, motorhomes and tour buses, a few cyclists. Never: cows, wayside crosses,
+firewood stacks against farmhouses.
+
+**Light.** Default morning: Two Jack Lake and the Minnewanka shore are lit. Hero: golden hour, when Cascade's
+south-west face over Banff Avenue is lit.
+
+## References (board)
+
+`research/banff/board.jpg` and `research/banff/photos/manifest.json` (Wikimedia Commons, not committed). Table to be
+filled when the board exists.
+
+## Don't touch
+
+## Open issues
+
+- The engine's snow and tree-line heights are set for the Alps and sit on this valley floor.
+- The shared stretch (km 3.5 to 5.5 and 18.5 to 20.5) must not draw two roads on top of each other.
+- The backdrop peaks need more terrain detail than the road corridor gets.
+
+## Feedback log
+
+| Date | Chris said | Reason | Status |
+|---|---|---|---|
+| 2026-12-06 | "Build me Banff, London and Rio next... It needs at least the quality as the New York loop." | He loves the Central Park and Sydney loops: chill to ride, exciting setting | Building |
+
+## Status
+
+2026-12-06: route line baked (27.70 km, clockwise so that each mountain lies ahead). Brief written from the fact
+sheet and general knowledge; the board is being collected. Nothing reviewed yet.
