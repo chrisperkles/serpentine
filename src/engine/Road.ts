@@ -206,6 +206,8 @@ interface Strip {
   ele: ArrayLike<number>;
   heading: ArrayLike<number>;
   grade: ArrayLike<number>;
+  /** samples that lie on an earlier pass of the same road: no asphalt (geo/shared.ts) */
+  skip?: Uint8Array;
 }
 
 export class Road extends WorldGroup {
@@ -217,7 +219,7 @@ export class Road extends WorldGroup {
     const mat = roadMaterial(halfWidth, biome);
     // point-to-point routes run on one sample (4 m) under their turnarounds: a loop leaves the end
     // point at an angle, and the wedge between the square end of the asphalt and the loop showed the ground
-    this.strip(route, halfWidth, mat, 0, !route.loop);
+    this.strip({ ...route, skip: route.dupe }, halfWidth, mat, 0, !route.loop);
     // turnarounds at both ends of point-to-point routes (the loop part; the rejoin leg is road)
     const turnMat = roadMaterial(halfWidth, biome, true);
     for (const t of [route.turnEnd, route.turnStart]) {
@@ -269,6 +271,9 @@ export class Road extends WorldGroup {
       const end = Math.min(n - 1, start + CHUNK);
       const idx: number[] = [];
       for (let i = start; i < end; i++) {
+        // the second pass over a road already drawn: the quad would z-fight the first
+        const o = extend ? 1 : 0;
+        if (r0.skip && r0.skip[i - o] && r0.skip[Math.min(r0.n - 1, i + 1 - o)] && r0.skip[Math.max(0, i - o)]) continue;
         for (let c = 0; c < cols.length - 1; c++) {
           const a = i * cols.length + c;
           const b = a + 1;

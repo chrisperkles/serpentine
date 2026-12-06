@@ -121,6 +121,19 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   (the route is "within 6.5 m" of the way's end point for 6.5 m beyond it), and a road passing under the route is within
   the radius for 2-3 samples. Fix: ignore samples more than 1.5 m beyond the way's own ends, require the route to run along
   the way (|cos| > 0.8 for 75 % of the run). Where: `bridges.ts` `detectSpans`.
+- **A road ridden twice (out and back on one two-way road) z-fought and doubled its posts.** The 4 m route polyline
+  has two passes 0 m apart, so `Road` built two asphalt ribbons on the same line. Fix: `geo/shared.ts`
+  `coincidentSamples` marks the later pass (within 1.5 m of an earlier sample, running along it, for at least 6 samples;
+  a crossing or a hairpin neighbour does not qualify) as `route.dupe`; `Road.strip` skips quads whose samples are all dupe,
+  `Roadside` posts skip them. Anything else that builds per route sample must do the same.
+- **A deck that two passes of the route go under was built twice, and a column stood in the road.** Out and back under
+  the same bridge detects the overpass twice (same OSM way ids): `Bridges` builds one per way-id set. Columns of a
+  skewed deck are tested against every route sample (all passes) and left out within road half-width + 1.4 m.
+- **Overpass highways stopped in the meadow.** An OSM bridge way is only the structure; the road before and after
+  is not in the bake. `Overpass.run`/`fence` (default 320 m and a wildlife fence for motorway/trunk) draw a plain
+  ribbon with edge lines on the ground beyond the embankments. `railway` ways are never route bridges (a shallow crossing
+  under one read as riding on it). Structure lists can live in `public/bridges/<id>.json` as
+  `{ways, bridges, overpasses}`; `bake-bridges.mjs` keeps them on a re-bake.
 - **No retaining walls although OSM has 168 on Sa Calobra.** They are hillside terrace walls (marges), a median
   120 m from the road; OSM rarely maps a road's own walls. And the old test read the ground at the wall line, which
   is flattened to the road, so every wall looked "at road level". Fix: classify walls by the ground 3 m further out,

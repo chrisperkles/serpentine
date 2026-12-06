@@ -35,6 +35,13 @@ it) runs under the deck; fill beside the approach ramps gets a wider, gentler sl
 top inside the road's width on a span, so everything placed by it (props, people, signs, cars) stands on the deck and
 nothing on the road corridor stands in mid-air. Roadside guard rails and posts skip spans.
 
+## Where the entries live
+
+`public/bridges/<id>.json` is either the baked way array or `{ "ways": [...], "bridges": [...], "overpasses": [...], "bridgesAuto": false }`:
+the second form keeps hand-written structures next to the data (look agents edit the scene file, not this one). Both files
+are read and the lists are concatenated. Overpass entries also take `run` (m of road drawn beyond the embankments, default 320
+for motorways) and `fence` (wildlife fence along it).
+
 ## Scene file options (`public/scenes/<id>.json`)
 
 OSM is often incomplete, so every detail can be set. Metres are along the route as it is without a lead-in.

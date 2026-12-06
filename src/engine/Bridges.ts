@@ -33,6 +33,8 @@ const PALETTE = {
   steel: col('#4b5258'),
   earth: col('#4f5c36'),
   ballast: col('#6c675f'),
+  line: col('#d8d8d2'),
+  wire: col('#6d7378'),
   rail: col('#5a4a3f'),
 };
 
@@ -255,7 +257,14 @@ export class Bridges extends WorldGroup {
     this.rawAt = rawAt;
     this.deckExtra = biome.streets ? 2.2 : biome.suburb || biome.lawn ? 1.6 : 1.0;
     for (const b of route.bridges) this.routeBridge(b);
-    for (const o of route.overpasses) this.overpass(o);
+    // a route that passes under the same bridge twice (out and back) gets one deck, not two on top of each other
+    const seen = new Set<string>();
+    for (const o of route.overpasses) {
+      const sig = o.ways.length ? [...o.ways].sort().join(',') : '';
+      if (sig && seen.has(sig)) continue;
+      if (sig) seen.add(sig);
+      this.overpass(o);
+    }
     for (const k of Object.keys(this.q) as Kind[]) {
       const quads = this.q[k];
       if (quads.empty) continue;
@@ -568,6 +577,74 @@ export class Bridges extends WorldGroup {
 
   // ------------------------------------------------------------------------------------------------------ overpasses
 
+  /** Is (x, z) within `r` m of the route near route metre `s` (the road's own carriageway)? */
+  private nearRoute(x: number, z: number, s: number, r: number): boolean {
+    const route = this.route;
+    void s; // every pass counts: one deck can stand over both directions of a route
+    for (let i = 0; i < route.n; i++) if (Math.abs(route.x[i] - x) < r && Math.abs(route.z[i] - z) < r && Math.hypot(route.x[i] - x, route.z[i] - z) < r) return true;
+    return false;
+  }
+
+  /**
+   * The highway beyond an overpass's embankments: a plain ribbon on the ground with edge lines, and a wildlife fence
+   * (posts and wires) beside it, so the bridge carries a road that comes from somewhere.
+   */
+  private runOut(o: Overpass, from: Station, dir: -1 | 1, hw: number, real: boolean) {
+    if (!real) return;
+    const out: Station[] = [];
+    let prev = this.groundAt(from.x + from.fx * dir * 4, from.z + from.fz * dir * 4);
+    if (!Number.isFinite(prev)) return;
+    prev += 0.08;
+    out.push({ ...from, y: Math.min(from.y, prev), yb: prev - 0.5, solid: false, batter: false });
+    for (let d = 4; d <= o.run; d += 4) {
+      const x = from.x + from.fx * dir * d, z = from.z + from.fz * dir * d;
+      const g = this.groundAt(x, z);
+      if (!Number.isFinite(g)) break;
+      // the ribbon follows the ground, no faster than 6 % so a ditch or a bank does not kink it
+      const y = prev + Math.max(-0.24, Math.min(0.24, g + 0.08 - prev));
+      prev = y;
+      out.push({ s: from.s + dir * d, x, z, y, fx: from.fx, fz: from.fz, yb: y - 0.5, split: -1e9, solid: false });
+    }
+    if (out.length < 2) return;
+    const st = dir < 0 ? out.reverse() : out;
+    const l = 0.18;
+    this.sweep(this.q.concrete, st, hw, {
+      top: [
+        { x0: -hw, x1: -hw + 0.4, color: PALETTE.pave },
+        { x0: -hw + 0.4, x1: -hw + 0.4 + l, color: PALETTE.line },
+        { x0: -hw + 0.4 + l, x1: hw - 0.4 - l, color: PALETTE.asphalt },
+        { x0: hw - 0.4 - l, x1: hw - 0.4, color: PALETTE.line },
+        { x0: hw - 0.4, x1: hw, color: PALETTE.pave },
+      ],
+      body: PALETTE.under, under: PALETTE.under, pier: PALETTE.under, batter: false,
+    });
+    if (!o.fence) return;
+    // wildlife fence: 2.4 m posts every 5 m and four wires, a metre outside the shoulder
+    const off = hw + 1.4;
+    for (const side of [-1, 1] as const) {
+      let last: { x: number; z: number; g: number } | null = null;
+      for (let i = 0; i < st.length; i += 1) {
+        const s = st[i];
+        if (i % 1) continue;
+        const px = s.x - s.fz * off * side, pz = s.z + s.fx * off * side;
+        const g = this.groundAt(px, pz);
+        if (!Number.isFinite(g)) { last = null; continue; }
+        this.q.steel.box(px, pz, s.fx, s.fz, 0.07, 0.07, g - 0.2, g + 2.4, PALETTE.wire);
+        if (last) {
+          const len = Math.hypot(px - last.x, pz - last.z);
+          if (len > 1e-3) {
+            const fx = (px - last.x) / len, fz = (pz - last.z) / len;
+            for (const h of [0.5, 1.1, 1.7, 2.3]) {
+              const y0 = (g + last.g) / 2 + h;
+              this.q.steel.box((px + last.x) / 2, (pz + last.z) / 2, fx, fz, len / 2, 0.012, y0, y0 + 0.03, PALETTE.wire);
+            }
+          }
+        }
+        last = { x: px, z: pz, g };
+      }
+    }
+  }
+
   private overpass(o: Overpass) {
     const hw = o.width / 2;
     const rail = o.kind === 'rail';
@@ -644,7 +721,12 @@ export class Bridges extends WorldGroup {
       }
       return dir < 0 ? out.reverse() : out;
     };
-    const all = [...ramp(-1), ...stations, ...ramp(1)];
+    const rampA = ramp(-1), rampB = ramp(1);
+    const all = [...rampA, ...stations, ...rampB];
+    if (o.run > 0 && !rail) {
+      this.runOut(o, rampA.length ? rampA[0] : stations[0], -1, hw, o.startEnd);
+      this.runOut(o, rampB.length ? rampB[rampB.length - 1] : stations[stations.length - 1], 1, hw, o.endEnd);
+    }
     const top = rail
       ? [{ x0: -hw, x1: hw, color: PALETTE.ballast }]
       : (() => {
@@ -674,6 +756,8 @@ export class Bridges extends WorldGroup {
           for (let c = 0; c < cols; c++) {
             const lat = -span + (2 * span * c) / (cols - 1);
             const cx = st.x - st.fz * lat, cz = st.z + st.fx * lat;
+            // a skewed deck puts a column where the road passes (a carriageway beside the one we ride): leave it out
+            if (this.nearRoute(cx, cz, o.s, this.hw + 1.4)) continue;
             q.box(cx, cz, st.fx, st.fz, 0.7, 0.6, Math.min(this.groundAt(cx, cz) - 0.4, by - 1.1), by - 1.1, PALETTE.concrete);
           }
         }
