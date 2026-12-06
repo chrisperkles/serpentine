@@ -102,6 +102,25 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   the lower pass 7 m over the 160 m before it, builds a short underpass whose bore is the Blender bridge, and gives
   the ground under the bridge a flat floor (sloped terrain triangles stuck out of the arch as pale spikes before).
   Where: `route.ts` `findUnderpasses`, `Tunnel.ts`, `Terrain.flatten`.
+- **The Wachau road dived 22 % into the Danube and ran at water level across it.** The DEM under a river bridge is the
+  river, the road was a causeway on flattened ground, and the profile fell 23 m in 80 m and climbed 9 % out (25.8 %
+  steepest). Fix: bridges are first-class. `bake-bridges.mjs` bakes the OSM `bridge=*` ways near the route; at load
+  `buildRoute` finds the stretches the route runs along (6.5 m, in the way's direction, ends not overshooting by the
+  match radius), replaces the raw DEM on the span with a deck line between the abutments (+ a crest) before the
+  smoothing, lifts it to the clearance over the lowest ground when the banks are flat, eases the lift into the
+  approaches at a capped grade (the lift is a smoothstep: steepest slope 0.75 x lift / ramp, so budget the crest too),
+  and `Terrain.flatten` returns the natural ground under the span, so the river continues below with no causeway.
+  `groundHeight` returns the deck top inside the road's width, so props, cars and signs stand on the deck instead of
+  the river bed. Guard rails skip spans. Where: `geo/bridges.ts`, `route.ts`, `Terrain.ts`, `Bridges.ts`, `Roadside.ts`.
+- **Bridges over the road need the road lowered first.** In the DEM the road under an overpass reads as the overpass's
+  embankment bump (the road "climbs" 3 to 6 m into the bridge). Fix: `cutUnderOverpasses` runs the tunnel's `lowerHull`
+  across a crossing when the DEM stands over its surroundings by more than 1.2 m; the deck is `clearance` + 1.1 m over the
+  smoothed road. Crossings that only touch the road at their end (a ramp) and near-parallel ways do not count; two
+  carriageways within 45 m become one deck. Where: `geo/bridges.ts`.
+- **Do not match a route to a way with a plain distance test.** A radius of 6.5 m grows a 16 m way into a 29 m span
+  (the route is "within 6.5 m" of the way's end point for 6.5 m beyond it), and a road passing under the route is within
+  the radius for 2-3 samples. Fix: ignore samples more than 1.5 m beyond the way's own ends, require the route to run along
+  the way (|cos| > 0.8 for 75 % of the run). Where: `bridges.ts` `detectSpans`.
 - **No retaining walls although OSM has 168 on Sa Calobra.** They are hillside terrace walls (marges), a median
   120 m from the road; OSM rarely maps a road's own walls. And the old test read the ground at the wall line, which
   is flattened to the road, so every wall looked "at road level". Fix: classify walls by the ground 3 m further out,
