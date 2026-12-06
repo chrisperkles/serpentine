@@ -85,6 +85,14 @@ export interface Biome {
   // ----- Banff & Lake Minnewanka: fields -----
   // (Banff fields go above this line)
   // ----- London Parks & Thames: fields -----
+  /** The route lies well above the sea: no sea-level water in the terrain shader and no ocean plane. */
+  noSea?: boolean;
+  /** Opaque brown-green river water instead of a sky-reflecting lake (Thames). */
+  murkyWater?: boolean;
+  /** Stretches of the route (m from the start, [from, to]) whose asphalt is tinted red-brown (The Mall, Constitution Hill). */
+  redRoad?: [number, number][];
+  /** London planes, limes and oaks in city tints, avenue rows on The Mall and the Embankment, mapped street trees. */
+  londonTrees?: boolean;
   // (London fields go above this line)
   // ----- Rio Beaches & Lagoa: fields -----
   // (Rio fields go above this line)
@@ -183,6 +191,20 @@ export const LONDON: Biome = {
   buildings: 'london',
   leftHand: true,
   // ----- London values go below this line -----
+  streets: true,
+  streetLife: true,
+  avenueTrees: true,
+  parkTrees: true,
+  parkLamps: true,
+  lawn: true,
+  meadowPush: 0,
+  centreLine: true,
+  dash: [3, 6],
+  ferns: false,
+  londonTrees: true,
+  noSea: true,
+  murkyWater: true,
+  redRoad: [[0, 1480], [23760, 24400]],
 };
 
 // Rio de Janeiro's Zona Sul: starts from Sydney (beach, sea, evergreen, summer light) but drives on the right.

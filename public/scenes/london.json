@@ -1,16 +1,3 @@
 {
-  "biomeTweaks": {
-    "buildings": "vienna",
-    "streets": true,
-    "streetLife": true,
-    "avenueTrees": true,
-    "parkTrees": true,
-    "parkLamps": true,
-    "lawn": true,
-    "leftHand": true,
-    "meadowPush": 0,
-    "centreLine": true,
-    "dash": [3, 6],
-    "ferns": false
-  }
+  "biome": "london"
 }

@@ -14,6 +14,7 @@ import { parkBenches, type BenchSpot } from './Props.ts';
 import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
+import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonVehicleMaterial } from './londonLife.ts';
 
 const CANOPIES = ['#f5a11a', '#d7263d', '#1b98e0', '#2bb673', '#f4d35e', '#7b2cbf', '#ff6b35', '#e0e0e0'];
 const KITS = ['#e63946', '#1d3557', '#2a9d8f', '#f4a261', '#f1f1ee', '#111214', '#ffb703', '#8338ec'];
@@ -235,6 +236,10 @@ export class Life extends WorldGroup {
   private lane = 1.6;
   /** Vienna: people on the pavements, cyclists, cars stay (biome.streetLife). */
   private streetLife = false;
+  /** London: red buses, black cabs, a British palette (biome.id). */
+  private london = false;
+  /** London: tourists standing about at the Palace, Piccadilly Circus, Trafalgar Square, Tower Bridge and Westminster (shown near the rider). */
+  private crowds: { obj: THREE.Group; s: number }[] = [];
   private standSpots: { x: number; z: number; s: number; h: number }[] = [];
   /** Tram track pieces with the route distance every 15 m along them, and the trams running on them. */
   private tramTracks: { line: TramLine; ss: number[] }[] = [];
@@ -287,6 +292,7 @@ export class Life extends WorldGroup {
     this.keep = biome?.leftHand ? -1 : 1;
     this.suburb = biome?.suburb === true;
     this.streetLife = biome?.streetLife === true;
+    this.london = biome?.id === 'london';
     this.busy = this.suburb || this.streetLife;
     this.pending = this.busy || this.carFree;
     if (this.streetLife) this.lane = 2.0;
@@ -460,28 +466,48 @@ export class Life extends WorldGroup {
     ]);
     const acc = accessoryMaterial();
     const clear = this.halfWidth + 2.2;
+    const cabGeo = this.london ? londonCabGeometry() : null, busGeo = this.london ? londonBusGeometry() : null, vehMat = this.london ? londonVehicleMaterial() : null;
     // --- traffic and parked cars: tinted bases are cloned, so the clones share geometry and materials
+    const lon = this.london;
     const taxi = () => {
+      if (lon) {
+        const cab = new THREE.Mesh(cabGeo!, vehMat!);
+        cab.castShadow = true;
+        return new THREE.Group().add(cab) as THREE.Group;
+      }
       const o = tinted(hatch, ['car-hatchback_body'], '#efe6c8');
       const sign = new THREE.Mesh(taxiSignGeometry(), acc);
       sign.position.set(0, 1.48, 0);
       o.add(sign);
       return o;
     };
-    for (const c of VIE_CARS) this.cars.push(tinted(hatch, ['car-hatchback_body'], c));
+    const carColours = lon ? LON_CARS : VIE_CARS;
+    for (const c of carColours) this.cars.push(tinted(hatch, ['car-hatchback_body'], c));
     this.cars.push(taxi(), taxi());
-    // Austrian Post is yellow
-    for (const c of ['#f2f2ef', '#fff27a', '#d9dbdd']) this.cars.push(tinted(van, ['car-van_body'], c));
-    // Wiener Linien buses are red and white
-    const vbus = tinted(tinted(bus, ['bus_body'], '#c1121f'), ['bus_stripe'], '#f4f4f2');
-    this.cars.push(vbus);
-    this.coaches.add(vbus);
+    // Austrian Post is yellow; London's vans are white
+    for (const c of lon ? ['#f2f2ef', '#f2f2ef', '#9ea3a8'] : ['#f2f2ef', '#fff27a', '#d9dbdd']) this.cars.push(tinted(van, ['car-van_body'], c));
+    if (lon) {
+      // cabs and buses are most of what a rider meets on Regent Street and the Strand
+      for (let i = 0; i < 4; i++) this.cars.push(taxi());
+      for (let i = 0; i < 6; i++) {
+        const b = new THREE.Mesh(busGeo!, vehMat!);
+        b.castShadow = true;
+        const holder = new THREE.Group().add(b) as THREE.Group;
+        this.cars.push(holder);
+        this.coaches.add(holder);
+      }
+    } else {
+      // Wiener Linien buses are red and white
+      const vbus = tinted(tinted(bus, ['bus_body'], '#c1121f'), ['bus_stripe'], '#f4f4f2');
+      this.cars.push(vbus);
+      this.coaches.add(vbus);
+    }
     for (let i = 0; i < 2; i++) this.cars.push(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
     for (const c of this.cars) {
       c.visible = false;
       this.add(c);
     }
-    const bases = [...VIE_CARS.map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], '#fff27a'), taxi()];
+    const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], '#fff27a'), taxi()];
     for (let i = 0; i < 18; i++) {
       const o = bases[(i * 5) % bases.length].clone(true);
       o.visible = false;
@@ -503,7 +529,7 @@ export class Life extends WorldGroup {
       if (index.nearest(l.pts[m], l.pts[m + 1], 110).index < 0) continue;
       this.walkLines.push({ pts: l.pts, mx: l.pts[m], mz: l.pts[m + 1] });
     }
-    for (let i = 0; i < 84 && this.walkLines.length; i++) {
+    for (let i = 0; i < (this.london ? 150 : 84) && this.walkLines.length; i++) {
       const run = r() < 0.09;
       const p = kit.rigged(kit.look(run ? 'run' : 'city', r), 0.93 + r() * 0.12, run ? 'run' : 'walk');
       p.visible = false;
@@ -522,11 +548,22 @@ export class Life extends WorldGroup {
         this.standSpots.push({ x, z, s: near.index * route.step, h: route.heading[near.index] });
       }
     }
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < (this.london ? 50 : 30); i++) {
       const g = this.crowd(kit, 'city', 1 + Math.floor(r() * 3.2), r, 0.2);
       g.visible = false;
       this.add(g);
       this.clusters.push({ obj: g, placed: false, s: 0 });
+    }
+    if (this.london) {
+      for (const sp of londonCrowdSpots(route, osm, this.groundAt, this.halfWidth, r)) {
+        if (r() > 0.2) continue;
+        const g = this.crowd(kit, 'city', 1 + Math.floor(r() * 4), r, 0.2);
+        g.position.set(sp.x, sp.y, sp.z);
+        g.rotation.y = r() * Math.PI * 2;
+        g.visible = false;
+        this.add(g);
+        this.crowds.push({ obj: g, s: sp.s });
+      }
     }
     // waiting at the tram stops: two to five people in a row along the platform, facing the track
     this.tramStops(route, index, osm, lines);
@@ -1748,6 +1785,7 @@ export class Life extends WorldGroup {
     }
     if (this.streetLife) {
       this.gatherStreet(route, riderS, riderDir);
+      for (const c of this.crowds) c.obj.visible = Math.abs(c.s - riderS) < 380;
       this.kerb(route, riderS, riderDir);
       this.waiting(route, riderS, riderDir);
       this.pathRide(dt, route, riderS, riderDir);

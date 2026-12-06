@@ -373,7 +373,7 @@ export class Engine {
     const world: World = {
       route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth), bridges: null,
       // coastal routes: open sea to the horizon beyond the streamed terrain
-      ocean: route.minEle < 40 ? new Ocean() : null,
+      ocean: route.minEle < 40 && !biome.noSea ? new Ocean() : null,
       signs: null,
       marks: null,
     };

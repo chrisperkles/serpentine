@@ -9,6 +9,7 @@ import { mergeColored } from './Road.ts';
 import { broadleafGeometry, figGeometry, gumGeometry, norfolkPineGeometry, parkTreeGeometry, pineGeometry, preserveCoverage, spruceGeometry, treeAtlas, treeAtlasReady } from './treeModels.ts';
 import { ALPINE, type Biome } from './biome.ts';
 import { impostorGeometry, renderImpostorAtlas } from './impostors.ts';
+import { londonExtraTrees, londonTint } from './londonTrees.ts';
 import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, parkTint, pineTint, sydneyTint } from './season.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
@@ -422,8 +423,11 @@ export class Vegetation extends WorldGroup {
           const q = hash2(i, 53);
           const side = near.dist < hw + 14;
           sp = q < (side ? 0.42 : 0.3) ? 'elm' : q < (side ? 0.8 : 0.6) ? 'plane' : 'oak';
+          // London: planes first, then limes (the elm model), chestnuts and oaks
+          if (o.biome?.londonTrees) sp = q < (side ? 0.6 : 0.4) ? 'plane' : q < (side ? 0.78 : 0.6) ? 'elm' : 'oak';
         }
-        if (sp) parkTint(sp, day, y, r1, tint);
+        if (sp && o.biome?.londonTrees) londonTint(sp === 'elm' ? 'lime' : sp, day, y, r1, tint);
+        else if (sp) parkTint(sp, day, y, r1, tint);
         else if (med) evergreenBroadTint(r1, tint);
         else broadleafTint(day, y, r1, tint);
         // irregular crowns: some taller and narrower, some squat
@@ -436,6 +440,21 @@ export class Vegetation extends WorldGroup {
       }
     }
 
+    if (o.biome?.londonTrees) {
+      for (const sp of londonExtraTrees(route, index, osm, t, hw, o.corridor)) {
+        const mx = Math.floor((sp.x - x0) / cell), mz = Math.floor((sp.z - z0) / cell);
+        if (mx < 0 || mz < 0 || mx >= W || mz >= H || mask[mz * W + mx]) continue;
+        const y = o.heightAt(sp.x, sp.z);
+        if (!Number.isFinite(y)) continue;
+        const raw = o.rawHeightAt?.(sp.x, sp.z) ?? y;
+        if (Math.abs(raw - y) > 1.5) continue;
+        const r1 = hash2(sp.seed, 17), r2 = hash2(sp.seed, 29), q = hash2(sp.seed, 53);
+        // rows are planes; a mapped street tree is a plane, lime or chestnut
+        const kind: Kind = sp.row || q < 0.55 ? 'spruceF' : q < 0.8 ? 'spruceO' : r1 < 0.5 ? 'beechF' : 'beechO';
+        londonTint(kind === 'spruceF' ? 'plane' : kind === 'spruceO' ? 'lime' : 'oak', day, y, r1, tint);
+        add(kind, sp.x, y - 0.3, sp.z, sp.h * (sp.row ? 0.62 : 0.72) * (0.85 + r2 * 0.3), sp.h, r2 * 6.283, tint);
+      }
+    }
     if (sydney) this.promenadePines(route, index, osm, o, sydney, mask, W, H, x0, z0, cell, tallAt, tkey, add, tint);
   }
 
