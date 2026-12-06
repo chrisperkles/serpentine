@@ -100,6 +100,8 @@ export interface Biome {
   londonTrees?: boolean;
   // (London fields go above this line)
   // ----- Rio Beaches & Lagoa: fields -----
+  /** Rio: coconut and imperial palms, tropical almonds, dark Atlantic-forest crowns in the Vegetation slots (rioTrees.ts). */
+  rioTrees?: boolean;
   // (Rio fields go above this line)
 }
 
@@ -226,6 +228,7 @@ export const RIO: Biome = {
   buildings: 'rio',
   leftHand: false,
   // ----- Rio values go below this line -----
+  rioTrees: true,
 };
 
 const BIOMES: Record<BiomeId, Biome> = {

@@ -10,6 +10,7 @@ import type { RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { ALPINE, type Biome } from './biome.ts';
 import { WorldGroup } from './dispose.ts';
+import { addRioBuilding, RIO_GLSL, setRioStreet } from './rioBlock.ts';
 import { addViennaBlock, insetRing, ledge, outNormals, projection, quoins, VIENNA_ROOFS, VIENNA_WALLS, VROOF } from './ViennaBlock.ts';
 
 const BUCKET = 600;
@@ -69,6 +70,8 @@ interface Style {
   sydney?: boolean;
   /** Vienna Ringstrasse historicism (ViennaBlock.ts, facade surfaces 11-13). */
   vienna?: boolean;
+  /** Rio's apartment walls and town houses (rioBlock.ts, surfaces 17-18). */
+  rio?: boolean;
 }
 
 const V = (r: number, g: number, b: number) => new THREE.Vector3(r, g, b);
@@ -116,7 +119,7 @@ const STYLES: Record<Biome['buildings'], Style> = {
   // ----- Rio: beachfront apartment slabs (starts as Sydney) -----
   rio: {
     med: false, flatTowns: true, walls: WALLS, roofs: ROOFS, woodTop: 0, balcony: 'none', pitch: [24, 30],
-    shutters: [V(0.2, 0.2, 0.2), V(0.2, 0.2, 0.2)], sydney: true,
+    shutters: [V(0.2, 0.2, 0.2), V(0.2, 0.2, 0.2)], rio: true,
   },
   // ----- end of the three loops -----
 };
@@ -216,6 +219,7 @@ export function simplify(ring: Float32Array): THREE.Vector2[] {
 function addBuilding(
   bld: Building, b: Builder, heightAt: (x: number, z: number) => number, seed: number, ox: number, oz: number, style: Style,
 ) {
+  if (style.rio) return addRioBuilding(bld, b, heightAt, seed, ox, oz);
   if (style.vienna) return addViennaBlock(bld, b, heightAt, seed, ox, oz);
   if (style.city && parkIndex && lowParkBuilding(bld)) return addParkBuilding(bld, b, heightAt, seed, ox, oz);
   if (style.city) return addManhattanBlock(bld, b, heightAt, seed, ox, oz);
@@ -1934,6 +1938,8 @@ function facadeMaterial(style: Style) {
       glassCol *= 1.0 - 0.35 * step(hy, 6.0) * tallT;
       diffuseColor.rgb = mix(diffuseColor.rgb, glassCol, wallF);
     }
+  } else if (sid >= 17 && sid <= 18) {
+${RIO_GLSL}
   } else if (sid >= 14 && sid <= 16) {
 ${SYDNEY_GLSL}
   } else if (sid == 11 || sid == 12) {
@@ -2139,6 +2145,7 @@ export class Buildings extends WorldGroup {
     const groups = new Map<string, { builder: Builder; ox: number; oz: number }>();
     const style = STYLES[biome.buildings] ?? STYLES.flachgau;
     sydneyStreet = style.sydney ? index : null;
+    setRioStreet(style.rio ? index : null);
     parkIndex = biome.carFree ? index : null;
     const mat = facadeMaterial(style);
     osm.buildings.forEach((bld, i) => {
