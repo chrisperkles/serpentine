@@ -39,8 +39,7 @@ Street names per km: `research/rio/km-table.md` (from OSM). Anchors measured on 
 | 15.8 to 17.2 | South shore; Jardim de Alah 17.2 |
 | 17.2 to 19.4 | Leblon, back to the seafront |
 
-Elevations are left out on purpose: the 30 m terrain model reads apartment roofs as ground and puts bumps of up to
-20 m on the flat seafront. The profile has to be flattened before the route is ridable (open issue).
+Elevations: the baked terrain is a bare-earth model (see `research/rio/sources.md`); the ride profile is 3 to 6 m, worst grade 2.7 %.
 
 ## Look targets
 
@@ -86,7 +85,6 @@ filled when the board exists.
 
 ## Open issues
 
-- Flat profile: remove the building bumps on the seafront and the 60 m wall over the tunnel.
 - The route passes Botafogo through back streets (km 9.3 to 9.7), not along the cove.
 - A 139° hook at km 12.97 where the route joins the lakeside path.
 - The engine's sun and photo de-lighting assume the northern hemisphere.
@@ -100,6 +98,8 @@ filled when the board exists.
 | 2026-12-06 | "Build me Banff, London and Rio next... It needs at least the quality as the New York loop." | He loves the Central Park and Sydney loops: chill to ride, exciting setting | Building |
 
 ## Status
+
+2026-12-06 (ground pass): flat profile; sea with surf over a sloping floor, sand by height, mosaic promenade on the right ledge (Ipanema pills km 0 to 3.05, Copacabana waves km 3.65 to 6.65; the photos show no red bike path at Ipanema, so none is drawn), granite shader, summits at surveyed heights, noon sun at 85 degrees. Open: flat awning quads hover over the beach and throw rectangular shadows (not ground); dark bank strip along the lagoon edge; grey bumps beside Botafogo streets.
 
 2026-12-06: route line baked (19.40 km). Brief written from general knowledge; the board and the fact sheet are being
 collected. Nothing reviewed yet.

@@ -181,6 +181,12 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   was `prevS < start`, and a ride starts at exactly 0. Fix: `prevS <= start && s > start`. Where: `session.ts`
   `updateSegments`.
 
+- **Chase camera swung to a top-down view beside steep ground (Rio 1500, 10300, 13700 m; not reproduced after the DEM
+  rebake).** The camera floor was the raw DEM under the camera plus 1.3 m, so any rock face, building remnant or still
+  coarse tile beside the road lifted it by metres. Fix: the floor is the rendered ground (road cut included, `groundHeight`)
+  and behind the rider (chase, first) it may lift the camera by at most 1.2 m. Gaisberg 4000 chase unchanged. Where:
+  `CameraRig.ts`, `Engine.ts`.
+
 ## Data and bakes
 
 - **Turnaround bake found no loop.** `shortestCycle` returned `[]`, which is not null. Fix: a simple-cycle DFS with
@@ -253,6 +259,21 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   forest route more than tripled the count (330,000 for Banff). Use `--corridor` to set the count.
 - **A route that rides a road twice (out and back) draws its ribbon twice.** Where the two passes are the same OSM way
   the asphalt z-fights; separate carriageways are fine. See `research/banff/structures.md`.
+
+- **Rio's beach avenues were sea (profile 0 m, wet road, apartment-roof bumps).** Copernicus GLO-30 reads the beach and the
+  seafront avenues as 0 to 1 m (hydro-flattened "water"), roofs of towers as ground, and a 3 m land floor made a 3 m step
+  to every shore. Fix in `scripts/dem-bare-earth.py`: land = GLO land plus OSM beach polygons plus 14 m around every
+  non-bridge road; a morphological opening (120 m) takes towers and unmapped blocks off the plain; roads within 1.5 km of
+  water stand at most 6 m; beaches climb from the waterline at 4.5 % (cap 2.6 m, under the 3 m promenade), other shores at
+  28 %; water falls 3 % to -1.5 m (the terrain shader reads that as depth, the open-sea plane at -2 stays below);
+  named summits are raised to their surveyed height with a 70 m gaussian (a 30 m model rounds a granite dome off by
+  20 to 70 m; the limit is the highest cell within 250 m of the OSM point, not the point). Residual hills get `cuts`.
+  Ride profile now 3 to 6 m, worst grade 2.7 %. Where: `scripts/dem-bare-earth.py`, `public/routes/rio.json`.
+- **Rio's sand polygons are patchy** (Copacabana is a relation of loose segments; inner rings are lifeguard posts, not
+  holes). The terrain shader reads low flat ground that is not the lagoon's bank as sand (`uRioSea`), the polygons only add.
+- **The mosaic promenade** is the road ribbon's right ledge, widened over 40 m at each end of a span (`biome.promenade`,
+  per-vertex width and pattern in the `roadZ` attribute), patterns in GLSL (`rioGround.ts`), faded to their mean tone by pixel
+  footprint so they never shimmer. Ipanema/Leblon: black pills ringed in white stone; Copacabana: 0.4 m waves.
 
 ## Capture and review
 

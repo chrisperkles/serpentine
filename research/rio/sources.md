@@ -76,8 +76,8 @@ node scripts/bake-osm.mjs rio --add=$D/city-parts.json,$D/city-shore.json,$D/cit
 python scripts/chm-crop.py rio 32723 $TMP/rio-chm.tif
 python scripts/bake-trees.py rio $TMP/rio-chm.tif - --corridor 1500 --window 0.6
 # terrain
-python scripts/dem-bare-earth.py rio $TMP/rio-chm.tif $TMP/bare.tif
-python scripts/bake-dem.py rio $TMP/bare.tif --zoom 15 --margin 3000
+python scripts/dem-bare-earth.py rio $TMP/rio-chm.tif $TMP/bare.tif --west 0.075 --margin 0.03,0.06   # west reach: Pedra da Gavea
+python scripts/bake-dem.py rio $TMP/bare.tif --zoom 15 --margin 8500
 # tables
 node scripts/route-structures.mjs rio > (the table in research/rio/structures.md)
 node scripts/km-table-city.mjs rio > research/rio/km-table.md      # reads research/rio/landmarks.json
