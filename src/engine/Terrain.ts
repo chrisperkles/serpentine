@@ -409,7 +409,27 @@ export class Terrain extends THREE.Group {
     const mx = x / frame.k + frame.mx0, my = -z / frame.k + frame.my0;
     const h = heightBestSmooth(mx, my);
     if (h !== h) return NaN;
+    // on a bridge deck the ground is the deck, within the road's width (props, people and cars stand on it)
+    const deck = this.deckAt(x, z);
+    if (deck === deck) return deck;
     return this.flatten(x, z, h, 0.45, this.opts.route.detailDem && hasDetailAt(mx, my));
+  }
+
+  /** Top of the bridge deck at a world position when it lies on a route bridge's road, else NaN. */
+  private deckAt(x: number, z: number): number {
+    const { route, routeIndex, roadHalfWidth } = this.opts;
+    if (!route.bridges.length) return NaN;
+    const near = routeIndex.nearest(x, z, roadHalfWidth + 0.8);
+    if (near.index < 0 || near.turn) return NaN;
+    const s = near.f * route.step;
+    for (const b of route.bridges) if (s >= b.a && s <= b.b) return near.ele - 0.05;
+    return NaN;
+  }
+
+  /** Beside the ramps up to a bridge the fill is wider, so a 9 m embankment is not a 33 degree wall. */
+  private fillWidth(s: number, height: number): number {
+    for (const b of this.opts.route.bridges) if (b.rampA > 0 && s > b.a - b.rampA && s < b.b + b.rampB) return Math.max(14, height * 1.9);
+    return 14;
   }
 
   /** Blend raw terrain towards the road: embankments below, cuts above; untouched over tunnels. */
@@ -424,6 +444,8 @@ export class Terrain extends THREE.Group {
     if (near.index < 0) return h;
     const s = near.f * route.step;
     if (!near.turn) for (const [a, b] of route.tunnels) if (s > a + 4 && s < b - 4) return h;
+    // under a bridge the ground keeps its natural shape (the river bed, the valley): no causeway; the abutments hide the step
+    if (!near.turn) for (const b of route.bridges) if (s > b.a && s < b.b) return h;
     const road = near.ele - 0.45;
     const cut = h > road + 0.5;
     const under = near.ele - sink;
@@ -453,7 +475,7 @@ export class Terrain extends THREE.Group {
     // back up to just below road level, so there is no ditch along the edge
     const verge = under + (sink - 0.06) * smooth01((near.dist - roadHalfWidth + 0.2) / 1.0);
     // fills ease out into the slope over 14 m
-    const width = cut ? Math.max(this.opts.cutWidth, (h - road) * 0.6) : 14;
+    const width = cut ? Math.max(this.opts.cutWidth, (h - road) * 0.6) : near.turn ? 14 : this.fillWidth(s, road - h);
     const w = 1 - smooth01((near.dist - roadHalfWidth - (cut ? 0.6 : 2.5)) / width);
     return h + (verge - h) * w;
   }
