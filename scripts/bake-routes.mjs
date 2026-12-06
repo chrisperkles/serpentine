@@ -137,6 +137,12 @@ for (const p of PRESETS) {
   const lengthKm = +(len / 1000).toFixed(2);
   const gain = +f.properties['filtered ascend'];
   const out = { id: p.id, name: p.name, region: p.region, category: p.category, loop: p.loop, source: 'brouter', lengthKm, gain, coords };
+  // hand-added fields survive a re-bake (their metres refer to the old line: check them against the new one)
+  const file = `public/routes/${p.id}.json`;
+  if (existsSync(file)) {
+    const old = JSON.parse(readFileSync(file, 'utf8'));
+    for (const k of ['tunnels', 'cuts', 'underpasses', 'leadIn']) if (old[k] !== undefined) out[k] = old[k];
+  }
   writeFileSync(`public/routes/${p.id}.json`, JSON.stringify(out));
   const entry = { id: p.id, name: p.name, region: p.region, category: p.category, loop: p.loop, lengthKm, gain, startEle: coords[0][2], endEle: coords.at(-1)[2] };
   const at = index.findIndex((e) => e.id === p.id);
