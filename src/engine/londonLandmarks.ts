@@ -137,6 +137,44 @@ function screens(): THREE.Group {
   return g;
 }
 
+/** The National Gallery (OSM has it only as a tourism point): the long Portland front, the portico and the dome. +Z faces out. */
+function gallery(): THREE.Group {
+  const k = new Kit();
+  const PORT = srgb(0.84, 0.8, 0.7), LEAD = srgb(0.42, 0.46, 0.46);
+  k.box(PORT, 150, 15, 26, 0, 0, -13);
+  k.box(PORT, 150, 1.4, 27.5, 0, 15, -13.2);
+  for (const x of [-62, 62]) k.box(PORT, 22, 19, 26, x, 0, -13);
+  for (const x of [-62, 62]) k.box(PORT, 23.5, 1.2, 27.5, x, 19, -13.2);
+  // the portico: steps, eight columns, entablature and pediment
+  k.box(PORT, 48, 2.2, 12, 0, 0, 5);
+  for (let i = 0; i < 8; i++) k.cyl(PORT, 0.95, 0.85, 12.5, -17.5 + i * 5, 2.2, 7, 10);
+  k.box(PORT, 42, 2.6, 11, 0, 14.7, 4.2);
+  const tri = new THREE.Shape();
+  tri.moveTo(-21, 0); tri.lineTo(21, 0); tri.lineTo(0, 4.6); tri.closePath();
+  const ped = new THREE.ExtrudeGeometry(tri, { depth: 10, bevelEnabled: false });
+  k.add(PORT, ped, 0, 17.3, -0.8);
+  // drum and dome over the middle of the building
+  k.cyl(PORT, 7.5, 7.5, 7, 0, 16.4, -16, 20);
+  k.cyl(PORT, 8.2, 8.2, 0.8, 0, 23.4, -16, 20);
+  k.add(LEAD, new THREE.SphereGeometry(6.8, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0, 24.2, -16);
+  k.cyl(PORT, 0.9, 0.9, 3, 0, 31, -16, 8);
+  return k.build();
+}
+
+/** 20 Fenchurch Street: a glass block that swells towards the top. */
+function walkie(): THREE.Group {
+  const k = new Kit();
+  const GL = srgb(0.5, 0.6, 0.66), DK = srgb(0.3, 0.36, 0.42);
+  const H = 160, N = 20;
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1), h = H / N;
+    const w = 30 + 24 * Math.pow(t, 1.4), d = 40 + 6 * t;
+    k.box(i % 5 === 4 ? DK : GL, w, h * 0.98, d, 0, i * h, 0);
+  }
+  k.box(DK, 60, 3, 50, 0, H, 0);
+  return k.build();
+}
+
 export function makeLondonLandmark(kind: string): THREE.Group | null {
   switch (kind) {
     case 'nelson': return nelson();
@@ -144,6 +182,8 @@ export function makeLondonLandmark(kind: string): THREE.Group | null {
     case 'victory': return victory();
     case 'eros': return eros();
     case 'screens': return screens();
+    case 'gallery': return gallery();
+    case 'walkie': return walkie();
     default: return null;
   }
 }

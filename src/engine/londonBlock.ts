@@ -118,6 +118,15 @@ export function addLondonBlock(
   opts.banded = surf !== LBRICK;
   // OSM maps many terraces at their eaves or as two floors; a Nash terrace is three floors and an attic
   if (surf === LSTUCCO && !bld.part && zone === 'stucco') bld = { ...bld, height: Math.max(bld.height, 16), heightTagged: true };
+  if (mat === 'glass' && bld.wallColour) {
+    // the towers' tagged blues are saturated ultramarine: London glass is grey-green and silver
+    const gc = londonColour(bld.wallColour);
+    if (gc) {
+      const hsl = { h: 0, s: 0, l: 0 };
+      gc.getHSL(hsl, THREE.SRGBColorSpace);
+      bld = { ...bld, wallColour: '#' + gc.setHSL(hsl.h, Math.min(hsl.s, 0.22), Math.max(hsl.l, 0.42), THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace) };
+    }
+  }
   addViennaBlock(bld, b, heightAt, seed, ox, oz, opts);
   if (surf === LSTUCCO && !bld.part) colonnade(bld, b, heightAt, ox, oz, wall);
 }
@@ -233,7 +242,7 @@ export const LONDON_GLSL = /* glsl */ `
       float sh = fHash(vec2(seg, bid * 13.0));
       float retail = step(0.3, h5) * (1.0 - isStucco * 0.7);
       float gy = hy / gfh;
-      vec3 paint = mix(vec3(0.05, 0.05, 0.06), mix(vec3(0.07, 0.17, 0.12), mix(vec3(0.3, 0.07, 0.08), vec3(0.08, 0.1, 0.2), step(0.66, sh)), step(0.33, sh)), step(0.35, h6));
+      vec3 paint = mix(vec3(0.035, 0.035, 0.04), mix(vec3(0.04, 0.09, 0.07), mix(vec3(0.14, 0.04, 0.05), vec3(0.05, 0.07, 0.12), step(0.66, sh)), step(0.33, sh)), step(0.35, h6));
       vec3 shopGlass = mix(vec3(0.07, 0.065, 0.06), sky * 0.8, 0.15 + 0.5 * fres);
       // lit interiors: warm light, a shelf line, now and then a pale one
       float lit = step(0.35, sh);
