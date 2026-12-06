@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { Route } from '../geo/route.ts';
 
-export type BiomeId = 'alpine' | 'mediterranean' | 'sydney';
+export type BiomeId = 'alpine' | 'mediterranean' | 'sydney' | 'banff' | 'london' | 'rio';
 
 export interface Biome {
   id: BiomeId;
@@ -50,7 +50,7 @@ export interface Biome {
   /** false: no centre line at all (narrow mountain roads painted only at the edges). */
   centreLine?: boolean;
   /** House style (Buildings.ts): Salzburg Flachgau, Mallorca, French ski resort, Provence, Manhattan. */
-  buildings: 'flachgau' | 'mallorca' | 'savoie' | 'provence' | 'manhattan' | 'sydney' | 'vienna';
+  buildings: 'flachgau' | 'mallorca' | 'savoie' | 'provence' | 'manhattan' | 'sydney' | 'vienna' | 'banff' | 'london' | 'rio';
   /** A park drive closed to cars (Central Park): no traffic; people on foot and more cyclists instead. */
   carFree?: boolean;
   /** City routes: low cast-iron park lamp posts instead of street lights. */
@@ -79,6 +79,15 @@ export interface Biome {
   avenueTrees?: boolean;
   /** People on the pavements and in the parks; traffic stays. */
   streetLife?: boolean;
+
+  // Fields that only one of the three 2026-12 loops uses live in that route's block below, so that branches
+  // working on the routes in parallel merge without conflicts. Keep each addition inside its own block.
+  // ----- Banff & Lake Minnewanka: fields -----
+  // (Banff fields go above this line)
+  // ----- London Parks & Thames: fields -----
+  // (London fields go above this line)
+  // ----- Rio Beaches & Lagoa: fields -----
+  // (Rio fields go above this line)
 }
 
 export const ALPINE: Biome = {
@@ -159,7 +168,35 @@ export const SYDNEY: Biome = {
   lawnTint: [1.55, 1.3, 1.0],
 };
 
-const BIOMES: Record<BiomeId, Biome> = { alpine: ALPINE, mediterranean: MEDITERRANEAN, sydney: SYDNEY };
+// The Bow Valley in the Canadian Rockies at 1,400 m: starts from Alpine (conifer forest, meadows, limestone).
+export const BANFF: Biome = {
+  ...ALPINE,
+  id: 'banff',
+  buildings: 'banff',
+  // ----- Banff values go below this line -----
+};
+
+// Central London: starts from Alpine's road and ground code like the other city routes; left-hand traffic.
+export const LONDON: Biome = {
+  ...ALPINE,
+  id: 'london',
+  buildings: 'london',
+  leftHand: true,
+  // ----- London values go below this line -----
+};
+
+// Rio de Janeiro's Zona Sul: starts from Sydney (beach, sea, evergreen, summer light) but drives on the right.
+export const RIO: Biome = {
+  ...SYDNEY,
+  id: 'rio',
+  buildings: 'rio',
+  leftHand: false,
+  // ----- Rio values go below this line -----
+};
+
+const BIOMES: Record<BiomeId, Biome> = {
+  alpine: ALPINE, mediterranean: MEDITERRANEAN, sydney: SYDNEY, banff: BANFF, london: LONDON, rio: RIO,
+};
 
 /** Mediterranean climate south of ~43.5° N in Europe and around the basin; Alpine otherwise. */
 export function biomeFor(route: Route, override?: string, tweaks?: Partial<Biome>): Biome {

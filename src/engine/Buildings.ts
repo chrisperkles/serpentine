@@ -102,6 +102,23 @@ const STYLES: Record<Biome['buildings'], Style> = {
     med: false, flatTowns: true, walls: VIENNA_WALLS, roofs: VIENNA_ROOFS, woodTop: 0, balcony: 'none', pitch: [27, 35],
     shutters: [V(0.2, 0.2, 0.2), V(0.2, 0.2, 0.2)], city: true, vienna: true,
   },
+  // The three 2026-12 loops start from the nearest existing style; each route replaces its own entry.
+  // ----- Banff: mountain-town lodges (starts as Savoie) -----
+  banff: {
+    med: false, flatTowns: false, walls: SAVOIE_WALLS, roofs: SAVOIE_ROOFS, woodTop: 0.7, balcony: 'plain', pitch: [18, 25],
+    shutters: [V(0.3, 0.19, 0.11), V(0.22, 0.15, 0.1)],
+  },
+  // ----- London: stone, stucco and brick city blocks (starts as Vienna) -----
+  london: {
+    med: false, flatTowns: true, walls: VIENNA_WALLS, roofs: VIENNA_ROOFS, woodTop: 0, balcony: 'none', pitch: [27, 35],
+    shutters: [V(0.2, 0.2, 0.2), V(0.2, 0.2, 0.2)], city: true, vienna: true,
+  },
+  // ----- Rio: beachfront apartment slabs (starts as Sydney) -----
+  rio: {
+    med: false, flatTowns: true, walls: WALLS, roofs: ROOFS, woodTop: 0, balcony: 'none', pitch: [24, 30],
+    shutters: [V(0.2, 0.2, 0.2), V(0.2, 0.2, 0.2)], sydney: true,
+  },
+  // ----- end of the three loops -----
 };
 
 export function rnd(seed: number) {
