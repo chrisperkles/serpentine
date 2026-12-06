@@ -18,6 +18,9 @@ Baked by `node scripts/bake-routes.mjs [id|--all]` from BRouter (OSM routing, `f
 | central-park | Central Park Loop | city | 9.89 | 55 | yes | Counter-clockwise: East Drive north, around Harlem Meer, West Drive south, Center Drive east. Start at 72nd St / East Drive |
 | sydney | Sydney Coast & Park | city | 17.66 | 228 | yes | Bondi Beach, Tamarama, Bronte, Clovelly, Coogee, Randwick, through Centennial Park, Oxford St back to Bondi. Roads only, no steps |
 | vienna-ring | Wiener Ringstraße | city | 5.88 | 16 | yes | Clockwise from Stubenring over Parkring, Kärntner Ring, Opernring, Burgring, Universitätsring, Schottenring and Franz-Josefs-Kai |
+| banff | Banff & Lake Minnewanka | rolling | 27.71 | 254 | yes | Banff Avenue, Tunnel Mountain Road past the hoodoos, under the Trans-Canada, Lake Minnewanka Scenic Drive anticlockwise (Two Jack Lake, the dam, Bankhead), Banff Avenue back. Banff Avenue north of Tunnel Mountain Road is ridden out and back on its two carriageways |
+| london | London Parks & Thames | city | 24.31 | 45 | yes | Rides on the left. The Mall, Constitution Hill, Hyde Park's carriage drives, Baker Street, Regent's Park Outer Circle clockwise, Portland Place, Regent Street, Trafalgar Square, Strand, Fleet Street, St Paul's, Tower Hill, over Tower Bridge, Tooley Street, Southwark Street, Stamford Street, over Westminster Bridge, Parliament Square, Horse Guards Road |
+| rio | Rio Beaches & Lagoa | city | 19.40 | 115 | yes | Leblon and Ipanema seafront east, Arpoador, Copacabana (Av. Atlântica), Túnel Novo, Botafogo, Rua São Clemente, Humaitá, the Lagoa's east and south shore back to Leblon. The tunnel needs a `cuts`-style lower hull (the DEM is the hill above it) |
 
 Notes: the six climbs and their numbers were not re-fetched, only `category`/`loop` were added. Do not put via points on side streets or footways next to the road; BRouter turns them into out-and-back spurs.
 

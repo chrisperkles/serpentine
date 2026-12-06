@@ -29,6 +29,16 @@ const PRESETS = [
   // Bondi → Bronte → Coogee coast roads, Randwick, through Centennial Park, Oxford St back to Bondi
   { id: 'sydney', name: 'Sydney Coast & Park', region: 'Sydney, AU', category: 'city', loop: true, from: [151.2743, -33.8908], via: [[151.2680, -33.9040], [151.2665, -33.9140], [151.2587, -33.9210], [151.2420, -33.9150], [151.2290, -33.8960], [151.2480, -33.8890]] },
   { id: 'vienna-ring', name: 'Wiener Ringstraße', region: 'Wien, AT', category: 'city', loop: true, from: [16.3823, 48.2090], via: [[16.3786, 48.2057], [16.3762, 48.2033], [16.3742, 48.2016], [16.3698, 48.2023], [16.3677, 48.2028], [16.3628, 48.2043], [16.3615, 48.2124], [16.3637, 48.2145], [16.3671, 48.2158], [16.3737, 48.2149], [16.3766, 48.2123], [16.3790, 48.2116]] },
+  // Banff Avenue, Tunnel Mountain Road past the hoodoos, under the Trans-Canada, Lake Minnewanka Scenic Drive anticlockwise
+  // (Two Jack Lake, the dam, Bankhead), Banff Avenue back to town. Vias sit on the road, not in the lake car parks.
+  { id: 'banff', name: 'Banff & Lake Minnewanka', region: 'Alberta, CA', category: 'rolling', loop: true, from: [-115.5708, 51.1784], via: [[-115.5230, 51.1880], [-115.4975, 51.2300], [-115.5230, 51.2330]] },
+  // The Mall, Constitution Hill, Hyde Park's carriage drives, Baker Street, Regent's Park Outer Circle clockwise, Portland
+  // Place, Regent Street, Trafalgar Square, Strand, Fleet Street, St Paul's, Tower Hill, Tower Bridge, Tooley Street,
+  // Southwark Street, Stamford Street, Westminster Bridge, Parliament Square, Horse Guards Road
+  { id: 'london', name: 'London Parks & Thames', region: 'London, UK', category: 'city', loop: true, from: [-0.1340, 51.5047], via: [[-0.1408, 51.5022], [-0.1527, 51.5027], [-0.16295, 51.50243], [-0.17443, 51.50354], [-0.17249, 51.51095], [-0.16690, 51.51210], [-0.1556, 51.5160], [-0.1570, 51.5225], [-0.1640, 51.5300], [-0.1560, 51.5370], [-0.1468, 51.5320], [-0.1463, 51.5270], [-0.1432, 51.5176], [-0.1419, 51.5153], [-0.1340, 51.5100], [-0.1281, 51.5075], [-0.1200, 51.5103], [-0.1085, 51.5140], [-0.0984, 51.5134], [-0.0920, 51.5119], [-0.0775, 51.5097], [-0.0754, 51.5055], [-0.0884, 51.5055], [-0.0970, 51.5050], [-0.1100, 51.5063], [-0.1218, 51.5008], [-0.1295, 51.5035]] },
+  // Leblon and Ipanema seafront east, Arpoador, Copacabana (Av. Atlântica) to Av. Princesa Isabel, Túnel Novo, Botafogo
+  // cove, Rua São Clemente, Humaitá, then the Lagoa's east and south shore (the water on the right) back to Leblon
+  { id: 'rio', name: 'Rio Beaches & Lagoa', region: 'Rio de Janeiro, BR', category: 'city', loop: true, from: [-43.2230, -22.9870], via: [[-43.2050, -22.9868], [-43.1905, -22.9865], [-43.1790, -22.9690], [-43.17581, -22.96094], [-43.17846, -22.95428], [-43.18473, -22.94936], [-43.19405, -22.95109], [-43.19965, -22.95817], [-43.20545, -22.96819], [-43.20717, -22.98068], [-43.21833, -22.97779], [-43.22476, -22.98400]] },
 ];
 
 const args = process.argv.slice(2);
