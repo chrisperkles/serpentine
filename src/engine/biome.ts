@@ -88,6 +88,14 @@ export interface Biome {
   snowBand?: [number, number];
   /** Layered tilted limestone walls, scree, conifer slopes and glacial lakes (Rockies; terrainMaterial banff block). */
   rockies?: boolean;
+  /** The Bow Valley's trees: lodgepole pine, spruce, Douglas-fir and yellow aspen in the six tree slots (banffTrees.ts). */
+  banffTrees?: boolean;
+  /** North American Rockies roadside: wildlife instead of cattle, pickups and motorhomes, no Alpine wayside props (banffLife.ts). */
+  banffLife?: boolean;
+  /** Yellow centre line (double solid on bends, dashed on straights) instead of the white Alpine one. */
+  yellowCentre?: boolean;
+  /** Pavement instead of meadow inside the townsite only (banffTown.ts): the `streets` ground, gated by the built-up mask. */
+  townGround?: boolean;
   // (Banff fields go above this line)
   // ----- London Parks & Thames: fields -----
   /** The route lies well above the sea: no sea-level water in the terrain shader and no ocean plane. */
@@ -196,6 +204,13 @@ export const BANFF: Biome = {
   // late-September Bow valley: cured blond grass, little green left; pale glacial gravel
   grass: [new THREE.Color(0.95, 1.05, 0.52), new THREE.Color(1.4, 1.18, 0.62), new THREE.Color(1.25, 1.12, 0.8)],
   lawnTint: [1.6, 1.1, 0.62],
+  posts: 'es',
+  centreLine: true,
+  banffTrees: true,
+  banffLife: true,
+  yellowCentre: true,
+  townGround: true,
+  dash: [3, 9],
 };
 
 // Central London: starts from Alpine's road and ground code like the other city routes; left-hand traffic.

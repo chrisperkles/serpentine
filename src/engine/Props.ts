@@ -2,6 +2,7 @@
 // public/models: benches, bus stops, guideposts, wayside crosses, info boards, the summit cross,
 // power poles with sagging wires, fences and walls, and firewood stacks beside farmhouses.
 
+import { banffProps } from './banffProps.ts';
 import * as THREE from 'three';
 import type { Building, OsmWorld } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
@@ -37,6 +38,7 @@ export class Props extends WorldGroup {
   async build(
     route: Route, index: RouteIndex, osm: OsmWorld, groundAt: (x: number, z: number) => number, halfWidth: number, biome?: Biome,
     models: [number, number][] = [],
+    coverAt?: (x: number, z: number) => number,
   ) {
     const place = async (model: string, x: number, z: number, yaw: number, lift = 0) => {
       const y = groundAt(x, z);
@@ -61,6 +63,8 @@ export class Props extends WorldGroup {
     for (const [k, p] of osm.pois.entries()) {
       const model = POI_MODEL[p.kind];
       if (!model) continue;
+      // Rockies: no wayside crosses or shrines
+      if (biome?.banffLife && (p.kind === 'cross' || p.kind === 'shrine')) continue;
       if (p.kind === 'bench' && biome?.suburb) {
         if (benches.some(([bx, bz]) => Math.hypot(bx - p.x, bz - p.z) < 12)) continue;
         benches.push([p.x, p.z]);
@@ -87,7 +91,7 @@ export class Props extends WorldGroup {
     }
     // firewood stacks against farmhouse walls near the road
     osm.buildings.forEach((b, i) => {
-      if (biome?.streets || biome?.suburb || !['house', 'farm', 'farm_auxiliary', 'barn', 'yes', 'detached'].includes(b.kind)) return;
+      if (biome?.streets || biome?.suburb || biome?.banffLife || !['house', 'farm', 'farm_auxiliary', 'barn', 'yes', 'detached'].includes(b.kind)) return;
       if (hash(i * 7) > 0.32) return;
       const spot = besideWall(b, i);
       if (!spot) return;
@@ -99,6 +103,7 @@ export class Props extends WorldGroup {
     this.add(this.wires(osm, poles, groundAt));
     this.add(this.towers(osm, groundAt, models, biome));
     this.add(this.fences(osm, index, groundAt, halfWidth, biome));
+    if (biome?.banffLife && coverAt) this.add(banffProps(route, index, osm, groundAt, coverAt, halfWidth));
     if (biome?.viennaLamps) this.add(viennaLamps(route, index, osm, groundAt, halfWidth));
     if (biome?.id === 'london') this.add(londonFurniture(route, index, osm, groundAt, halfWidth));
     if (biome?.id === 'sydney') this.add(sydneyLandmarks(route, index, osm, groundAt));

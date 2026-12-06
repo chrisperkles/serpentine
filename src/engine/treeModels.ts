@@ -30,8 +30,8 @@ export const REGIONS = {
   grass: { u0: 0.5, v0: 0.25, u1: 1, v1: 0.5 },
   flowers: { u0: 0.5, v0: 0, u1: 1, v1: 0.25 },
 };
-type Region = typeof REGIONS.branch;
-type RGB = [number, number, number];
+export type Region = typeof REGIONS.branch;
+export type RGB = [number, number, number];
 
 const atlases = new Map<string, { tex: THREE.Texture; ready: Promise<THREE.Texture> }>();
 

@@ -44,6 +44,8 @@ export const terrainUniforms = {
   uMeadowTint: { value: new THREE.Vector3(1, 1, 1) },
   /** City street (biome.streets): pavement beside the road, lawn only inside OSM parks (mask G). */
   uStreet: { value: 0 },
+  /** 1: the street ground applies only where the built-up mask (B) is set (biome.townGround, Banff). */
+  uTown: { value: 0 },
   /**
    * City ground (biome.lawn, streets, suburb): a procedural turf, pavement, litter, sand and sandstone within ~100 m
    * of the camera, the photo only for colour and layout beyond. uCityKind: 0 park (Central Park), 1 street (Vienna),
@@ -100,20 +102,23 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uSandTint.value.set(...(b.sand ?? [1, 1, 1]));
   terrainUniforms.uSandOn.value = b.sand ? 1 : 0;
   terrainUniforms.uMeadowTint.value.set(...(b.lawnTint ?? [1, 1, 1]));
-  terrainUniforms.uStreet.value = b.streets ? 1 : 0;
+  terrainUniforms.uStreet.value = b.streets || b.townGround ? 1 : 0;
+  terrainUniforms.uTown.value = b.townGround ? 1 : 0;
   const city = !!(b.lawn || b.streets || b.suburb);
-  terrainUniforms.uCity.value = city ? 1 : 0;
+  terrainUniforms.uCity.value = city || b.townGround ? 1 : 0;
   terrainUniforms.uBands.value.set(...(b.lowlandBand ?? [1450, 1900]), ...(b.snowBand ?? [1500, 1950]));
   terrainUniforms.uRockies.value = b.rockies ? 1 : 0;
   terrainUniforms.uTill.value.w = 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
-  terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets ? 1 : 0;
+  terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets || b.townGround ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney
   const gr = b.suburb
     ? { lawn: [0.2, 0.235, 0.07], leaf: [0.3, 0.21, 0.08], pave: [0.4, 0.385, 0.35] }
     : b.streets
       ? { lawn: [0.12, 0.18, 0.06], leaf: [0.38, 0.19, 0.05], pave: [0.33, 0.29, 0.23] }
-      : { lawn: [0.125, 0.18, 0.058], leaf: [0.38, 0.17, 0.04], pave: [0.2, 0.2, 0.19] };
+      : b.townGround
+        ? { lawn: [0.15, 0.19, 0.07], leaf: [0.38, 0.19, 0.05], pave: [0.3, 0.285, 0.26] }
+        : { lawn: [0.125, 0.18, 0.058], leaf: [0.38, 0.17, 0.04], pave: [0.2, 0.2, 0.19] };
   terrainUniforms.uGrLawn.value.set(...(gr.lawn as [number, number, number]));
   terrainUniforms.uGrLeaf.value.set(...(gr.leaf as [number, number, number]));
   terrainUniforms.uGrPave.value.set(...(gr.pave as [number, number, number]));
@@ -175,6 +180,7 @@ uniform float uMeadowPush;
 uniform float uBareAbove;
 uniform float uKarst;
 uniform float uStreet;
+uniform float uTown;
 uniform vec2 uCliffSlope;
 uniform float uRockOchre;
 uniform float uPhotoSea;
@@ -242,6 +248,8 @@ float tBump = 0.0;
   vec3 land = inMask ? texture2D(uWaterMask, lmuv).rgb : vec3(0.0);
   vec3 canTex = inMask ? texture2D(uCanopy, lmuv).rgb : vec3(0.0);
   float canopy = smoothstep(0.15, 0.85, canTex.r);
+  // town ground (Banff): the street look only where the built-up mask is set
+  float uStreetL = uStreet * mix(1.0, smoothstep(0.3, 0.8, land.b), uTown);
   // (cut faces and banks are rock, not verge)
   float verge = smoothstep(0.2, 0.7, canTex.g) * (1.0 - smoothstep(0.18, 0.36, 1.0 - clamp(normalize(vTWNormal).y, 0.0, 1.0)));
   // OSM scree and bare rock: pale stones, never pushed to meadow green
@@ -272,10 +280,10 @@ float tBump = 0.0;
   float limestone = uKarst * smoothstep(0.16, 0.07, sat) * smoothstep(0.3, 0.5, L) * (1.0 - canopy) * (1.0 - verge);
   wRock = max(wRock, max(limestone, scree * 0.85));
   wGrass *= 1.0 - max(limestone, scree);
-  wGrass = max(wGrass, (1.0 - wRock) * (1.0 - wSnow) * (1.0 - greyish) * 0.92 * (1.0 - canopy * 0.85) * mix(1.0, 0.55, uKarst) * (1.0 - uStreet));
+  wGrass = max(wGrass, (1.0 - wRock) * (1.0 - wSnow) * (1.0 - greyish) * 0.92 * (1.0 - canopy * 0.85) * mix(1.0, 0.55, uKarst) * (1.0 - uStreetL));
   // city streets: ground is pavement, cobbles and tram bed unless it is a park lawn (mask G) or photographed green
-  float lawn = uStreet * smoothstep(0.3, 0.8, land.g) * (1.0 - wRock);
-  wGrass = mix(wGrass, max(lawn * 0.95, smoothstep(0.04, 0.13, s.g - max(s.r, s.b) * 0.93) * (1.0 - wRock) * (1.0 - canopy)), uStreet);
+  float lawn = uStreetL * smoothstep(0.3, 0.8, land.g) * (1.0 - wRock);
+  wGrass = mix(wGrass, max(lawn * 0.95, smoothstep(0.04, 0.13, s.g - max(s.r, s.b) * 0.93) * (1.0 - wRock) * (1.0 - canopy)), uStreetL);
   float wGravel = (1.0 - wGrass) * (1.0 - wRock) * (1.0 - wSnow);
 
   // photo grading
@@ -306,17 +314,17 @@ float tBump = 0.0;
   float d = 1.0;
   d = mix(d, gd, wGrass);
   d = mix(d, rd, wRock);
-  d = mix(d, 1.0 + (gv - 1.0) * 0.55, wGravel * 0.7 * (1.0 - 0.85 * uStreet));
+  d = mix(d, 1.0 + (gv - 1.0) * 0.55, wGravel * 0.7 * (1.0 - 0.85 * uStreetL));
   d = mix(d, 0.97 + 0.06 * gv, wSnow);
   tDetail = mix(1.0, d, near);
-  tBump = (d - 1.0) * near * mix(0.6, mix(2.2, 1.2, lowland), wRock) * mix(1.0, 0.45, uKarst) * mix(1.0, 0.35, uStreet);
+  tBump = (d - 1.0) * near * mix(0.6, mix(2.2, 1.2, lowland), wRock) * mix(1.0, 0.45, uKarst) * mix(1.0, 0.35, uStreetL);
 
   // close to the camera the photo blurs and smears at grazing angles: keep its colour, not its texels
   float soft = (1.0 - smoothstep(30.0, 180.0, camD));
   vec3 base = mix(tc, area, soft * 0.9);
   // meadows: pull bleached summer-photo grass back to a living green-gold
   float bl = dot(base, vec3(0.3, 0.55, 0.15));
-  float grassy = max(max(meadow, wGrass * 0.6 * uMeadowPush), wGrass * 0.9 * uStreet) * (1.0 - steep) * (1.0 - canopy * (1.0 - uStreet));
+  float grassy = max(max(meadow, wGrass * 0.6 * uMeadowPush), wGrass * 0.9 * uStreetL) * (1.0 - steep) * (1.0 - canopy * (1.0 - uStreetL));
   // two tones: living green and dry straw patches, like mown autumn meadows
   float straw = smoothstep(0.55, 0.8, tNoise(p * 0.035) * 0.7 + tNoise(p * 0.21) * 0.3);
   // mown grass has a fairly constant albedo: clamp bright (snowy or bleached) photo texels
@@ -328,12 +336,12 @@ float tBump = 0.0;
   {
     float pl = dot(base, vec3(0.3, 0.55, 0.15));
     vec3 paving = vec3(mix(0.2, min(pl * 0.9, 0.3), 0.55)) * vec3(1.03, 1.0, 0.94);
-    base = mix(base, paving, uStreet * (1.0 - clamp(wGrass * 1.2, 0.0, 1.0)));
+    base = mix(base, paving, uStreetL * (1.0 - clamp(wGrass * 1.2, 0.0, 1.0)));
   }
   // under the canopy: shaded forest floor, leaf litter close up
   vec3 litter = vec3(0.3, 0.22, 0.14) * (0.7 + 0.6 * tNoise(p * 0.7));
-  base = mix(base, base * vec3(0.66, 0.64, 0.6), canopy * 0.75 * (1.0 - uKarst) * (1.0 - 0.6 * uStreet));
-  base = mix(base, litter * (0.6 + 0.4 * dot(base, vec3(0.33))), canopy * near * 0.55 * (1.0 - uKarst) * (1.0 - uStreet));
+  base = mix(base, base * vec3(0.66, 0.64, 0.6), canopy * 0.75 * (1.0 - uKarst) * (1.0 - 0.6 * uStreetL));
+  base = mix(base, litter * (0.6 + 0.4 * dot(base, vec3(0.33))), canopy * near * 0.55 * (1.0 - uKarst) * (1.0 - uStreetL));
   // steep faces: the photo smears vertically, tint rock from the wide average instead
   vec3 rockTint = mix(wide, vec3(dot(wide, vec3(0.33))) * vec3(1.03, 1.0, 0.95), 0.5);
   // karst coasts: the blurred photo mixes in the sea; cliffs and cuts are grey limestone
@@ -370,7 +378,7 @@ float tBump = 0.0;
     float dl = dot(base, vec3(0.3, 0.55, 0.15));
     float lifted = sqrt(dl * dl + mix(0.085, 0.105, lowland) * mix(0.085, 0.105, lowland));
     // photo shadows are blue (skylight only): lift them towards a vegetation hue, not their own
-    vec3 vegHue = mix(mix(vec3(0.82, 1.0, 0.68), vec3(1.0, 0.98, 0.8), uKarst), vec3(0.98, 0.97, 0.94), uStreet * (1.0 - wGrass));
+    vec3 vegHue = mix(mix(vec3(0.82, 1.0, 0.68), vec3(1.0, 0.98, 0.8), uKarst), vec3(0.98, 0.97, 0.94), uStreetL * (1.0 - wGrass));
     float darkW = smoothstep(0.12, 0.02, dl);
     base = mix(base * (lifted / max(dl, 1e-3)), vegHue * lifted, darkW * 0.8);
   }
@@ -441,7 +449,7 @@ float tBump = 0.0;
   base = mix(base, base * min(1.0, soilCap / max(soilL, 1e-3)) * vec3(1.0, 0.95, 0.88), uKarst);
   // the orthophoto's real road is often wider than or offset from our asphalt ribbon: grey,
   // unsaturated photo pixels in the road corridor become verge (grass in the Alps)
-  float photoRoad = verge * smoothstep(0.14, 0.06, sat) * (1.0 - uKarst) * (1.0 - steep) * (1.0 - uStreet);
+  float photoRoad = verge * smoothstep(0.14, 0.06, sat) * (1.0 - uKarst) * (1.0 - steep) * (1.0 - uStreetL);
   vec3 vergeGrass = vec3(0.13, 0.18, 0.08) * (0.85 + 0.3 * tNoise(p * 0.8)) * (0.9 + 0.2 * gd);
   // Alpine lowland: the verge carries the bank's own clumps and straw so it does not read as a flat painted strip
   if (lowland > 0.001) {
@@ -509,7 +517,7 @@ float tBump = 0.0;
     float fwsr = fwidth(sfc.r) * 0.7 + 0.02;
     float sstW = uSandOn * max(smoothstep(0.5 - fwsg, 0.5 + fwsg, sfc.g), smoothstep(0.38, 0.6, slope));
     float rk = mix(wRock, sstW, uSandOn);
-    float cw2 = cwgt * (1.0 - rk);
+    float cw2 = cwgt * (1.0 - rk) * mix(1.0, smoothstep(0.3, 0.8, land.b), uTown);
     if (cw2 > 0.001 || sstW > 0.001) {
       vec2 pr = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
       float m1 = tNoise(pr * 0.16);

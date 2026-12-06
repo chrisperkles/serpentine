@@ -11,6 +11,7 @@ import { patchMaterial } from './atmosphere.ts';
 import { ALPINE, type Biome } from './biome.ts';
 import { WorldGroup } from './dispose.ts';
 import { addRioBuilding, RIO_GLSL, setRioStreet } from './rioBlock.ts';
+import { addBanffBuilding, BANFF_GLSL } from './banffBuildings.ts';
 import { addViennaBlock, insetRing, ledge, outNormals, projection, quoins, VIENNA_ROOFS, VIENNA_WALLS, VROOF } from './ViennaBlock.ts';
 
 const BUCKET = 600;
@@ -45,6 +46,9 @@ const NYC_MASONRY = [
 const NYC_ROWHOUSE = [srgb(0.43, 0.3, 0.25), srgb(0.5, 0.29, 0.23), srgb(0.38, 0.27, 0.23), srgb(0.72, 0.68, 0.6)];
 const NYC_GLASS = [srgb(0.36, 0.46, 0.53), srgb(0.24, 0.3, 0.34), srgb(0.5, 0.58, 0.6), srgb(0.17, 0.19, 0.22), srgb(0.42, 0.5, 0.48)];
 const NYC_ROOFS = [srgb(0.3, 0.3, 0.31), srgb(0.42, 0.41, 0.4), srgb(0.24, 0.24, 0.25), srgb(0.55, 0.54, 0.52)];
+// Banff: timber, stucco and river-stone walls, green and brown metal roofs (the town's own parts are drawn in banffBuildings.ts)
+const BANFF_WALLS = [srgb(0.8, 0.73, 0.58), srgb(0.55, 0.4, 0.26), srgb(0.46, 0.43, 0.39), srgb(0.68, 0.53, 0.32)];
+const BANFF_ROOFS = [srgb(0.12, 0.27, 0.18), srgb(0.31, 0.18, 0.12), srgb(0.14, 0.3, 0.2), srgb(0.22, 0.23, 0.25)];
 const COPPER = srgb(0.43, 0.62, 0.54);
 const TANK_WOOD = srgb(0.36, 0.27, 0.2);
 
@@ -72,6 +76,8 @@ interface Style {
   vienna?: boolean;
   /** Rio's apartment walls and town houses (rioBlock.ts, surfaces 17-18). */
   rio?: boolean;
+  /** Banff's townsite: footprints cut into shop-front bays under steep metal roofs (banffBuildings.ts, surfaces 21-24). */
+  banff?: boolean;
 }
 
 const V = (r: number, g: number, b: number) => new THREE.Vector3(r, g, b);
@@ -108,8 +114,8 @@ const STYLES: Record<Biome['buildings'], Style> = {
   // The three 2026-12 loops start from the nearest existing style; each route replaces its own entry.
   // ----- Banff: mountain-town lodges (starts as Savoie) -----
   banff: {
-    med: false, flatTowns: false, walls: SAVOIE_WALLS, roofs: SAVOIE_ROOFS, woodTop: 0.7, balcony: 'plain', pitch: [18, 25],
-    shutters: [V(0.3, 0.19, 0.11), V(0.22, 0.15, 0.1)],
+    med: false, flatTowns: false, walls: BANFF_WALLS, roofs: BANFF_ROOFS, woodTop: 0.5, balcony: 'none', pitch: [36, 44],
+    shutters: [V(0.2, 0.14, 0.1), V(0.12, 0.2, 0.14)], banff: true,
   },
   // ----- London: stone, stucco and brick city blocks (starts as Vienna) -----
   london: {
@@ -224,6 +230,7 @@ function addBuilding(
   if (style.city && parkIndex && lowParkBuilding(bld)) return addParkBuilding(bld, b, heightAt, seed, ox, oz);
   if (style.city) return addManhattanBlock(bld, b, heightAt, seed, ox, oz);
   if (style.sydney) return addSydneyBuilding(bld, b, heightAt, seed, ox, oz);
+  if (style.banff && banffStreet && addBanffBuilding(bld, b, heightAt, seed, ox, oz, banffStreet)) return;
   const med = style.med;
   const ring = simplify(bld.ring);
   if (ring.length < 3) return;
@@ -1940,6 +1947,8 @@ function facadeMaterial(style: Style) {
     }
   } else if (sid >= 17 && sid <= 18) {
 ${RIO_GLSL}
+  } else if (sid >= 21 && sid <= 24) {
+${BANFF_GLSL}
   } else if (sid >= 14 && sid <= 16) {
 ${SYDNEY_GLSL}
   } else if (sid == 11 || sid == 12) {
@@ -2124,6 +2133,8 @@ function reachesRoad(ring: Float32Array, index: RouteIndex, clear: number): bool
 let sydneyStreet: RouteIndex | null = null;
 /** The park drive being built around (Central Park only): low buildings near it are park buildings, not avenue blocks. */
 let parkIndex: RouteIndex | null = null;
+/** Distance from a point to the ridden road (Banff only): the front of a building is the face nearer to it. */
+let banffStreet: ((x: number, z: number) => number) | null = null;
 
 export class Buildings extends WorldGroup {
   count = 0;
@@ -2147,6 +2158,7 @@ export class Buildings extends WorldGroup {
     sydneyStreet = style.sydney ? index : null;
     setRioStreet(style.rio ? index : null);
     parkIndex = biome.carFree ? index : null;
+    banffStreet = style.banff ? (x, z) => { const h = index.nearest(x, z, 160); return h.index >= 0 ? h.dist : 1e9; } : null;
     const mat = facadeMaterial(style);
     osm.buildings.forEach((bld, i) => {
       const x = bld.ring[0];

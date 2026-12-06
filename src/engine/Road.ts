@@ -73,7 +73,9 @@ function roadMaterial(halfWidth: number, biome: Biome, turn = false) {
     shader.uniforms.uLane = { value: biome.carFree ? halfWidth - 2.5 : 0 };
     // city streets carry no edge lines (they are for country roads)
     shader.uniforms.uStreet = { value: biome.streets ? 1 : 0 };
-    shader.uniforms.uYellow = { value: biome.id === 'london' ? 1 : 0 };
+    // North American paint: yellow centre line (double solid where passing is banned), white edge line inside a paved shoulder
+    shader.uniforms.uYellow = { value: biome.yellowCentre ? 1 : 0 };
+    shader.uniforms.uKerbYellow = { value: biome.id === 'london' ? 1 : 0 };
     const prof = cityProfile(biome);
     shader.uniforms.uKerb = { value: prof?.kind ?? 0 };
     shader.uniforms.uOuter = { value: prof ? prof.pts[prof.pts.length - 1][0] : 0 };
@@ -81,8 +83,8 @@ function roadMaterial(halfWidth: number, biome: Biome, turn = false) {
     shader.uniforms.uKerbCol = { value: new THREE.Vector3(...(biome.suburb ? [0.42, 0.4, 0.36] : biome.streets ? [0.34, 0.33, 0.31] : [0.36, 0.35, 0.33])) };
     shader.uniforms.uPaveCol = { value: new THREE.Vector3(0.32, 0.29, 0.245) };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nvarying vec2 vRoad;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nvarying vec2 vRoad;\nattribute float roadFlag;\nvarying float vNoPass;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv;\nvNoPass = roadFlag;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -93,6 +95,8 @@ uniform float uMed;
 uniform float uLane;
 uniform float uStreet;
 uniform float uYellow;
+varying float vNoPass;
+uniform float uKerbYellow;
 uniform float uKerb;
 uniform float uOuter;
 uniform vec3 uKerbCol;
@@ -138,15 +142,19 @@ float rn(vec2 p) {
   asphalt *= 1.0 - 0.12 * track;
   vec3 paint = vec3(0.86, 0.86, 0.82);
   float wear = 0.75 + 0.25 * rn(p * vec2(4.0, 0.6));
-  float edge = step(abs(a - (uHalf - 0.28)), 0.07) * (1.0 - uMed) * (1.0 - uStreet);
+  float edge = step(abs(a - (uHalf - mix(0.28, 1.1, uYellow))), 0.07) * (1.0 - uMed) * (1.0 - uStreet);
   // centre dashes: Austria 6 m / 12 m, Spain (M-1.3) 3.5 m / 9 m
   float dash = step(fract(along / uDash.y), uDash.x / uDash.y);
   float centre = step(a, 0.06) * dash * step(2.6, uHalf) * step(0.01, uDash.x);
+  // yellow: a dashed line on straights, two solid lines on bends
+  float dbl = step(abs(a - 0.11), 0.045);
+  centre = mix(centre, mix(centre, dbl, step(0.5, vNoPass)), uYellow);
   float lane = step(abs(across + uLane), 0.06) * step(0.01, uLane);
   gPaint = max(max(edge, centre), lane) * wear;
   vec3 col = mix(asphalt, paint * wear, max(max(edge, centre), lane));
+  col = mix(col, vec3(0.92, 0.7, 0.1) * wear, centre * uYellow);
   // London: double yellow lines along the kerbs (waiting restrictions), broken where a side street or bus stop opens
-  float yl = max(step(abs(a - (uHalf + uOuter - 0.6)), 0.055), step(abs(a - (uHalf + uOuter - 0.84)), 0.055)) * uYellow * step(0.35, rn(vec2(floor(along / 18.0), 7.0)));
+  float yl = max(step(abs(a - (uHalf + uOuter - 0.6)), 0.055), step(abs(a - (uHalf + uOuter - 0.84)), 0.055)) * uKerbYellow * step(0.35, rn(vec2(floor(along / 18.0), 7.0)));
   col = mix(col, vec3(0.78, 0.6, 0.06) * wear, yl);
   gPaint = max(gPaint, yl * wear);
   // gravel shoulder
@@ -228,10 +236,12 @@ interface Strip {
 
 export class Road extends WorldGroup {
   private profile: [number, number][] | null;
+  private yellow = false;
 
   constructor(route: Route, halfWidth: number, biome: Biome = ALPINE) {
     super();
     this.profile = cityProfile(biome)?.pts ?? null;
+    this.yellow = biome.yellowCentre === true;
     const mat = roadMaterial(halfWidth, biome);
     // point-to-point routes run on one sample (4 m) under their turnarounds: a loop leaves the end
     // point at an angle, and the wedge between the square end of the asphalt and the loop showed the ground
@@ -279,6 +289,16 @@ export class Road extends WorldGroup {
         nor[v * 3 + 2] = Math.cos(h) * Math.sin(slope);
       }
     }
+    // passing is banned on bends: the heading changes by more than 5 degrees within 30 m either side
+    const flag = new Float32Array(n * cols.length);
+    if (this.yellow) {
+      const k = Math.max(1, Math.round(30 / r.step));
+      for (let i = 0; i < n; i++) {
+        let d = Math.abs(r.heading[Math.min(n - 1, i + k)] - r.heading[Math.max(0, i - k)]);
+        if (d > Math.PI) d = 2 * Math.PI - d;
+        if (d > 0.087) for (let c = 0; c < cols.length; c++) flag[i * cols.length + c] = 1;
+      }
+    }
     const tuv = new Float32Array(uv.length);
     for (let k = 0; k < uv.length; k++) tuv[k] = uv[k] / TILE;
     const uvTex = new THREE.BufferAttribute(tuv, 2);
@@ -302,6 +322,7 @@ export class Road extends WorldGroup {
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('roadUv', new THREE.BufferAttribute(uv, 2));
+      if (this.yellow) geo.setAttribute('roadFlag', new THREE.BufferAttribute(flag, 1));
       geo.setAttribute('uv', uvTex);
       geo.setIndex(idx);
       geo.boundingSphere = chunkSphere(pos, start * cols.length, (end + 1) * cols.length);

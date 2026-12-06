@@ -16,6 +16,7 @@ import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './
 import { WorldGroup } from './dispose.ts';
 import { RioLife } from './rioLife.ts';
 import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonVehicleMaterial } from './londonLife.ts';
+import { banffTraffic, buildBanffWildlife } from './banffLife.ts';
 
 const CANOPIES = ['#f5a11a', '#d7263d', '#1b98e0', '#2bb673', '#f4d35e', '#7b2cbf', '#ff6b35', '#e0e0e0'];
 const KITS = ['#e63946', '#1d3557', '#2a9d8f', '#f4a261', '#f1f1ee', '#111214', '#ffb703', '#8338ec'];
@@ -348,7 +349,14 @@ export class Life extends WorldGroup {
     // --- cattle: herds on meadows near the road (not in a city: its lawns are parks)
     const cow = await loadModel('cow.glb');
     let herds = 0;
-    for (let tries = 0; tries < 400 && herds < 6 && !biome?.streets; tries++) {
+    // the Rockies have no cattle: elk, deer and bighorn sheep graze and turn their heads the same way
+    if (biome?.banffLife) {
+      for (const o of buildBanffWildlife(route, index, groundAt, coverAt, halfWidth)) {
+        this.add(o);
+        this.cows.push({ obj: o, yaw: o.rotation.y, turn: 0, t: r() * 15 });
+      }
+    }
+    for (let tries = 0; tries < 400 && herds < 6 && !biome?.streets && !biome?.banffLife; tries++) {
       const i = Math.floor(r() * route.n);
       const h = route.heading[i];
       const side = r() < 0.5 ? -1 : 1;
@@ -447,6 +455,13 @@ export class Life extends WorldGroup {
       for (let i = 0; i < 4; i++) this.cars.push(tinted(hatch, ['car-hatchback_body'], CAR_COLOURS[i * 2 % CAR_COLOURS.length]));
       for (let i = 0; i < 2; i++) this.cars.push(tinted(van, ['car-van_body'], CAR_COLOURS[(i * 3 + 4) % CAR_COLOURS.length]));
       for (let i = 0; i < 3; i++) this.cars.push(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
+      if (biome?.banffLife) {
+        // pickups, SUVs and motorhomes, and the white tour coaches of the lake and the hot springs
+        for (const v of banffTraffic()) this.cars.push(v);
+        const coach = tinted(await loadModel('bus.glb'), ['bus_body'], '#f4f4f0');
+        this.cars.push(coach);
+        this.coaches.add(coach);
+      }
       for (const c of this.cars) {
         c.visible = false;
         this.add(c);

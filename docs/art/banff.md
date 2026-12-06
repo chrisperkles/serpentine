@@ -98,3 +98,8 @@ filled when the board exists.
 2026-12-06: route line baked (28.60 km, clockwise, starting at Buffalo Street so that Cascade Mountain is dead ahead
 on Banff Avenue). Map data, 104k trees and the scene are baked. Brief written from the fact
 sheet and general knowledge; the board is being collected. Nothing reviewed yet.
+
+
+## banff-forest-town status
+Done: lodgepole/spruce/Douglas-fir/aspen forest, elk/mule deer/bighorn (no cattle), no Austrian props, yellow centre lines, bay-built timber-and-stone town, townsite pavement, lamps, picnic tables, park sign, Minnewanka dock with tour boat, pickups/SUVs/motorhomes/tour coach.
+Open: forest still open near Bankhead; nearest aspen leaf cards read as discs; no parked cars in town; vehicles are boxy; guard rail not re-checked; buildings read as slabs where OSM merges blocks.

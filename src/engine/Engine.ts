@@ -40,6 +40,7 @@ import { loadBakedTrees, type BakedTrees } from '../geo/trees.ts';
 import type { RemoteRider } from '../sim/session.ts';
 import type { Segment } from '../sim/segments.ts';
 import { loadMarkFonts, SegmentMarks } from './SegmentMarks.ts';
+import { banffTownRanges, paintBanffTown } from './banffTown.ts';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -469,6 +470,7 @@ export class Engine {
         .build(
           route, index, osm, (x, z) => terrain.groundHeight(x, z), halfWidth, biome,
           ((sceneDef?.placements ?? []) as Placement[]).map((p) => lonLatToWorld(frame, p.lon, p.lat)),
+          (x, z) => this.coverAt(x, z),
         )
         .catch((e) => console.warn('props failed', e));
       void world.life
@@ -577,9 +579,10 @@ export class Engine {
     // suburbs: parks, gardens and pitches are mown lawn
     if (this.biome.suburb && osm.shore) ctx.fill(pathOf(osm.shore.parks), 'evenodd');
     // city streets: lawn only inside the parks (Stadtpark, Burggarten, Volksgarten …); the shader and the tufts read it
-    if (this.biome.streets) ctx.fill(pathOf(osm.parks), 'evenodd');
+    if (this.biome.streets || this.biome.townGround) ctx.fill(pathOf(osm.parks), 'evenodd');
     ctx.fillStyle = '#0000ff';
     ctx.fill(pathOf(osm.cover.filter((c) => c.cls === 'built').map((c) => c.poly)), 'evenodd');
+    if (this.biome.townGround) paintBanffTown(ctx, route, banffTownRanges(route, osm), x0, z0, res);
     ctx.globalCompositeOperation = 'source-over';
     // water wins over everything
     ctx.fillStyle = '#ff0000';
@@ -635,7 +638,7 @@ export class Engine {
     setWaterMask(tex, x0, z0, cw * res, ch * res, ctex);
     // beach sand and sandstone where the biome has them (R, G); city biomes add the OSM carriageways (B) so the
     // shader can tell asphalt from pavement and lawn at a few metres' accuracy
-    const city = !!(this.biome.lawn || this.biome.streets || this.biome.suburb);
+    const city = !!(this.biome.lawn || this.biome.streets || this.biome.suburb || this.biome.townGround);
     if ((this.biome.sand && osm.shore) || city) {
       const sc = document.createElement('canvas');
       sc.width = cw;
