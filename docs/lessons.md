@@ -730,3 +730,25 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   (`procedural` hook), `londonLandmarks.ts`, `scenes/london.json`.
 - **Measure buildings with the camera tool, not the chase cam.** A facade needs a custom camera 10 to 30 m off the road
   (`engine.cameraOverride`); the capture queue (`cap.sh`) makes captures wait for a slot.
+
+## London street buildings (london-fix-c, 2026-12-06 round 1)
+
+- **A smeared stripe across a brick front was two walls in one plane.** OSM footprints overlap: an outline drawn
+  over parts that only half cover it (so `dropOutlines` kept it) and blocks mapped twice. The walls z-fought and
+  the brick of one showed through the stone of the other (km 16.15). `londonOverlaps` (`londonOverlap.ts`) samples
+  each outline on a grid and drops it when 45 % of it lies under 3D parts or 60 % under a larger outline
+  (146 of 19669 dropped). It returns indices, so the seeds (`i + 1`) of every other building stay the same.
+- **Buckingham Palace was a shop-fronted slab.** OSM has stepped parts; the stone branch gave them shop fronts.
+  `londonPalace.ts` marks parts within 140 m of the east front as surface 28 (rusticated floor, no shops) and draws
+  one layer on the 108 m front (found from the OSM outline's two ends via `lonLatToWorld`, not from the chunk
+  geometry): end and central pavilions, four columns, entablature, pediment, balcony, balustrade and the railings
+  with stone piers and gilt caps across the forecourt. Drawn once, by the first part built.
+- **The terrace colonnade never drew at Cumberland Terrace**: it needed the road within 28 m of a point 25 m out,
+  and the lawn is wider. Now the front must face the nearest route sample within 110 m. Columns stand 1.9 m out
+  (3.2 m for the portico), with a deep entablature that reaches back to the wall: the shadow under it is what
+  makes the order read. Pediment has a blue tympanum and white figures.
+- **Blue ball on the skyline = City Hall's glass parts.** They carry no colour tag, so the Vienna glass palette
+  applied, and the curtain shader reflects the open blue sky anyway. London glass now sets aux -1, which the curtain
+  branch reads as overcast silver-grey reflection (`Buildings.ts`, one line), plus a grey-green tint.
+- **Regent Street shops**: fascia colour is drawn per shop from seven paints, a shop is one or two units wide,
+  and some have a striped awning. Neighbours no longer share the colour of the whole block.

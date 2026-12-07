@@ -13,6 +13,7 @@ import { WorldGroup } from './dispose.ts';
 import { addRioBuilding, RIO_GLSL, setRioStreet } from './rioBlock.ts';
 import { addBanffBuilding, BANFF_GLSL } from './banffBuildings.ts';
 import { addLondonBlock, LONDON_GLSL, setLondonRoute } from './londonBlock.ts';
+import { londonOverlaps } from './londonOverlap.ts';
 import { addViennaBlock, insetRing, ledge, outNormals, projection, quoins, VIENNA_ROOFS, VIENNA_WALLS, VROOF } from './ViennaBlock.ts';
 
 const BUCKET = 600;
@@ -1905,6 +1906,8 @@ function facadeMaterial(style: Style) {
       vec3 skyC = atmoSky(normalize(vec3(rh.x, 0.04 + 0.5 * g, rh.y)));
       vec3 cityC = atmoSky(normalize(vec3(rh.x, 0.02, rh.y))) * 0.5 + tint * 0.1;
       vec3 refl = mix(cityC, skyC, smoothstep(0.0, 0.3, g));
+      // aux -1 (London): the glass of the City reflects an overcast silver-grey, not the open blue of the sky
+      refl = mix(refl, vec3(dot(refl, vec3(0.3, 0.55, 0.15))) * (tint * 1.7 + 0.35), step(vAux, -0.5) * 0.8);
       vec3 glassCol = mix(tint * 0.5, refl * mix(vec3(1.0), tint * 2.2, 0.35), 0.4 + 0.55 * fres);
       // walls turned to the sun are brighter, with a glint where the reflection meets it
       vec2 sxz = uSunDir.xz / max(length(uSunDir.xz), 1e-4);
@@ -2094,7 +2097,7 @@ ${SYDNEY_GLSL}
     // the mean of wall and windows where the pattern is too fine to draw
     col = mix(col, base * mix(0.84, 0.76, step(zone, 0.5)) + sky * 0.03, (1.0 - fine) * wallF * 0.9);
     diffuseColor.rgb = mix(diffuseColor.rgb, col, wallF);
-  } else if (sid >= 25 && sid <= 27) {
+  } else if (sid >= 25 && sid <= 28) {
 ${LONDON_GLSL}
   } else if (sid == 13) {
     // slate, clay and verdigris roofs: courses of tiles in rows along the eaves, and dormers on the steep lower
@@ -2189,7 +2192,9 @@ export class Buildings extends WorldGroup {
     parkIndex = biome.carFree ? index : null;
     banffStreet = style.banff ? (x, z) => { const h = index.nearest(x, z, 160); return h.index >= 0 ? h.dist : 1e9; } : null;
     const mat = facadeMaterial(style);
+    const overlapped = style.london ? londonOverlaps(osm.buildings) : null;
     osm.buildings.forEach((bld, i) => {
+      if (overlapped?.has(i)) return;
       const x = bld.ring[0];
       const z = bld.ring[1];
       // skyline: tall buildings count from any distance
