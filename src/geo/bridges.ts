@@ -64,6 +64,12 @@ export interface SceneBridge {
   lower?: [number, number][];
   /** How far from the route (m) that lowering reaches; default 45. */
   lowerReach?: number;
+  /** Route-metre ranges (the approaches on solid ground) where the terrain beside the deck is levelled like any road verge. */
+  level?: [number, number][];
+  /** Number of arches under an `arch` deck (default one per 34 m). */
+  spans?: number;
+  /** Stone balusters under the coping instead of a solid parapet. */
+  balustrade?: boolean;
 }
 
 /** One entry of scenes/<id>.json "overpasses". */
@@ -115,6 +121,9 @@ export interface RouteBridge {
   height?: number;
   lower?: [number, number][];
   lowerReach: number;
+  level?: [number, number][];
+  spans?: number;
+  balustrade?: boolean;
   /** Where it came from: the OSM ways it follows, or the scene file alone. */
   ways: number[];
   /** What the OSM tags say (highway class, `bridge:structure`, layer, material). */
@@ -314,6 +323,9 @@ function makeBridge(a: number, b: number, ways: BridgeWay[], over?: SceneBridge)
     height: over?.height,
     lower: over?.lower,
     lowerReach: over?.lowerReach ?? 45,
+    level: over?.level,
+    spans: over?.spans,
+    balustrade: over?.balustrade,
     ways: ways.map((w) => w.id),
     tags,
     rampA: 0, rampB: 0, floor: 0,
@@ -344,7 +356,7 @@ export function findRouteBridges(
   let bridges: RouteBridge[] = groups.map((g) => makeBridge(g.a, g.b, g.ways));
   for (const e0 of scene) {
     // metres in the scene file are without the lead-in
-    const e: SceneBridge = { ...e0, towers: e0.towers?.map((t) => t + shift), lower: e0.lower?.map(([p, q]) => [p + shift, q + shift] as [number, number]) };
+    const e: SceneBridge = { ...e0, towers: e0.towers?.map((t) => t + shift), lower: e0.lower?.map(([p, q]) => [p + shift, q + shift] as [number, number]), level: e0.level?.map(([p, q]) => [p + shift, q + shift] as [number, number]) };
     let from = e.from !== undefined ? e.from + shift : undefined;
     let to = e.to !== undefined ? e.to + shift : undefined;
     if (from === undefined && e.lon !== undefined && e.lat !== undefined) {

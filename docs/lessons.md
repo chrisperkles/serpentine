@@ -703,6 +703,24 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - Tower Bridge, Wellington Arch: hand-built in `src/engine/londonBridges.ts`, driven by data (`landmark: "tower"`, `towers`, `height`, overpass `style: "gate"`). Draw the chain as many short boxes (about 1.5 m); long ones show stair-steps from the slope.
 - The DEM holds Tower Bridge's own piers as hills in the river. `lower` ranges in the bridge entry drop the terrain to the water within `lowerReach` of the route (Terrain.flatten hook, only runs for bridges that set it).
 - OSM models such landmarks as floating building parts. `clear` circles (lon, lat, r) in the bridge file filter buildings out before `new Buildings`; a gate's plinth must leave the passage open or the road runs into a wall.
+- **Pale discs of land round every Tower Bridge pier (fix round 1, london-fix-b).** The Thames relation maps piers and
+  pontoons as inner rings (about 1000 m2); `buildWaterMask` fills them evenodd, so each pier stood on a pale "sand
+  mound" in the drone view. `polygonsFrom` (`osm.ts`) drops water holes under 3500 m2 of bbox for London only.
+- **Terrain beside a bridge's first metres kept the raw DEM.** `Terrain.flatten` returns the natural ground along the
+  whole span (right for a river, wrong for an approach on land: at Tower Bridge km 18.6 a DEM hump rose past the deck
+  and filled the lower right of the chase frame as a grey slab). Bridge entries take `level: [[from, to]]` ranges
+  where the ground beside the deck is levelled like any verge. Where: `Terrain.ts`, `geo/bridges.ts`, `bridges/london.json`.
+- **Arch bridges take `spans` and `balustrade`.** The Serpentine Bridge has five arches and a stone balustrade; the
+  default is one arch per 34 m and a solid parapet. Where: `Bridges.ts` (`archProfile`, `parapets`).
+- **A tree's trunk radius scales with its crown width** (the instance scale is the crown width), so a 36 m wide plane
+  had a 0.8 m radius bole, 1.6 m at the flare. London's six crowns (`londonTrees.ts` `londonGeometries`) use slim
+  trunk radii in crown units, a leader the limbs climb (`stagger`), and the width is capped at 30 m; baked trees
+  within 4.2 m of the carriageway are pushed out so no trunk stands on the kerb. `parkTreeGeometry` takes a `ParkTweak`.
+- **Walkers need pavements.** London's walkers only used OSM footways, so streets without one were empty.
+  `londonPavementLines` lays 60 m footways along both sides of the whole route (on ground level with the road, never
+  in a building) and `Life` adds them to `walkLines`.
+- **Quadriga** (`londonBridges.ts`): built from rods (`rod`, four-sided tapering prisms), not axis-aligned boxes, so
+  necks, raised forelegs and wings can slope; dark bronze reads as a silhouette against the sky.
 ## London buildings (london-built, 2026-12)
 
 - **London was Vienna in yellow.** The `london` style started as a copy of Vienna's: ochre plaster, arched ground
