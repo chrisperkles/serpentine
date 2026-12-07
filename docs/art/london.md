@@ -105,6 +105,10 @@ filled when the board exists.
 |---|---|---|---|
 | 2026-12-06 | "Build me Banff, London and Rio next... It needs at least the quality as the New York loop." | He loves the Central Park and Sydney loops: chill to ride, exciting setting | Building |
 
+## Status (review, 2026-12-06)
+
+Last independent review (2026-12-06): ground 3 · vegetation 3 · road 4 · built 3 · light 4 · life 3 · rider 4 · place 3; mean 3.38; passed the 3.38 bar; blockers [].
+
 ## Status (buildings, 2026-12-06, london-built)
 
 Street wall in three fronts (brick, Portland stone, stucco) with sash windows and shop fronts; Regent's Park terraces
