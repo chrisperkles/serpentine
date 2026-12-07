@@ -353,6 +353,9 @@ function polygonsFrom(route: Route, el: OsmElement): Polygon[] {
       const bbox = ringBbox(outer);
       const holes = inners.filter((h) => {
         const hb = ringBbox(h);
+        // London: the Thames relation maps bridge piers and pontoons as islands (about 1000 m2); in the mask they
+        // showed as pale discs of land round every pier, so only real islands stay holes
+        if (route.id === 'london' && el.tags?.natural === 'water' && (hb[2] - hb[0]) * (hb[3] - hb[1]) < 3500) return false;
         return hb[0] >= bbox[0] && hb[2] <= bbox[2] && hb[1] >= bbox[1] && hb[3] <= bbox[3];
       });
       return { outer, holes, bbox, leaf: leafType(el.tags) };

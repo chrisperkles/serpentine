@@ -479,7 +479,7 @@ export class Terrain extends THREE.Group {
     const s = near.f * route.step;
     if (!near.turn) for (const [a, b] of route.tunnels) if (s > a + 4 && s < b - 4) return h;
     // under a bridge the ground keeps its natural shape (the river bed, the valley): no causeway; the abutments hide the step
-    if (!near.turn) for (const b of route.bridges) if (s > b.a && s < b.b) return h;
+    if (!near.turn) for (const b of route.bridges) if (s > b.a && s < b.b && !b.level?.some(([p, q]) => s >= p && s <= q)) return h;
     const road = near.ele - 0.45;
     const cut = h > road + 0.5;
     const under = near.ele - sink;

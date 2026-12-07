@@ -307,11 +307,10 @@ export interface GateOptions {
  * entablature and attic, and (optionally) a bronze four-horse chariot group on top.
  */
 export function triumphalGate(s: Sinks, o: GateOptions) {
-  const { stone, steel } = s;
+  const { stone } = s;
   const { f, y, opening: W, halfL, halfW } = o;
   const top = y + o.height;
   const spring = y + 5.2;
-  const rise = W; // round head
   const inside = f.p(0, 0, y + 6);
   const archAt = (v: number) => spring + Math.sqrt(Math.max(0, W * W - v * v));
   const vs: number[] = [];
@@ -350,30 +349,83 @@ export function triumphalGate(s: Sinks, o: GateOptions) {
     }
   }
   if (!o.quadriga) return;
-  // the bronze: plinth, four horses abreast pulling a chariot, Peace with wings
-  const base = top;
-  stone.box(f.ox, f.oz, f.fx, f.fz, 3.6, 4.6, base, base + 1.4, C.stoneDark);
-  const by = base + 1.4;
+  // the horses face the rider coming through the arch
+  quadriga(s, new Frame(f.ox, f.oz, -f.fx, -f.fz), top);
+}
+
+/** A four-sided tapering rod from `a` to `b` (frame coordinates u, v, y): legs, necks, tails, arms, wing spars. */
+function rod(q: QuadSink, f: Frame, a: V3, b: V3, r0: number, r1: number, color: RGB, jitter = 0.03) {
+  const pa = f.p(a[0], a[1], a[2]), pb = f.p(b[0], b[1], b[2]);
+  const dx = pb[0] - pa[0], dy = pb[1] - pa[1], dz = pb[2] - pa[2];
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  const d: V3 = [dx / dl, dy / dl, dz / dl];
+  // a side axis that is never parallel to the rod
+  const ref: V3 = Math.abs(d[1]) > 0.9 ? [f.fx, 0, f.fz] : [0, 1, 0];
+  const c: V3 = [d[1] * ref[2] - d[2] * ref[1], d[2] * ref[0] - d[0] * ref[2], d[0] * ref[1] - d[1] * ref[0]];
+  const l1 = Math.hypot(c[0], c[1], c[2]) || 1;
+  const s1: V3 = [c[0] / l1, c[1] / l1, c[2] / l1];
+  const s2: V3 = [d[1] * s1[2] - d[2] * s1[1], d[2] * s1[0] - d[0] * s1[2], d[0] * s1[1] - d[1] * s1[0]];
+  const ring = (p: V3, r: number): V3[] =>
+    ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).map(([i, j]): V3 => [
+      p[0] + (s1[0] * i + s2[0] * j) * r, p[1] + (s1[1] * i + s2[1] * j) * r, p[2] + (s1[2] * i + s2[2] * j) * r,
+    ]);
+  const lo = ring(pa, r0), hi = ring(pb, r1);
+  const inside: V3 = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2];
+  for (let i = 0; i < 4; i++) face(q, lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i], inside, color, jitter);
+  face(q, hi[0], hi[1], hi[2], hi[3], inside, color, jitter);
+  face(q, lo[0], lo[1], lo[2], lo[3], inside, color, jitter);
+}
+
+/**
+ * The bronze on top of the arch (Peace descending in a chariot drawn by four horses, a boy at the horses' heads): a
+ * silhouette against the sky, so a dark green-black bronze, long-bodied horses with rearing necks and raised forelegs,
+ * and a winged figure with an arm up. The group faces along +u (the road's direction), 6 m high.
+ */
+function quadriga(s: Sinks, f: Frame, top: number) {
+  const { stone, steel } = s;
+  const dark = col('#2d3329'), mid = col('#3d4535'), edge = col('#566045');
+  stone.box(f.ox, f.oz, f.fx, f.fz, 4.4, 5.0, top, top + 1.1, C.stoneDark);
+  stone.box(f.ox, f.oz, f.fx, f.fz, 4.0, 4.6, top + 1.1, top + 1.5, C.stoneLight);
+  const by = top + 1.5;
   for (let i = 0; i < 4; i++) {
-    const v = -3.0 + i * 2.0;
-    const hp = f.p(1.2, v, 0);
-    steel.box(hp[0], hp[2], f.fx, f.fz, 1.25, 0.45, by + 1.2, by + 2.7, C.bronze); // body
-    const nk = f.p(2.5, v, 0);
-    steel.box(nk[0], nk[2], f.fx, f.fz, 0.45, 0.3, by + 2.0, by + 3.9, C.bronze); // neck, rearing
-    const hd = f.p(3.2, v, 0);
-    steel.box(hd[0], hd[2], f.fx, f.fz, 0.6, 0.22, by + 3.3, by + 3.9, C.bronzeDark); // head
-    for (const du of [0.3, 1.9]) {
-      const lg = f.p(du, v, 0);
-      steel.box(lg[0], lg[2], f.fx, f.fz, 0.14, 0.14, by, by + 1.25, C.bronzeDark);
-    }
+    const v = -2.85 + i * 1.9;
+    // each horse is a touch different so the four do not read as one stamped shape
+    const lift = i % 2 === 0 ? 0.35 : 0, k = 0.92 + (i % 3) * 0.05;
+    // barrel: rump low behind, chest high in front
+    rod(steel, f, [-1.1, v, by + 1.9], [0.9 * k, v, by + 2.35 + lift * 0.4], 0.52, 0.55, mid);
+    // neck rising and arching, then the head dropping forward
+    rod(steel, f, [0.8 * k, v, by + 2.3 + lift * 0.4], [1.35 * k, v, by + 3.45 + lift], 0.34, 0.22, mid);
+    rod(steel, f, [1.35 * k, v, by + 3.45 + lift], [1.95 * k, v, by + 3.2 + lift], 0.2, 0.12, dark);
+    rod(steel, f, [1.3 * k, v, by + 3.5 + lift], [1.1 * k, v, by + 3.0 + lift], 0.05, 0.03, edge); // mane crest
+    // forelegs: one flung forward and up, one bent
+    rod(steel, f, [0.7 * k, v - 0.15, by + 2.0], [1.45 * k, v - 0.15, by + 2.2 + lift], 0.15, 0.1, dark);
+    rod(steel, f, [1.45 * k, v - 0.15, by + 2.2 + lift], [1.85 * k, v - 0.15, by + 1.65 + lift], 0.1, 0.07, dark);
+    rod(steel, f, [0.5 * k, v + 0.15, by + 1.95], [0.9 * k, v + 0.15, by + 1.3], 0.15, 0.1, dark);
+    rod(steel, f, [0.9 * k, v + 0.15, by + 1.3], [0.85 * k, v + 0.15, by + 0.05], 0.1, 0.07, dark);
+    // hind legs planted, a tail streaming back
+    for (const dv of [-0.17, 0.17]) rod(steel, f, [-0.95, v + dv, by + 1.9], [-1.15, v + dv, by + 0.05], 0.17, 0.08, dark);
+    rod(steel, f, [-1.15, v, by + 2.2], [-2.0, v, by + 1.5], 0.09, 0.04, dark);
   }
-  const ch = f.p(-1.6, 0, 0);
-  steel.box(ch[0], ch[2], f.fx, f.fz, 1.3, 3.8, by + 0.7, by + 2.3, C.bronze); // chariot
-  const fg = f.p(-1.6, 0, 0);
-  steel.box(fg[0], fg[2], f.fx, f.fz, 0.4, 0.45, by + 2.3, by + 5.0, C.bronze); // the figure
+  // pole between the middle pair, the chariot behind and its wheels
+  rod(steel, f, [-3.0, 0, by + 1.5], [1.0, 0, by + 2.0], 0.1, 0.07, dark);
+  stone.box(f.ox, f.oz, f.fx, f.fz, 1.1, 1.3, by + 0.55, by + 0.6, C.stoneDark);
+  const cp = f.p(-3.0, 0, 0);
+  steel.box(cp[0], cp[2], f.fx, f.fz, 1.25, 1.35, by + 0.7, by + 2.1, mid);
+  for (const sv of [-1, 1]) {
+    const w = f.p(-3.0, sv * 1.55, 0);
+    steel.box(w[0], w[2], f.fx, f.fz, 0.75, 0.1, by + 0.05, by + 1.55, dark);
+  }
+  // Peace: robed figure, a head, one arm raised with the wreath, two big wings swept back
+  prism(steel, f, -3.0, 0, 0.5, 8, by + 2.1, by + 4.4, mid, 0.3);
+  prism(steel, f, -3.0, 0, 0.26, 8, by + 4.4, by + 5.1, edge, 0.2);
+  rod(steel, f, [-3.0, 0.3, by + 4.2], [-2.3, 0.9, by + 5.7], 0.12, 0.08, mid);
+  rod(steel, f, [-2.3, 0.9, by + 5.7], [-2.2, 1.0, by + 6.0], 0.22, 0.2, edge);
   for (const sg of [-1, 1]) {
-    const w = f.p(-1.8, sg * 1.8, 0);
-    steel.box(w[0], w[2], f.fx, f.fz, 0.35, 1.5, by + 3.4, by + 5.3, C.bronzeDark); // wings
+    rod(steel, f, [-3.2, sg * 0.4, by + 3.9], [-4.1, sg * 2.2, by + 5.9], 0.2, 0.08, dark);
+    steel.quad(f.p(-3.2, sg * 0.4, by + 3.6), f.p(-4.6, sg * 2.5, by + 5.6), f.p(-4.3, sg * 2.7, by + 5.0), f.p(-3.3, sg * 0.7, by + 3.2), dark, 0.02);
+    steel.quad(f.p(-3.3, sg * 0.7, by + 3.2), f.p(-4.3, sg * 2.7, by + 5.0), f.p(-4.6, sg * 2.5, by + 5.6), f.p(-3.2, sg * 0.4, by + 3.6), dark, 0.02);
   }
-  void rise;
+  // the boy at the horses' heads
+  prism(steel, f, 2.4, 0, 0.22, 6, by + 0.0, by + 1.5, mid, 0.18);
+  prism(steel, f, 2.4, 0, 0.17, 6, by + 1.5, by + 1.9, edge, 0.12);
 }

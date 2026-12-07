@@ -387,7 +387,7 @@ export class Bridges extends WorldGroup {
   /** Segmental arches between piers: the body's underside follows them, the piers stand on the ground. */
   private archProfile(b: RouteBridge, st: Station[], floors: number[], abut: number) {
     const L = b.b - b.a;
-    const spans = Math.max(1, Math.round(L / 34));
+    const spans = b.spans ?? Math.max(1, Math.round(L / 34));
     const pitch = L / spans;
     const pw = Math.min(4.5, Math.max(1.8, pitch * 0.13));
     const crownThick = 1.0;
@@ -464,7 +464,12 @@ export class Bridges extends WorldGroup {
           if (len > 1e-3) {
             const fx = (px - lx) / len, fz = (pz - lz) / len;
             const y0 = (last.y + s.y) / 2;
-            if (solid) {
+            if (solid && b.balustrade) {
+              // a stone balustrade: plinth, square balusters two to a metre, a deep coping on top
+              q.box(mx, mz, fx, fz, len / 2 + 0.02, 0.25, y0, y0 + 0.42, colour);
+              for (const k of [-0.25, 0.25]) q.box(mx + fx * len * k, mz + fz * len * k, fx, fz, 0.09, 0.09, y0 + 0.42, y0 + h - 0.2, colour);
+              q.box(mx, mz, fx, fz, len / 2 + 0.02, 0.3, y0 + h - 0.2, y0 + h, colour, PALETTE.concrete);
+            } else if (solid) {
               q.box(mx, mz, fx, fz, len / 2 + 0.02, 0.21, y0, y0 + h - 0.12, colour);
               q.box(mx, mz, fx, fz, len / 2 + 0.02, 0.3, y0 + h - 0.12, y0 + h, colour, PALETTE.concrete);
             } else {

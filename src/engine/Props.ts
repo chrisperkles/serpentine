@@ -16,6 +16,7 @@ import { markShared, WorldGroup } from './dispose.ts';
 import { tramLines, tramTrack } from './Tram.ts';
 import { RioProps } from './rioProps.ts';
 import { londonFurniture } from './londonProps.ts';
+import { londonOnWater } from './londonTrees.ts';
 
 const POI_MODEL: Record<string, string> = {
   bench: 'prop-bench.glb',
@@ -57,12 +58,13 @@ export class Props extends WorldGroup {
       this.add(o);
     };
     const jobs: Promise<void>[] = [];
+    const onWater = biome?.londonTrees ? londonOnWater(osm) : null;
     const poles: { x: number; z: number }[] = [];
     // Sydney's promenades map a bench every few metres: drawn all, they read as a timber-rail fence along the verge
     const benches: [number, number][] = [];
     for (const [k, p] of osm.pois.entries()) {
       const model = POI_MODEL[p.kind];
-      if (!model) continue;
+      if (!model || onWater?.(p.x, p.z)) continue;
       // Rockies: no wayside crosses or shrines
       if (biome?.banffLife && (p.kind === 'cross' || p.kind === 'shrine')) continue;
       if (p.kind === 'bench' && biome?.suburb) {

@@ -80,7 +80,11 @@ export const londonVehicleMaterial = () =>
   patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.25 }), { key: 'londonveh' });
 
 /** Where the tourists are (m along the route, half-length of the crowd's stretch). */
-export const HOTSPOTS: [number, number][] = [[620, 90], [13050, 70], [13700, 80], [18700, 90], [22950, 110], [23250, 60]];
+export const HOTSPOTS: [number, number][] = [
+  [620, 90], [13050, 70], [13700, 80], [18700, 90], [22950, 110], [23250, 60],
+  // The Mall, the Serpentine Bridge, Constitution Hill, Ludgate Hill and the Embankment: busy at any hour
+  [250, 200], [3530, 90], [1100, 120], [16150, 170], [14900, 120], [21000, 120],
+];
 
 export interface CrowdSpot {
   x: number;
@@ -125,6 +129,71 @@ export function londonCrowdSpots(
         if (!Number.isFinite(y) || Math.abs(y - p.ele) > 0.5 || inside(x, z)) continue;
         out.push({ x, z, y, s });
       }
+    }
+  }
+  return out;
+}
+
+export interface PavementLine {
+  pts: Float32Array;
+  mx: number;
+  mz: number;
+}
+
+/**
+ * Footways for walkers along both pavements of the whole route, in 60 m pieces: where OSM maps no footway beside the
+ * road a chase frame showed nobody. Points sit 2 to 4.5 m outside the carriageway on ground level with the road,
+ * never inside a building and never on water or a bridge approach's fill.
+ */
+export function londonPavementLines(
+  route: Route, osm: OsmWorld, groundAt: (x: number, z: number) => number, hw: number, rand: () => number,
+): PavementLine[] {
+  const CELL = 40;
+  const grid = new Map<number, OsmWorld['buildings']>();
+  const key = (cx: number, cz: number) => cx * 100003 + cz;
+  for (const b of osm.buildings) {
+    if (b.part && b.minHeight !== undefined && b.minHeight >= 2) continue;
+    const r = b.ring;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < r.length; i += 2) {
+      x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]);
+    }
+    for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+      for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
+        const l = grid.get(key(cx, cz));
+        if (l) l.push(b);
+        else grid.set(key(cx, cz), [b]);
+      }
+    }
+  }
+  const inside = (x: number, z: number) => {
+    for (const b of grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
+      const r = b.ring;
+      let c = false;
+      for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+        if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
+      }
+      if (c) return true;
+    }
+    return false;
+  };
+  const out: PavementLine[] = [];
+  for (let s0 = 20; s0 < route.length - 80; s0 += 55 + rand() * 20) {
+    for (const side of [-1, 1]) {
+      const lat = hw + 2.2 + rand() * 2.2;
+      const pts: number[] = [];
+      let ok = 0, tried = 0;
+      for (let s = s0; s <= s0 + 60 && s < route.length - 5; s += 6) {
+        const p = pointAt(route, s);
+        const x = p.x + Math.cos(p.heading) * side * lat, z = p.z + Math.sin(p.heading) * side * lat;
+        tried++;
+        const y = groundAt(x, z);
+        if (!Number.isFinite(y) || Math.abs(y - p.ele) > 0.6 || inside(x, z)) continue;
+        ok++;
+        pts.push(x, z);
+      }
+      // a piece with gaps would have walkers step through a hedge or a wall: keep whole pieces only
+      if (ok >= 8 && ok === tried) out.push({ pts: Float32Array.from(pts), mx: pts[Math.floor(pts.length / 4) * 2], mz: pts[Math.floor(pts.length / 4) * 2 + 1] });
     }
   }
   return out;

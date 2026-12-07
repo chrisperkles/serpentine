@@ -7,6 +7,7 @@ import type { OsmWorld } from '../geo/osm.ts';
 import type { BakedTrees } from '../geo/trees.ts';
 import { pointAt, type Route, type RouteIndex } from '../geo/route.ts';
 import { autumnProgress } from './season.ts';
+import { parkTreeGeometry } from './treeModels.ts';
 
 export type LondonSpecies = 'plane' | 'lime' | 'oak';
 
@@ -76,11 +77,12 @@ export function londonExtraTrees(route: Route, index: RouteIndex, osm: OsmWorld,
   };
   for (let i = 0; i < t.n; i++) if (t.h[i] >= 5) put(t.x[i], t.z[i]);
   const out: TreeSpot[] = [];
+  const onWater = londonOnWater(osm);
   // mapped street trees first (they stand where the real ones do), then the avenue rows fill the gaps
   for (let i = 0; i < osm.trees.length; i += 2) {
     const x = osm.trees[i], z = osm.trees[i + 1];
     const near = index.nearest(x, z, corridor);
-    if (near.index < 0 || near.dist < hw + 1.8 || taken(x, z, 5)) continue;
+    if (near.index < 0 || near.dist < hw + 1.8 || taken(x, z, 5) || onWater(x, z)) continue;
     put(x, z);
     out.push({ x, z, h: 13 + hash(i, 3) * 8, seed: i, row: false });
   }
@@ -105,4 +107,44 @@ export function londonExtraTrees(route: Route, index: RouteIndex, osm: OsmWorld,
     }
   }
   return out;
+}
+
+export type LondonKind = 'spruceF' | 'spruceO' | 'beechF' | 'beechO' | 'extraA' | 'extraB';
+
+/**
+ * The six crowns London shares out (see Vegetation): two planes (a tall straight bole with limbs climbing the leader,
+ * and a leaning one with a higher fork), two limes (an ovoid and a narrow one), a horse chestnut and an oak. Trunks are
+ * slim in crown-width units because the instance scale is the crown width: a 28 m wide plane has a 0.45 m radius bole.
+ */
+export function londonGeometries(): Record<LondonKind, THREE.BufferGeometry> {
+  return {
+    spruceF: parkTreeGeometry('plane', 7, 1, { bark: 'london', trunkR: 0.0145, fork: 0.38, limbR: 0.0095, stagger: 0.14, lean: 0.02, flare: 1.5, reach: 0.27 }),
+    spruceO: parkTreeGeometry('elm', 11, 1.05, { trunkR: 0.0125, fork: 0.3, limbR: 0.0085, reach: 0.2, clusterR: 0.15, cards: 8, stagger: 0.1, flare: 1.45, leaderTop: 0.82 }),
+    beechF: parkTreeGeometry('oak', 3, 1.1, { trunkR: 0.0155, fork: 0.18, limbR: 0.011, reach: 0.31, clusterR: 0.185, cards: 7, flare: 1.5 }),
+    beechO: parkTreeGeometry('oak', 19, 1.05, { trunkR: 0.0165, fork: 0.24, limbR: 0.0105, reach: 0.27, flare: 1.5, lean: 0.05 }),
+    extraA: parkTreeGeometry('plane', 23, 1.05, { bark: 'london', trunkR: 0.013, fork: 0.44, limbs: 6, limbR: 0.0085, stagger: 0.2, lean: 0.09, flare: 1.45, reach: 0.31 }),
+    extraB: parkTreeGeometry('elm', 31, 1, { trunkR: 0.0115, fork: 0.26, limbR: 0.008, reach: 0.15, clusterR: 0.135, cards: 8, lean: 0.07, flare: 1.4, leaderTop: 0.88 }),
+  };
+}
+
+/** Which of the six crowns a tree gets: `species` is the park species it was dealt (elm slot = lime, oak slot = chestnut or oak). */
+export function londonKind(species: 'plane' | 'elm' | 'oak', r: number): LondonKind {
+  if (species === 'plane') return r < 0.5 ? 'spruceF' : 'extraA';
+  if (species === 'elm') return r < 0.55 ? 'spruceO' : 'extraB';
+  return r < 0.5 ? 'beechF' : 'beechO';
+}
+
+/**
+ * Whether a point stands in mapped water (a bench or street tree mapped on a pontoon or pier shows up on the river
+ * once the pier islands are dropped from the mask). Rings are tested by bbox first; holes are islands.
+ */
+export function londonOnWater(osm: OsmWorld): (x: number, z: number) => boolean {
+  const inside = (r: Float32Array, x: number, z: number) => {
+    let c = false;
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+      if ((r[i + 1] > z) !== (r[j + 1] > z) && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
+    }
+    return c;
+  };
+  return (x, z) => osm.water.some((w) => x >= w.bbox[0] && x <= w.bbox[2] && z >= w.bbox[1] && z <= w.bbox[3] && inside(w.outer, x, z) && !w.holes.some((h) => inside(h, x, z)));
 }

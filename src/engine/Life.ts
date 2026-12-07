@@ -15,7 +15,7 @@ import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
 import { RioLife } from './rioLife.ts';
-import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonVehicleMaterial } from './londonLife.ts';
+import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
 import { banffTraffic, buildBanffWildlife } from './banffLife.ts';
 
 const CANOPIES = ['#f5a11a', '#d7263d', '#1b98e0', '#2bb673', '#f4d35e', '#7b2cbf', '#ff6b35', '#e0e0e0'];
@@ -548,8 +548,10 @@ export class Life extends WorldGroup {
       if (index.nearest(l.pts[m], l.pts[m + 1], 110).index < 0) continue;
       this.walkLines.push({ pts: l.pts, mx: l.pts[m], mz: l.pts[m + 1] });
     }
-    for (let i = 0; i < (this.london ? 150 : 84) && this.walkLines.length; i++) {
-      const run = r() < 0.09;
+    // London: pavements everywhere, so a chase frame on any street has people walking on it
+    if (this.london) this.walkLines.push(...londonPavementLines(route, osm, this.groundAt, this.halfWidth, r));
+    for (let i = 0; i < (this.london ? 230 : 84) && this.walkLines.length; i++) {
+      const run = r() < (this.london ? 0.14 : 0.09);
       const p = kit.rigged(kit.look(run ? 'run' : 'city', r), 0.93 + r() * 0.12, run ? 'run' : 'walk');
       p.visible = false;
       this.add(p);
@@ -567,7 +569,7 @@ export class Life extends WorldGroup {
         this.standSpots.push({ x, z, s: near.index * route.step, h: route.heading[near.index] });
       }
     }
-    for (let i = 0; i < (this.london ? 50 : 30); i++) {
+    for (let i = 0; i < (this.london ? 80 : 30); i++) {
       const g = this.crowd(kit, 'city', 1 + Math.floor(r() * 3.2), r, 0.2);
       g.visible = false;
       this.add(g);
@@ -609,6 +611,8 @@ export class Life extends WorldGroup {
         this.pathRiders.push({ obj: c, line: 0, d: 0, dir: 1, speed: 4 + r() * 2.5, on: false });
       }
     }
+    // London: other cyclists on the road (the carriageways are the bike lanes of The Mall and the Embankment)
+    if (this.london) this.makeCyclists(10, r);
     // trams on the track Props laid (the same pieces: cut where they would cross the carriageway)
     const tmp = { x: 0, z: 0, dx: 0, dz: 0 };
     for (const line of lines) {
