@@ -8,6 +8,7 @@ import type { Building } from '../geo/osm.ts';
 import type { RouteIndex } from '../geo/route.ts';
 import { rnd, simplify, type Builder } from './Buildings.ts';
 import { addViennaBlock, outNormals, post, type ViennaOpts } from './ViennaBlock.ts';
+import { addPalaceFront, isPalacePart, LPALACE, PALACE_STONE, setPalaceFront } from './londonPalace.ts';
 
 /** Surface ids of the London facade shader: brick, Portland stone, stucco. */
 export const LBRICK = 25, LSTONE = 26, LSTUCCO = 27;
@@ -70,6 +71,7 @@ let metreAt: ((x: number, z: number) => number) | null = null;
 let routeIndex: RouteIndex | null = null;
 export function setLondonRoute(index: RouteIndex) {
   routeIndex = index;
+  setPalaceFront((index as unknown as { route: { frame: Parameters<typeof setPalaceFront>[0] } })['route'].frame);
   const step = (index as unknown as { route: { step: number } })['route'].step;
   metreAt = (x, z) => {
     const h = index.nearest(x, z, 700);
@@ -118,22 +120,29 @@ export function addLondonBlock(
   opts.banded = surf !== LBRICK;
   // OSM maps many terraces at their eaves or as two floors; a Nash terrace is three floors and an attic
   if (surf === LSTUCCO && !bld.part && zone === 'stucco') bld = { ...bld, height: Math.max(bld.height, 16), heightTagged: true };
-  if (mat === 'glass' && bld.wallColour) {
-    // the towers' tagged blues are saturated ultramarine: London glass is grey-green and silver
-    const gc = londonColour(bld.wallColour);
+  if (mat === 'glass') {
+    // the towers' tagged blues are saturated ultramarine: London glass is grey-green and silver (City Hall's egg is
+    // tagged glass without a colour, and the Vienna glass palette's blue made it a blue ball on the skyline)
+    const gc = londonColour(bld.wallColour) ?? new THREE.Color().setStyle('#8f9d98', THREE.SRGBColorSpace);
     if (gc) {
       const hsl = { h: 0, s: 0, l: 0 };
       gc.getHSL(hsl, THREE.SRGBColorSpace);
       bld = { ...bld, wallColour: '#' + gc.setHSL(hsl.h, Math.min(hsl.s, 0.22), Math.max(hsl.l, 0.42), THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace) };
     }
   }
+  if (mat === 'glass') b.setAux(-1);
+  const palace = isPalacePart(bld);
+  if (palace) Object.assign(opts, { surf: LPALACE, wall: PALACE_STONE.clone().multiplyScalar(0.95 + rnd(seed) * 0.08), monument: false, banded: true });
   addViennaBlock(bld, b, heightAt, seed, ox, oz, opts);
+  if (palace) addPalaceFront(b, heightAt, ox, oz);
   if (surf === LSTUCCO && !bld.part) colonnade(bld, b, heightAt, ox, oz, wall);
 }
 
 /**
- * The giant order of a Nash terrace: free-standing columns across the street-facing front from the first floor to the
- * entablature, a projecting band above them, and a pediment over the middle of a long front.
+ * The giant order of a Nash terrace (Cumberland, Chester, Cornwall): Ionic columns standing clear of the wall across
+ * the front that looks at the road, with a deep entablature over them (the shadow under it is what makes the order
+ * read), a balustraded roof line, a portico that steps further out in the middle under a pediment with a blue
+ * tympanum and white figures, and the pavilions at the ends.
  */
 function colonnade(bld: Building, b: Builder, heightAt: (x: number, z: number) => number, ox: number, oz: number, wall: THREE.Color) {
   const ring = simplify(bld.ring);
@@ -148,31 +157,69 @@ function colonnade(bld: Building, b: Builder, heightAt: (x: number, z: number) =
   const nor = outNormals(local, sgn);
   const top = gmax + bld.height - 2.6, bot = gmax + 4.6;
   if (top - bot < 5) return;
-  const col = wall.clone().lerp(new THREE.Color().setRGB(0.95, 0.93, 0.86, THREE.SRGBColorSpace), 0.55);
-  let budget = 60;
+  const col = wall.clone().lerp(new THREE.Color().setRGB(0.96, 0.94, 0.88, THREE.SRGBColorSpace), 0.7);
+  const shade = wall.clone().multiplyScalar(0.6);
+  const blue = new THREE.Color().setRGB(0.36, 0.58, 0.8, THREE.SRGBColorSpace);
+  const white = new THREE.Color().setRGB(0.95, 0.95, 0.93, THREE.SRGBColorSpace);
+  const rt = routeIndex as unknown as { route: { x: Float32Array; z: Float32Array } };
+  let budget = 160;
   for (let i = 0; i < local.length && budget > 0; i++) {
     const p = local[i], q = local[(i + 1) % local.length];
     const len = p.distanceTo(q);
     if (len < 16) continue;
     const e = new THREE.Vector2().subVectors(q, p).divideScalar(len);
     const o = nor[i];
-    const mx = (p.x + q.x) / 2 + ox + o.x * 25, mz = (p.y + q.y) / 2 + oz + o.y * 25;
-    if (routeIndex.nearest(mx, mz, 28).index < 0) continue;
-    // a column every 3.6 m, stopping 2.5 m short of each end (the end pavilions stay plain)
-    const m = Math.max(2, Math.floor((len - 5) / 3.6));
-    const step = (len - 5) / m;
-    for (let k = 0; k <= m && budget-- > 0; k++) {
-      const t = 2.5 + k * step;
-      post(b, p.x + e.x * t + o.x * 0.9, p.y + e.y * t + o.y * 0.9, e, 0.36, 0.36, bot, top, col);
+    // only the front that looks at a road: the nearest route sample is out in front of it, within 110 m
+    const mx = (p.x + q.x) / 2 + ox, mz = (p.y + q.y) / 2 + oz;
+    const h = routeIndex.nearest(mx + o.x * 30, mz + o.y * 30, 110);
+    if (h.index < 0 || (rt.route.x[h.index] - mx) * o.x + (rt.route.z[h.index] - mz) * o.y < 8) continue;
+    // a column every 3.8 m, stopping 3 m short of each end (the end pavilions stay plain, stepped out a little)
+    const m = Math.max(2, Math.floor((len - 6) / 3.8));
+    const step = (len - 6) / m;
+    const mid = len / 2, half = Math.min(len * 0.22, 12);
+    const out = (t: number) => (Math.abs(t - mid) < half ? 3.2 : 1.9);
+    // the portico block behind the central columns, and the end pavilions
+    const cc = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2).addScaledVector(o, 0.9);
+    b.setBase(gmax, top + 2.6);
+    b.box(cc.x, cc.y, e, half + 0.8, 0.9, gmax - 0.4, top, wall, LSTUCCO);
+    for (const t0 of [1.5, len - 1.5]) {
+      const pc = new THREE.Vector2().copy(p).addScaledVector(e, t0).addScaledVector(o, 0.8);
+      b.box(pc.x, pc.y, e, 2.2, 0.8, gmax - 0.4, top + 1.6, wall, LSTUCCO);
     }
-    // entablature band over the columns, and a shallow pediment over the centre
-    const c = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2).addScaledVector(o, 0.9);
-    b.box(c.x, c.y, e, (len - 4) / 2, 0.55, top, top + 0.8, col, 3);
-    const wHalf = Math.min(len * 0.2, 9);
+    for (let k = 0; k <= m && budget-- > 0; k++) {
+      const t = 3 + k * step;
+      const d = out(t);
+      const x = p.x + e.x * t + o.x * d, z = p.y + e.y * t + o.y * d;
+      post(b, x, z, e, 0.6, 0.6, bot, bot + 0.6, col, 3);
+      post(b, x, z, e, 0.46, 0.46, bot + 0.6, top - 0.9, col, 3);
+      post(b, x, z, e, 0.62, 0.62, top - 0.9, top, col, 3);
+    }
+    // entablature: a deep band over the columns that reaches back to the wall, a cornice, a balustrade above
+    b.setBase(gmax, top + 2.6);
+    const bandD = 1.7, back = 0.9;
+    for (const [t0, t1, d] of [[0, mid - half, 1.9], [mid - half, mid + half, 3.2], [mid + half, len, 1.9]] as const) {
+      if (t1 - t0 < 1) continue;
+      const c = new THREE.Vector2().copy(p).addScaledVector(e, (t0 + t1) / 2).addScaledVector(o, (d + 0.6 + back) / 2);
+      b.box(c.x, c.y, e, (t1 - t0) / 2 - 0.2, (d + 0.6 - back) / 2, top, top + 1.4, col, 3);
+      b.box(c.x, c.y, e, (t1 - t0) / 2 - 0.1, (d + 0.9 - back) / 2, top + 1.4, top + 1.7, wall, 3);
+      b.box(c.x, c.y, e, (t1 - t0) / 2 - 0.6, 0.2 + (d - 0.3) / 2, top + 1.7, top + 2.6, wall.clone().lerp(col, 0.5), 3);
+    }
+    void bandD; void shade;
+    // pediment over the portico, blue tympanum, white figures
+    const c = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2).addScaledVector(o, 3.4);
+    const wHalf = half + 0.9, rise = wHalf * 0.3, yb = top + 1.7;
     const A = c.clone().addScaledVector(e, -wHalf), B = c.clone().addScaledVector(e, wHalf);
-    const apex = new THREE.Vector3(c.x, top + 0.8 + wHalf * 0.22, c.y);
-    const centre = new THREE.Vector3(c.x - o.x * 20, top + 0.9, c.y - o.y * 20);
-    b.tri(new THREE.Vector3(A.x, top + 0.8, A.y), new THREE.Vector3(B.x, top + 0.8, B.y), apex, col, 3, centre);
+    const inside = new THREE.Vector3(c.x - o.x * 20, yb + 1, c.y - o.y * 20);
+    b.tri(new THREE.Vector3(A.x, yb, A.y), new THREE.Vector3(B.x, yb, B.y), new THREE.Vector3(c.x, yb + rise, c.y), col, 3, inside);
+    const cf = c.clone().addScaledVector(o, 0.12);
+    const A2 = cf.clone().addScaledVector(e, -wHalf * 0.86), B2 = cf.clone().addScaledVector(e, wHalf * 0.86);
+    b.tri(new THREE.Vector3(A2.x, yb + 0.25, A2.y), new THREE.Vector3(B2.x, yb + 0.25, B2.y), new THREE.Vector3(cf.x, yb + rise * 0.8, cf.y), blue, 3, inside);
+    for (let f = -6; f <= 6; f++) {
+      const fh = 1.0 + 0.8 * Math.max(0, 1 - Math.abs(f) / 6) + 0.25 * rnd(i * 13 + f);
+      const fx = cf.x + e.x * f * wHalf * 0.12, fz = cf.y + e.y * f * wHalf * 0.12;
+      post(b, fx + o.x * 0.1, fz + o.y * 0.1, e, 0.28, 0.2, yb + 0.25, yb + 0.25 + fh, white, 3);
+    }
+    post(b, c.x, c.y, e, 0.4, 0.4, yb + rise, yb + rise + 1.8, white, 3);
   }
 }
 
@@ -193,16 +240,19 @@ export const LONDON_GLSL = /* glsl */ `
     float fwU = fwidth(uc), fwY = fwidth(hy);
     float near = 1.0 - smoothstep(25.0, 90.0, camD);
     float isBrick = step(kind, 0.5);
-    float isStone = step(0.5, kind) * step(kind, 1.5);
-    float isStucco = step(1.5, kind);
+    float isPalace = step(2.5, kind);
+    float isStone = step(0.5, kind) * step(kind, 1.5) + isPalace;
+    float isStucco = step(1.5, kind) * step(kind, 2.5);
     // bays: a terrace house is two or three windows of about 2.6 m; stone fronts are wider and taller
     float bay = mix(mix(2.7, 3.2, h2), mix(3.2, 4.0, h2), isStone);
     bay = mix(bay, mix(3.5, 4.2, h2), isStucco);
+    bay = mix(bay, 4.7, isPalace);
     float gfh = mix(mix(3.6, 4.4, h3), mix(4.4, 5.4, h3), isStone);
     gfh = mix(gfh, 4.6, isStucco);
+    gfh = mix(gfh, 9.2, isPalace);
     float cz = total >= 14.0 ? 2.2 : 1.4;
     // stone and stucco: a taller first floor (piano nobile) over the base
-    float pnh = (isStone + isStucco) * 4.4 * step(12.0, total);
+    float pnh = (isStone + isStucco) * 4.4 * step(12.0, total) + isPalace * 0.9;
     float rem = max(total - cz - gfh - pnh, 0.0);
     float nUp = max(floor(rem / 3.4 + 0.5), 0.0);
     float fhu = rem / max(nUp, 1.0);
@@ -236,13 +286,23 @@ export const LONDON_GLSL = /* glsl */ `
     if (zone < 0.5) {
       // street floor. Brick and stone blocks on the big streets: shop fronts with a dark fascia and a sign band;
       // terrace houses: a black door in a white surround, a window beside it, a stone plinth
-      float shopW = mix(4.2, 6.0, h4);
-      float seg = floor(uc / shopW);
-      float sf = fract(uc / shopW);
+      float shopW = mix(3.6, 5.4, h4);
+      // some shops are two units wide, so neighbours differ in width as well as in colour
+      float wide = step(0.55, fHash(vec2(floor(uc / (shopW * 2.0)), bid * 5.0)));
+      float seg = wide > 0.5 ? floor(uc / (shopW * 2.0)) * 2.0 + 100.0 : floor(uc / shopW);
+      float sf = wide > 0.5 ? fract(uc / (shopW * 2.0)) : fract(uc / shopW);
       float sh = fHash(vec2(seg, bid * 13.0));
-      float retail = step(0.3, h5) * (1.0 - isStucco * 0.7);
+      float sh2 = fHash(vec2(seg, bid * 29.0 + 3.0));
+      float retail = step(0.3, h5) * (1.0 - isStucco * 0.7) * (1.0 - isPalace);
       float gy = hy / gfh;
-      vec3 paint = mix(vec3(0.035, 0.035, 0.04), mix(vec3(0.04, 0.09, 0.07), mix(vec3(0.14, 0.04, 0.05), vec3(0.05, 0.07, 0.12), step(0.66, sh)), step(0.33, sh)), step(0.35, h6));
+      // fascia paint: black, racing green, oxblood, navy, cream, slate, mustard; every shop its own
+      vec3 paint = vec3(0.035, 0.035, 0.04);
+      paint = mix(paint, vec3(0.04, 0.12, 0.08), step(0.14, sh2));
+      paint = mix(paint, vec3(0.2, 0.05, 0.06), step(0.28, sh2));
+      paint = mix(paint, vec3(0.05, 0.08, 0.18), step(0.42, sh2));
+      paint = mix(paint, vec3(0.62, 0.57, 0.44), step(0.56, sh2));
+      paint = mix(paint, vec3(0.2, 0.23, 0.27), step(0.7, sh2));
+      paint = mix(paint, vec3(0.5, 0.38, 0.12), step(0.84, sh2));
       vec3 shopGlass = mix(vec3(0.07, 0.065, 0.06), sky * 0.8, 0.15 + 0.5 * fres);
       // lit interiors: warm light, a shelf line, now and then a pale one
       float lit = step(0.35, sh);
@@ -259,6 +319,12 @@ export const LONDON_GLSL = /* glsl */ `
       shopCol = mix(shopCol, paint * 1.3, clamp(mull + transom, 0.0, 1.0) * glassY * (1.0 - pil));
       shopCol = mix(shopCol, paint, fascia * (1.0 - pil));
       shopCol = mix(shopCol, vec3(0.82, 0.76, 0.58) * (0.7 + 0.3 * sh), signLine * (1.0 - pil) * near);
+      // an awning over some shops: stripes in the shop's own colour and cream, a dark underside
+      float awn = step(0.62, fHash(vec2(seg, bid * 17.0))) * step(0.5, gy) * step(gy, 0.7) * (1.0 - pil);
+      float stripe = step(0.5, fract(uc / 0.4)) * near;
+      vec3 awnC = mix(paint * 1.8 + 0.05, vec3(0.8, 0.77, 0.68), stripe);
+      awnC = mix(awnC, paint * 0.5, step(gy, 0.54));
+      shopCol = mix(shopCol, awnC, awn);
       shopCol = mix(shopCol, stone * 0.98, step(0.9, gy));
       // terrace house: door and window per bay
       float door = step(abs(fx - 0.5), 0.17) * step(0.0, hy - 0.5) * step(gy, 0.72) * step(mod(bi, 2.0), 0.5);
@@ -278,6 +344,12 @@ export const LONDON_GLSL = /* glsl */ `
       col = mix(col, col * 0.9, isStone * 0.5);
       // plinth
       col = mix(col, col * 0.75, (1.0 - step(0.35, hy)) * 0.5);
+      // the palace: deep-jointed rustication, two rows of small windows, no shops
+      float gro = (1.0 - smoothstep(0.0, 0.07, fract(hy / 0.9))) * (1.0 - smoothstep(0.1, 0.4, fwY / 0.9));
+      float pw = step(abs(fx - 0.5), 0.12) * (step(0.16, gy) * step(gy, 0.4) + step(0.58, gy) * step(gy, 0.84));
+      vec3 pal = stone * (0.97 - 0.22 * gro * near);
+      pal = mix(pal, pane * 0.85, pw * fine);
+      col = mix(col, pal, isPalace);
     } else if (zone < 2.5) {
       // window row of this floor
       float ww = mix(0.2, 0.2 + 0.04 * h4, step(1.5, zone));
