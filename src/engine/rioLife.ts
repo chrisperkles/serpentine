@@ -12,6 +12,9 @@ import { patchMaterial } from './atmosphere.ts';
 import { loadModel } from './Landmarks.ts';
 import { tinted } from './Life.ts';
 import { type Person, PersonKit, accessoryMaterial, strollerGeometry, taxiSignGeometry } from './People.ts';
+import { ASPHALT_LIFT } from './Road.ts';
+import { RIO } from './biome.ts';
+import { promenadeAt } from './rioGround.ts';
 import { Rider } from './Rider.ts';
 import { WorldGroup } from './dispose.ts';
 import { Batch, box, compose, piece, srgb, type Piece } from './rioProps.ts';
@@ -226,13 +229,13 @@ export class RioLife extends WorldGroup {
       const speed = kind === 'run' ? 2.5 + r() * 1.1 : kind === 'skate' ? 4 + r() * 2 : 1.0 + r() * 0.4;
       this.agents.push({ obj: g, people, kind, s: 0, dir: r() < 0.5 ? 1 : -1, speed, lat: 0, phase: r() * 10, fresh: true });
     };
-    for (let i = 0; i < 14; i++) make('run');
+    for (let i = 0; i < 10; i++) make('run');
     for (let i = 0; i < 9; i++) make('walk');
-    for (let i = 0; i < 6; i++) make('skate');
+    for (let i = 0; i < 4; i++) make('skate');
     for (let i = 0; i < 4; i++) make('family');
     // riders on the closed lanes, club riders and families on city bikes
     const KITS = ['#e63946', '#1d3557', '#2a9d8f', '#f4a261', '#f1f1ee', '#ffb703', '#8338ec', '#0ea5e9', '#84cc16'];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 6; i++) {
       const c = new Rider({ kit: KITS[i % KITS.length], accent: ['#111214', '#1d3557', '#f1f1ee'][i % 3], bike: ['#e9e9e4', '#1a1c1f', '#c0392b', '#2a9d8f'][i % 4] });
       c.visible = false;
       this.add(c);
@@ -248,11 +251,11 @@ export class RioLife extends WorldGroup {
       if (this.route.loop) s = ((s % L) + L) % L;
       if (this.closed(s) < 0.9) continue;
       const hw = this.halfWidth;
-      // right-hand lanes: people going with the route use the right half, against it the left (keeps to the right as Brazilians do)
-      let lat = (a.dir > 0 ? 1 : -1) * (0.8 + this.rand() * (hw - 1.4));
-      if (this.rand() < 0.25) lat = (this.rand() * 2 - 1) * (hw - 1);
-      // not in the rider's own lane near the rider
-      if (Math.abs(s - riderS) < 40 && Math.abs(lat - 1.7) < 1.3) lat += lat > 1.7 ? 1.4 : -1.4;
+      // Reserve the player's line for the entire pass, even after a fast approach.
+      // People on foot use the mosaic side. Their offset follows its changing width.
+      const pavement = 'kind' in a && (a.kind === 'walk' || a.kind === 'family' || (a.kind === 'run' && this.rand() < 0.6));
+      const lat = pavement ? hw + 1.18 + this.rand() * 5.2
+        : riderDir * (a.dir === riderDir ? 0.38 - this.rand() * 0.83 : -1.15 - this.rand() * (hw - 1.75));
       a.s = s;
       a.lat = lat;
       a.fresh = false;
@@ -532,7 +535,8 @@ export class RioLife extends WorldGroup {
     const jumped = !(jump < 120);
     this.lastS = riderS;
     const L = route.length;
-    const nearZone = this.closed(riderS) > 0.02 || this.closed(riderS + 500 * riderDir) > 0.02;
+    const ahead = riderS + 500 * riderDir;
+    const nearZone = this.closed(riderS) > 0.02 || this.closed(route.loop ? (ahead + L) % L : ahead) > 0.02;
     for (const a of this.agents) {
       a.s += a.speed * a.dir * dt;
       let rel = (a.s - riderS) * riderDir;
@@ -541,11 +545,14 @@ export class RioLife extends WorldGroup {
         if (!nearZone || !this.place(a, riderS, riderDir, a.fresh || jumped)) { a.obj.visible = false; a.fresh = true; continue; }
       }
       const p = pointAt(route, a.s, this.tmp);
-      const x = p.x + Math.cos(p.heading) * a.lat, z = p.z + Math.sin(p.heading) * a.lat;
+      const lat = a.lat > this.halfWidth
+        ? Math.min(a.lat, this.halfWidth + promenadeAt(RIO, a.s).width - 1.82)
+        : a.lat;
+      const x = p.x + Math.cos(p.heading) * lat, z = p.z + Math.sin(p.heading) * lat;
       a.obj.visible = true;
       a.phase += dt * a.speed * (a.kind === 'run' ? 3.0 : a.kind === 'skate' ? 1.1 : 4.2);
       const bob = a.kind === 'run' ? Math.abs(Math.sin(a.phase)) * 0.05 : a.kind === 'skate' ? 0 : Math.abs(Math.sin(a.phase)) * 0.025;
-      a.obj.position.set(x, (p.ele ?? 0) + 0.02 + bob, z);
+      a.obj.position.set(x, p.ele + ASPHALT_LIFT + bob, z);
       const fx = Math.sin(p.heading) * a.dir, fz = -Math.cos(p.heading) * a.dir;
       a.obj.rotation.y = Math.atan2(-fx, -fz);
       const far = Math.abs(rel) > 100;
@@ -572,7 +579,7 @@ export class RioLife extends WorldGroup {
         c.obj.visible = true;
       }
       const p = pointAt(route, c.s, this.tmp);
-      c.obj.position.set(p.x + Math.cos(p.heading) * c.lat, (p.ele ?? 0) + 0.02, p.z + Math.sin(p.heading) * c.lat);
+      c.obj.position.set(p.x + Math.cos(p.heading) * c.lat, p.ele + ASPHALT_LIFT, p.z + Math.sin(p.heading) * c.lat);
       c.obj.rotation.set(-Math.atan((p.grade ?? 0) / 100) * c.dir, Math.PI - p.heading - (c.dir < 0 ? Math.PI : 0), 0, 'YXZ');
       c.obj.update(dt, c.speed, 80, 0.3, 0);
     }

@@ -4,7 +4,7 @@
 // decide where pavement replaces meadow (terrainMaterial.ts, biome.townGround).
 
 import type { OsmWorld } from '../geo/osm.ts';
-import type { Route } from '../geo/route.ts';
+import type { Route, RouteIndex } from '../geo/route.ts';
 
 /** Route sample ranges [from, to] (inclusive) that run through the town: many buildings within ~70 m. */
 export function banffTownRanges(route: Route, osm: OsmWorld): [number, number][] {
@@ -64,4 +64,35 @@ export function paintBanffTown(
       ctx.stroke();
     }
   }
+}
+
+/** Split at crossings and corners, keeping just the stretches parallel to Banff Avenue. */
+export function banffPavements(route: Route, index: RouteIndex, osm: OsmWorld, hw: number): Float32Array[] {
+  const paths: Float32Array[] = [];
+  for (const { kind, pts } of osm.roads) {
+    if (kind !== 'footway' && kind !== 'pedestrian') continue;
+    const run: number[] = [];
+    const finish = () => {
+      if (run.length >= 10) paths.push(Float32Array.from(run));
+      run.length = 0;
+    };
+    for (let j = 0; j + 3 < pts.length; j += 2) {
+      const dx = pts[j + 2] - pts[j], dz = pts[j + 3] - pts[j + 1];
+      const length = Math.hypot(dx, dz);
+      const n = Math.ceil(length / 4);
+      for (let k = 0; k < n; k++) {
+        const x = pts[j] + dx * (k + 0.5) / n, z = pts[j + 1] + dz * (k + 0.5) / n;
+        const near = index.nearest(x, z, 21);
+        if (near.index < 0 || near.dist < hw + 2.2 || near.f * route.step > 1450) {
+          finish();
+          continue;
+        }
+        const h = route.heading[near.index];
+        if (Math.abs(dx * Math.cos(h) + dz * Math.sin(h)) > 0.53 * length) finish();
+        else run.push(x, z);
+      }
+    }
+    finish();
+  }
+  return paths;
 }

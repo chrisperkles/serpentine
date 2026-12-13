@@ -390,6 +390,14 @@ export class Vegetation extends WorldGroup {
     // Rio: the road and the beach are both ~0 m, so "sea" for the species rules is the OSM beach sand (distance to it)
     const sydney = o.biome?.sydneyTrees ? sydneyGround(route, osm, o.biome.rioTrees ? ((sand) => (x: number, z: number) => (sand(x, z) ? 0 : 5))(sandMask(route, osm, o.corridor + 100)) : o.heightAt, o.corridor + 100) : null;
     const banff = o.biome?.banffTrees ? banffGround(route, osm, o.corridor + 100) : null;
+    // Check off-centre plantings at their own ground coordinates, including
+    // other passes of the route and the rasterised water, roads and buildings.
+    const plantingHeight = (x: number, z: number) => {
+      const col = Math.floor((x - x0) / cell), row = Math.floor((z - z0) / cell);
+      if (col < 0 || row < 0 || col >= W || row >= H || mask[row * W + col]) return NaN;
+      if (index.nearest(x, z, hw + 2.2).index >= 0) return NaN;
+      return o.heightAt(x, z);
+    };
     // Sydney: tall trees already standing, so the promenade pines added below keep their distance
     const tallAt = new Map<number, number[]>();
     const falling: number[] = [];
@@ -476,7 +484,7 @@ export class Vegetation extends WorldGroup {
         continue;
       }
       if (banff) {
-        placeBanffTree(banff, add, tint, {
+        placeBanffTree(banff, add, tint, plantingHeight, {
           i, x, y, z, h, cr: t.crown[i], kind: t.kind[i], edge: t.open[i] === 1 || near.dist < hw + 14, dist: near.dist - hw, s: near.f * route.step,
         });
         continue;
@@ -545,6 +553,30 @@ export class Vegetation extends WorldGroup {
     }
 
     if (falling.length) this.add(leafFall(falling));
+    if (banff) {
+      // Keep trunks clear of the pedestrian paths, including long straight
+      // segments with only two mapped vertices.
+      for (const road of osm.roads) {
+        if (road.kind === 'footway' || road.kind === 'pedestrian') {
+          markRoad(mask, W, H, x0, z0, cell, road.pts, 1.4);
+        }
+      }
+      // Small, well-spaced aspens frame the avenue, leaving the view towards
+      // Cascade open. Trees fit between buildings and the mapped traffic lanes.
+      for (let i = 3; i * route.step < 1060 && i < route.n; i += Math.ceil(24 / route.step)) {
+        const h = route.heading[i];
+        for (const side of [-1, 1]) {
+          const seed = i * 7 + side;
+          const d = (hw + 3.2 + hash2(seed, 17) * 0.9) * side;
+          const x = route.x[i] + Math.cos(h) * d, z = route.z[i] + Math.sin(h) * d;
+          const y = plantingHeight(x, z);
+          if (!Number.isFinite(y) || Math.abs(y - route.ele[i]) > 0.75) continue;
+          const size = 6.2 + 3.2 * hash2(seed, 19);
+          tint.setRGB(1.65 + 0.44 * hash2(seed, 21), 1.15 + 0.55 * hash2(seed, 22), 0.17);
+          add('beechO', x, y - 0.25, z, size * 0.95, size, hash2(seed, 27) * 6.28, tint);
+        }
+      }
+    }
     if (o.biome?.londonTrees) {
       for (const sp of londonExtraTrees(route, index, osm, t, hw, o.corridor)) {
         const mx = Math.floor((sp.x - x0) / cell), mz = Math.floor((sp.z - z0) / cell);
@@ -576,7 +608,7 @@ export class Vegetation extends WorldGroup {
           }
           if (crowded) continue;
           const y = o.heightAt(x, z);
-          if (!Number.isFinite(y)) continue;
+          if (!Number.isFinite(y) || y < 0.45) continue;
           const raw = o.rawHeightAt?.(x, z) ?? y;
           if (Math.abs(raw - y) > 1.5) continue;
           const ph = imperial ? 17 + hash2(seed, 3) * 7 : 8 + hash2(seed, 3) * 6;
@@ -589,19 +621,22 @@ export class Vegetation extends WorldGroup {
       };
       row(beachPalmSpots(route, sydney.seaDist, hw), false);
       row(lagoonPalmSpots(route, hw), true);
-      // Leblon street trees in the gaps between mapped crowns. Keep driveways,
-      // building footprints, water and the road clear using the same exclusion mask.
-      for (let i = Math.ceil(18100 / route.step); i < route.n - 8; i += Math.ceil(16 / route.step)) {
+      // Tropical almonds along the Botafogo and Leblon pavements, and on
+      // the inland side of the lagoon. Leave gaps at driveways and crossings.
+      for (let i = Math.ceil(7900 / route.step); i < route.n - 8; i += Math.ceil(14 / route.step)) {
+        const s = i * route.step;
+        if (route.tunnels.some(([a, b]) => s > a - 25 && s < b + 25)) continue;
         const h = route.heading[i];
         for (const side of [-1, 1]) {
+          if (s > 12700 && s < 17650 && side > 0) continue;
           const seed = i * 19 + side;
           if (hash2(seed, 1) < 0.18) continue;
           const d = (hw + 2.8 + hash2(seed, 2)) * side;
           const x = route.x[i] + Math.cos(h) * d, z = route.z[i] + Math.sin(h) * d;
-          const mx = Math.floor((x - x0) / cell), mz = Math.floor((z - z0) / cell);
-          if (mx < 0 || mz < 0 || mx >= W || mz >= H || mask[mz * W + mx]) continue;
-          const y = o.heightAt(x, z);
-          if (!Number.isFinite(y) || index.nearest(x, z, hw + 2).index >= 0) continue;
+          const y = plantingHeight(x, z);
+          if (!Number.isFinite(y) || y < 0.6) continue;
+          const close = tallAt.get(tkey(x, z));
+          if (close && close.some((v, j) => !(j % 2) && Math.hypot(v - x, close[j + 1] - z) < 5)) continue;
           const ph = 8.5 + 4 * hash2(seed, 3);
           rioTint('almond', hash2(seed, 5), hash2(seed, 6), tint);
           add('beechF', x, y - 0.35, z, ph, ph, hash2(seed, 7) * 6.283, tint);

@@ -71,8 +71,8 @@ let metreAt: ((x: number, z: number) => number) | null = null;
 let routeIndex: RouteIndex | null = null;
 export function setLondonRoute(index: RouteIndex) {
   routeIndex = index;
-  setPalaceFront((index as unknown as { route: { frame: Parameters<typeof setPalaceFront>[0] } })['route'].frame);
-  const step = (index as unknown as { route: { step: number } })['route'].step;
+  setPalaceFront(index.route.frame);
+  const step = index.route.step;
   metreAt = (x, z) => {
     const h = index.nearest(x, z, 700);
     return h.index < 0 ? -1 : h.index * step;
@@ -133,9 +133,67 @@ export function addLondonBlock(
   if (mat === 'glass') b.setAux(-1);
   const palace = isPalacePart(bld);
   if (palace) Object.assign(opts, { surf: LPALACE, wall: PALACE_STONE.clone().multiplyScalar(0.95 + rnd(seed) * 0.08), monument: false, banded: true });
+  // Shopfronts along Baker Street, Regent Street, the Strand and the City.
+  const shops = (s > 5550 && s < 6670) || (s > 11900 && s < 13600) ||
+    (s > 14100 && s < 16000) || (s > 16500 && s < 18000) || (s > 19100 && s < 21600);
+  if (!palace && shops && !/church|school|house|garage|roof|shed|religious/.test(bld.kind)) {
+    opts.frontage = (ring, sign, ground) => streetFront(b, ring, sign, ground, ox, oz, wall, seed);
+  }
   addViennaBlock(bld, b, heightAt, seed, ox, oz, opts);
   if (palace) addPalaceFront(b, heightAt, ox, oz);
   if (surf === LSTUCCO && !bld.part) colonnade(bld, b, heightAt, ox, oz, wall);
+}
+
+const PAINT = ['#264439', '#612932', '#24374b', '#494c4d', '#37342d'].map(c => new THREE.Color(c));
+const BRASS = new THREE.Color('#c49e60');
+const LINEN = new THREE.Color('#e3daca');
+
+/** Projecting shop fittings go only on street-facing walls close to the route.
+ * All solids are batched with the building, including the folded canvas valance. */
+function streetFront(b: Builder, ring: THREE.Vector2[], sign: number, y: number, ox: number, oz: number, wall: THREE.Color, seed: number) {
+  if (!routeIndex) return;
+  const normals = outNormals(ring, sign);
+  const light = wall.clone().lerp(LINEN, 0.46);
+  const shade = wall.clone().multiplyScalar(0.52);
+  let budget = 10;
+  for (let i = 0; i < ring.length && budget; i++) {
+    const p = ring[i], q = ring[(i + 1) % ring.length], len = p.distanceTo(q);
+    if (len < 5) continue;
+    const mx = (p.x + q.x) / 2 + ox, mz = (p.y + q.y) / 2 + oz;
+    const hit = routeIndex.nearest(mx, mz, 37);
+    if (hit.index < 0 || hit.dist < 7.5) continue;
+    const o = normals[i], e = q.clone().sub(p).divideScalar(len);
+    const facing = (routeIndex.route.x[hit.index] - mx) * o.x + (routeIndex.route.z[hit.index] - mz) * o.y;
+    if (facing < 0.65 * hit.dist) continue;
+    const P = (u: number, v: number, h: number) => new THREE.Vector3(p.x + e.x * u + o.x * v, y + h, p.y + e.y * u + o.y * v);
+    const trim = (u: number, v: number, w: number, d: number, h: number, rise: number, c: THREE.Color) => {
+      const a = P(u, v, h);
+      b.box(a.x, a.z, e, w / 2, d / 2, a.y, a.y + rise, c, 3);
+    };
+    trim(len / 2, 0.11, len, 0.32, 3.92, 0.17, shade);
+    trim(len / 2, 0.18, len, 0.46, 4.09, 0.16, light);
+    const count = Math.max(1, Math.round(len / 5.7)), step = len / count;
+    for (let j = 0; j < count && budget; j++, budget--) {
+      const key = seed + i * 19 + j * 7, mid = (j + 0.5) * step;
+      const c = pick(PAINT, key);
+      const centre = P(mid, 1.65, 0);
+      if (routeIndex.nearest(centre.x + ox, centre.z + oz, 5).index >= 0) continue;
+      trim(mid - step / 2 + 0.19, 0.085, 0.32, 0.24, -0.5, 4.42, light);
+      trim(mid - step / 2 + 0.19, 0.14, 0.45, 0.32, 3.56, 0.35, light);
+      if (rnd(key + 11) < 0.48) {
+        const a = mid - step * 0.42, z = mid + step * 0.42;
+        const inside = P(mid, 0.3, 2.2);
+        b.quad(P(a,-0.02,3.47), P(z,-0.02,3.47), P(z,1.52,2.88), P(a,1.52,2.88), c, 3, inside);
+        trim(mid, 1.49, z - a, 0.085, 2.64, 0.25, c);
+        trim(mid, 1.54, z - a, 0.025, 2.68, 0.04, LINEN);
+      } else if (rnd(key + 17) < 0.48) {
+        const u = mid - step * 0.35;
+        trim(u, 0.62, 0.07, 1.4, 3.61, 0.065, BRASS);
+        trim(u, 0.89, 0.13, 0.85, 2.69, 0.92, BRASS);
+        trim(u, 0.89, 0.16, 0.74, 2.76, 0.78, c);
+      }
+    }
+  }
 }
 
 /**
@@ -161,7 +219,7 @@ function colonnade(bld: Building, b: Builder, heightAt: (x: number, z: number) =
   const shade = wall.clone().multiplyScalar(0.6);
   const blue = new THREE.Color().setRGB(0.36, 0.58, 0.8, THREE.SRGBColorSpace);
   const white = new THREE.Color().setRGB(0.95, 0.95, 0.93, THREE.SRGBColorSpace);
-  const rt = routeIndex as unknown as { route: { x: Float32Array; z: Float32Array } };
+  const rt = routeIndex;
   let budget = 160;
   for (let i = 0; i < local.length && budget > 0; i++) {
     const p = local[i], q = local[(i + 1) % local.length];
@@ -229,7 +287,9 @@ export const LONDON_GLSL = /* glsl */ `
     // rusticated base, a tall first floor under pediments and a plain attic; 19: stucco with a giant order of columns.
     float kind = float(sid - 25);
     float uc = dot(wp.xz, vec2(-n.z, n.x)) / max(length(n.xz), 0.001);
-    float bid = fHash(vec2(vBaseY * 7.31 + diffuseColor.r * 91.0, vTopY * 3.17 + diffuseColor.g * 57.0));
+    // The stone base and upper storeys use different colours on the same
+    // building. Hash the shared elevations so the window grid spans the seam.
+    float bid = fHash(vec2(vBaseY * 7.31, vTopY * 3.17));
     float total = vTopY - vBaseY;
     float h2 = fHash(vec2(bid, 2.0)), h3 = fHash(vec2(bid, 3.0)), h4 = fHash(vec2(bid, 4.0));
     float h5 = fHash(vec2(bid, 5.0)), h6 = fHash(vec2(bid, 6.0)), h7 = fHash(vec2(bid, 7.0));
@@ -313,10 +373,19 @@ export const LONDON_GLSL = /* glsl */ `
       float mull = step(fract(uc / 1.35), 0.03) * near;
       float transom = step(abs(gy - 0.5), 0.015) * near;
       float fascia = step(0.64, gy) * step(gy, 0.9);
-      float signLine = step(0.7, gy) * step(gy, 0.84) * step(0.1, sf) * step(sf, 0.9) * step(0.3, sh);
+      // Brass pinstripes and a recessed entrance between two display windows.
+      float signLine = step(abs(abs(gy - 0.77) - 0.09), 0.009);
+      float doorX = abs(sf - mix(0.21, 0.79, step(0.5, sh)));
+      float recess = (1.0 - smoothstep(0.094, 0.12, doorX)) * step(gy, 0.635);
+      float shelf = step(0.91, fract(gy * 6.0)) * step(gy, 0.45);
+      float display = fHash(vec2(floor(uc * 4.0), floor(gy * 6.0) + bid));
+      shopGlass *= 0.84 + 0.28 * display * step(gy, 0.45);
+      shopGlass = mix(shopGlass, paint, shelf * 0.75 * near);
       vec3 shopCol = mix(base * 0.95, paint, step(gy, 0.13) * (1.0 - pil));
       shopCol = mix(shopCol, shopGlass, glassY * (1.0 - pil));
       shopCol = mix(shopCol, paint * 1.3, clamp(mull + transom, 0.0, 1.0) * glassY * (1.0 - pil));
+      shopCol *= 1.0 - 0.57 * recess * near;
+      shopCol = mix(shopCol, vec3(0.69, 0.48, 0.22), near * step(abs(doorX - 0.07), 0.009) * step(0.23,gy) * step(gy,0.36));
       shopCol = mix(shopCol, paint, fascia * (1.0 - pil));
       shopCol = mix(shopCol, vec3(0.82, 0.76, 0.58) * (0.7 + 0.3 * sh), signLine * (1.0 - pil) * near);
       // an awning over some shops: stripes in the shop's own colour and cream, a dark underside
@@ -381,7 +450,9 @@ export const LONDON_GLSL = /* glsl */ `
       float cc = clamp(dj / 0.07, 0.0, 1.0);
       float cyl = 0.62 + 0.38 * sqrt(max(1.0 - cc * cc, 0.0));
       // balcony rail across the first floor of brick and stucco terraces
-      float rail2 = (isBrick + isStucco) * step(0.5, zone) * step(zone, 1.5) * step(abs(fy - 0.12), 0.05) * step(0.5, h5);
+      float baluster = (1.0 - smoothstep(0.065, 0.15, abs(fract(uc / 0.155) - 0.5))) * (1.0 - smoothstep(0.025, 0.11, fwU));
+      float iron = max(step(abs(fy - 0.21), 0.012), baluster * step(0.045,fy) * step(fy,0.21));
+      float rail2 = (isBrick + isStucco) * step(0.5, zone) * step(zone, 1.5) * iron * step(0.5, h5);
       col = base;
       col = mix(col, stone, clamp(sillB + head + ped, 0.0, 1.0) * fine);
       col = mix(col, vec3(0.92, 0.9, 0.84), frame * fine);

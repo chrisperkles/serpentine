@@ -111,3 +111,10 @@ Check the white palace wings from 6.00 km or from above at 6.10 km. At 10.15 km 
 skyline between buildings. The summit mesh approximates the missing granite under the mapped statue using
 the 700 m elevation in the fact sheet. The road turns away by 11 km. Checked the Leblon pavement and almond
 trees at 18.80 km. Some distant roof and ground heights remain approximate. Independent review is pending.
+
+## Riding-height pass · 2026-12-13
+
+Checked the seafront, Botafogo and the lagoon at noon. The Sunday crowd now loads with the city
+pavement. Walkers and families use the mosaic side and faster traffic leaves the cyclist room.
+More palms line the two promenades. Tropical almonds shade the inland streets. Distant slopes show
+forest and weathered granite. The rock treatment uses the existing elevation mesh. Independent review is pending.

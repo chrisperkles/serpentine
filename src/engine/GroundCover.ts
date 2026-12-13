@@ -468,6 +468,16 @@ export class GroundCover extends THREE.Group {
           if (isWater?.(x, z)) continue;
           const cover = this.o.coverAt?.(x, z) ?? 0;
           const canopy = this.o.canopyAt?.(x, z) ?? 0;
+          // Broken rock faces on the water side of the earth dam. Use the
+          // streamed ground-cover chunks, so stones disappear with their bank.
+          if (B.rockies && side < 0 && i * route.step > 10760 && i * route.step < 11480 && d > halfWidth + 1.3) {
+            const y = groundHeight(x, z);
+            if (!Number.isFinite(y)) continue;
+            const size = 0.24 + r() ** 2 * 0.76;
+            stones.push(x, y - size * 0.14, z, size, r() * 6.28, 0);
+            if (size > 0.94 && d > halfWidth + 3) rocks.push(x, y - 0.24, z, 1.15, r() * 6.28, 0);
+            continue;
+          }
           // above a bare top only a few plants hold between the stones
           const bare = B.bareAbove === undefined ? 0 : Math.min(1, Math.max(0, (groundHeight(x, z) - B.bareAbove + 60) / 140)) * 0.9;
           if (((this.o.screeAt?.(x, z) ?? 0) > 0.5 || r() < bare) && d > halfWidth + 1.2) {
@@ -529,6 +539,24 @@ export class GroundCover extends THREE.Group {
           const sz = groundHeight(x, z + 1.5) - y;
           const slope = Math.hypot(sx, sz) / 1.5;
           const alpine = Math.min(1, Math.max(0, (y - 1900) / 900));
+          if (B.rockies && cover !== 2 && d > halfWidth + 2.1) {
+            const clump = Math.sin(x * 0.32 + Math.sin(z * 0.3)) + Math.cos(z * 0.49 + x * 0.19);
+            if (clump > 1.14) {
+              const pick = r();
+              if (pick < 0.18) {
+                stones.push(x, y - 0.07, z, 0.19 + r() * 0.56, r() * 6.28, 0);
+                continue;
+              }
+              if (pick < 0.21 && d > halfWidth + 4 && slope < 0.7) {
+                rocks.push(x, y - 0.21, z, 0.48 + 0.8 * r(), r() * 6.28, 0);
+                continue;
+              }
+              if (pick > 0.92 && canopy > 0.12) {
+                cushions.push(x, y - 0.15, z, 0.65 + r() * 0.85, r() * 6.28, 1);
+                continue;
+              }
+            }
+          }
           if (this.bankLife && y < 1700) {
             // cut banks and embankments: plants and small embedded stones up to ~60 degrees, only the steepest faces
             // are bare; cover gathers at the foot and along the top edge where the ground flattens

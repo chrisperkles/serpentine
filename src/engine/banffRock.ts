@@ -38,7 +38,7 @@ export function rockRelief(x: number, z: number, h: number, slope: number, cell:
   const wz = z + (vnoise(x * 0.004 + 9, z * 0.004 + 9) - 0.5) * 300;
   // finer octaves fade in as the mesh gets fine enough to carry them (a hard switch cracked the LOD borders)
   const oct = (wl: number, amp: number) => (ridge(wx / wl, wz / wl) - 0.6) * amp * (1 - smooth(wl / 5, wl / 2.5, cell));
-  const d = oct(420, 60) + oct(160, 22) + oct(60, 8) + oct(22, 3);
+  const d = oct(710, 64) + oct(420, 85) + oct(160, 34) + oct(60, 12) + oct(22, 3);
   return d * w;
 }
 

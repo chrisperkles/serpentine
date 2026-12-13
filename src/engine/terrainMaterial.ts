@@ -616,6 +616,9 @@ float tBump = 0.0;
         }
         float wet = 1.0 - smoothstep(0.25, 1.0, vAtmoWorld.y + (tNoise(p * 0.6) - 0.5) * 0.4);
         vec3 sandC = vec3(0.74, 0.65, 0.47) * mix(vec3(1.0), uSandTint, 0.5) * (0.93 + 0.14 * tNoise(p * vec2(0.5, 2.4)) + 0.1 * (gv - 1.0));
+        if (uRioSea > 0.5) {
+          sandC *= vec3(0.82, 0.76, 0.66) * (0.93 + 0.12 * tNoise(p * 0.12));
+        }
         sandC *= mix(1.0, 0.62, wet * sandW);
         cityCol = mix(cityCol, sandC, sandW);
       }
@@ -648,6 +651,17 @@ float tBump = 0.0;
       }
     }
   }
+  // The Atlantic forest wraps the lower slopes. Granite ribs emerge
+  // through the canopy where the domes become too steep for trees.
+  if (uGranite > 0.5 && q.y > 28.0) {
+    float canopyN = 0.65 * tNoise(p * 0.068) + 0.35 * tNoise(p * 0.24);
+    float dome = smoothstep(0.14, 0.39, slope + 0.12 * (canopyN - 0.5));
+    float flow = tNoise(vec2(dot(p, vec2(0.13,0.07)), q.y * 0.015));
+    vec3 rain = mix(vec3(0.022,0.051,0.027), vec3(0.088,0.155,0.044), canopyN);
+    vec3 faceC = mix(vec3(0.087,0.077,0.067), vec3(0.30,0.27,0.235), flow);
+    float forestW = smoothstep(28.0,90.0,q.y) * (1.0 - max(land.b, verge)) * (1.0 - sfc.b);
+    base = mix(base, mix(rain, faceC, dome), 0.8 * forestW);
+  }
   if (uVillage > 0.5) {
     // Pale stone aprons along the village street, fading back into the garden.
     float yard = smoothstep(0.35, 0.85, land.b) * verge * (1.0 - smoothstep(70.0, 170.0, camD));
@@ -665,6 +679,15 @@ float tBump = 0.0;
   if (uRockies > 0.5) {
     float hh = vAtmoWorld.y;
     float mtn = max(smoothstep(1540.0, 1720.0, hh), smoothstep(0.09, 0.2, slope) * smoothstep(1470.0, 1560.0, hh));
+    // Dry grasses and darker ground beneath the spruce canopy. Keep
+    // pavement, mapped roads and the scree mask intact.
+    if (mtn < 1.0 && camD < 1200.0) {
+      float patchiness = 0.66 * tNoise(p * 0.061) + 0.34 * tNoise(p * 0.38);
+      vec3 strawC = mix(vec3(0.145,0.154,0.066), vec3(0.38,0.29,0.134), smoothstep(0.22,0.78,patchiness));
+      strawC = mix(strawC, vec3(0.057,0.066,0.034), canopy * 0.93);
+      float meadowW = (1.0 - smoothstep(0.15,0.65,land.b + sfc.b + scree)) * (1.0 - verge);
+      base = mix(base, strawC, meadowW * 0.51 * (1.0 - mtn) * (1.0 - smoothstep(620.0,1200.0,camD)));
+    }
     if (mtn > 0.001) {
       float wl = mix(1.0, clamp(dot(wide, vec3(0.3, 0.55, 0.15)) / 0.32, 0.7, 1.35), 0.5);
       // beds: a plane dipping ~38 degrees towards the south-west (+x is east, +z south)
@@ -687,7 +710,13 @@ float tBump = 0.0;
       float fall = tNoise(vec2((q.x + q.z) * 0.035 + tNoise(q.xz * 0.01) * 4.0, q.y * 0.006));
       float fall2 = tNoise(vec2((q.x - q.z) * 0.12, q.y * 0.02));
       rc *= (0.74 + 0.5 * fall) * (0.88 + 0.24 * fall2);
-      rc *= wl;
+      // Broken buttresses and darker recesses run across the dipping beds.
+      // Fade sub-pixel joints into the rock at long range.
+      vec2 faceUV = vec2((q.x - q.z * 0.62) * 0.018, hh * 0.0045);
+      float joint = tRidge(faceUV + 0.58 * tNoise(p * 0.008));
+      float rib = smoothstep(0.23, 0.84, joint);
+      rc *= (0.63 + 0.66 * rib) * wl;
+      rc *= mix(1.0, 0.78 + 0.32 * tRidge(vec2(bc * 0.30, q.x * 0.034)), 1.0 - smoothstep(450.0,2200.0,camD));
       // forest: dark spruce and pine with gold aspen patches in the lower valley sides
       float fN = tNoise(q.xz * 0.012) * 0.6 + tNoise(q.xz * 0.06) * 0.4;
       vec3 forest = mix(vec3(0.024, 0.042, 0.026), vec3(0.042, 0.06, 0.032), fN) * (0.7 + 0.3 * tNoise(q.xz * 0.5) + 0.3 * tNoise(q.xz * 0.13) + 0.2 * tNoise(q.xz * 0.04)) * wl;
@@ -833,10 +862,10 @@ float tBump = 0.0;
     rf.y = abs(rf.y);
     float fr = 0.02 + 0.98 * pow(1.0 - max(dot(-v, fl), 0.0), 5.0);
     float lit = 0.4 + 0.6 * clamp(uSunDir.y * 2.2, 0.0, 1.0);
-    vec3 body = mix(vec3(0.035, 0.16, 0.17), vec3(0.07, 0.27, 0.25), 0.5 + 0.5 * n1) * lit;
+    vec3 body = mix(vec3(0.012, 0.17, 0.21), vec3(0.042, 0.35, 0.36), 0.5 + 0.5 * n1) * lit;
     body = mix(body, vec3(0.2, 0.38, 0.34) * lit, tShallow * 0.8);
     vec3 sky2 = mix(shore, atmoSky(rf), smoothstep(0.05, 0.4, rf.y));
-    water = mix(body, sky2, fr * 0.85) + uSunColor * pow(max(dot(rf, uSunDir), 0.0), 600.0) * 5.0;
+    water = mix(body * (0.91 + 0.18 * ripple), sky2, fr * 0.66) + uSunColor * pow(max(dot(rf, uSunDir), 0.0), 600.0) * 5.0;
   } else if (uMurk > 0.5) {
     // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
     float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));

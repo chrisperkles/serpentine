@@ -17,6 +17,7 @@ import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './
 import { WorldGroup } from './dispose.ts';
 import { RioLife } from './rioLife.ts';
 import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
+import { banffPavements } from './banffTown.ts';
 import { banffTraffic, buildBanffWildlife } from './banffLife.ts';
 
 const CANOPIES = ['#f5a11a', '#d7263d', '#1b98e0', '#2bb673', '#f4d35e', '#7b2cbf', '#ff6b35', '#e0e0e0'];
@@ -108,6 +109,8 @@ interface Walker {
   run?: boolean;
   /** City pavements: not yet put on a path near the rider. */
   fresh?: boolean;
+  /** Fixed footway on Banff Avenue, outside the mobile crowd pool. */
+  town?: boolean;
 }
 
 /** Someone on foot on a car-free drive: walking or running along the lane at the edge. */
@@ -298,7 +301,8 @@ export class Life extends WorldGroup {
     this.suburb = biome?.suburb === true;
     this.streetLife = biome?.streetLife === true;
     this.london = biome?.id === 'london';
-    this.busy = this.suburb || this.streetLife;
+    // Rio uses a flush city pavement but has its own moving beach and lagoon life.
+    this.busy = this.suburb || this.streetLife || biome?.id === 'rio';
     this.pending = this.busy || this.carFree;
     if (this.streetLife) this.lane = 2.0;
     this.halfWidth = halfWidth;
@@ -335,7 +339,6 @@ export class Life extends WorldGroup {
       this.index = index;
       this.coverAt = coverAt;
       await this.buildSuburb(index, osm, r);
-      if (biome?.id === 'rio') await this.buildRio(index, osm);
       this.pending = false;
       return;
     }
@@ -352,6 +355,22 @@ export class Life extends WorldGroup {
     let herds = 0;
     // the Rockies have no cattle: elk, deer and bighorn sheep graze and turn their heads the same way
     if (biome?.banffLife) {
+      // Walking routes in the townsite share the normal pedestrian animation.
+      // Anchor them to mapped paths so they never respawn in the wilderness.
+      const kit = PersonKit.forPark();
+      const rand = rng(731);
+      for (const pts of banffPavements(route, index, osm, halfWidth)) {
+        const n = pts.length / 2 - 1;
+        const count = Math.min(7, Math.ceil(n / 6));
+        for (let k = 0; k < count; k++) {
+          const p = kit.rigged(kit.look('city', rand), 0.9 + rand() * 0.18, 'walk');
+          this.add(p);
+          // Spread people by distance. An OSM segment can span a whole block.
+          const f = (k + 0.15 + rand() * 0.7) * n / count;
+          this.walkers.push({ obj: p, rig: p, pts, seg: Math.floor(f), t: f % 1,
+            dir: rand() < 0.5 ? 1 : -1, speed: 0.99 + rand() * 0.48, phase: rand() * 6.28, town: true });
+        }
+      }
       for (const o of buildBanffWildlife(route, index, groundAt, coverAt, halfWidth)) {
         this.add(o);
         this.cows.push({ obj: o, yaw: o.rotation.y, turn: 0, t: r() * 15 });
@@ -467,6 +486,12 @@ export class Life extends WorldGroup {
         c.visible = false;
         this.add(c);
       }
+    }
+    if (biome?.id === 'rio') {
+      this.index = index;
+      this.coverAt = coverAt;
+      await this.buildRio(index, osm);
+      this.pending = false;
     }
     if (this.streetLife) {
       this.index = index;
@@ -1368,7 +1393,7 @@ export class Life extends WorldGroup {
     });
   }
 
-  /** A pedestrian who is new or out of sight goes onto a footway near the rider (half the time the nearest one). */
+  /** A pedestrian who is new or out of sight goes onto a footway near the rider. */
   private relocate(w: Walker, rx: number, rz: number) {
     w.fresh = false;
     const near: number[] = [];
@@ -1382,15 +1407,26 @@ export class Life extends WorldGroup {
       w.obj.visible = false;
       return;
     }
-    const l = this.walkLines[this.rand() < 0.2 ? nearest : near[Math.floor(this.rand() * near.length)]];
-    w.pts = l.pts;
-    w.seg = Math.floor(this.rand() * (l.pts.length / 2 - 1));
-    w.t = this.rand();
-    w.dir = this.rand() < 0.5 ? 1 : -1;
-    const x = l.pts[w.seg * 2] + (l.pts[w.seg * 2 + 2] - l.pts[w.seg * 2]) * w.t, z = l.pts[w.seg * 2 + 1] + (l.pts[w.seg * 2 + 3] - l.pts[w.seg * 2 + 1]) * w.t;
-    const y = this.groundAt(x, z);
-    w.obj.position.set(x, Number.isFinite(y) ? y : 0, z);
-    w.obj.visible = Number.isFinite(y);
+    // London has 230 walkers. Sending a fifth to a single short pavement
+    // created a queue even on quiet streets. Sample across the neighbourhood.
+    w.obj.visible = false;
+    for (let attempt = 0; attempt < (this.london ? 4 : 1); attempt++) {
+      const l = this.walkLines[this.rand() < (this.london ? 0.026 : 0.2) ? nearest : near[Math.floor(this.rand() * near.length)]];
+      w.pts = l.pts;
+      w.seg = Math.floor(this.rand() * (l.pts.length / 2 - 1));
+      w.t = this.rand();
+      w.dir = this.rand() < 0.5 ? 1 : -1;
+      const j = w.seg * 2;
+      const x = l.pts[j] + (l.pts[j + 2] - l.pts[j]) * w.t;
+      const z = l.pts[j + 1] + (l.pts[j + 3] - l.pts[j + 1]) * w.t;
+      if (this.london && this.walkers.some(({ obj }) => obj.visible &&
+        (obj.position.x - x) ** 2 + (obj.position.z - z) ** 2 < 2.25)) continue;
+      const y = this.groundAt(x, z);
+      if (!Number.isFinite(y)) continue;
+      w.obj.position.set(x, y, z);
+      w.obj.visible = true;
+      return;
+    }
   }
 
   /** People waiting at the tram stops near the rider, standing on the platforms and facing the track. */
@@ -1774,8 +1810,14 @@ export class Life extends WorldGroup {
       b.wings[0].rotation.z = ang;
       b.wings[1].rotation.z = -ang;
     }
+    const ri = Math.min(route.n - 1, Math.max(0, Math.round(riderS / route.step)));
     const rp = this.walkLines.length ? pointAt(route, riderS, this.tmpR) : null;
     for (const w of this.walkers) {
+      const townDistance = w.town ? Math.hypot(w.pts[w.seg * 2] - route.x[ri], w.pts[w.seg * 2 + 1] - route.z[ri]) : 0;
+      if (w.town) {
+        w.obj.visible = townDistance <= 245;
+        if (!w.obj.visible) continue;
+      }
       if (rp && (w.fresh || Math.hypot(w.obj.position.x - rp.x, w.obj.position.z - rp.z) > 520)) {
         this.relocate(w, rp.x, rp.z);
         if (!w.obj.visible) continue;
@@ -1800,7 +1842,7 @@ export class Life extends WorldGroup {
       if (w.rig) {
         w.phase += dt * w.speed * (w.run ? 3.0 : 4.2);
         w.obj.position.set(x, (Number.isFinite(y) ? y : w.obj.position.y) + Math.abs(Math.sin(w.phase)) * (w.run ? 0.05 : 0.025), z);
-        const far = rp !== null && Math.hypot(w.obj.position.x - rp.x, w.obj.position.z - rp.z) > 110;
+        const far = townDistance > 100 || rp !== null && Math.hypot(w.obj.position.x - rp.x, w.obj.position.z - rp.z) > 110;
         w.rig.setFar(far);
         if (!far) w.rig.gait(w.phase, !!w.run);
       } else {

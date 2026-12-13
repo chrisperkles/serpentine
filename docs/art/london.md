@@ -141,3 +141,10 @@ on water at Tower Bridge (deck belongs to `structures`), no tube roundels seen y
 The Tower Bridge approach now shows pointed windows on all four faces of each tower, with stone surrounds,
 mullions and courses above the arch. The road preview runs from 18.577 to 18.681 km and stops before the
 first tower so the camera stays outside the masonry. Checked the approach and the view from the deck.
+
+## Riding-height pass · 2026-12-13
+
+Checked Hyde Park, Regent Street, Ludgate Hill, Tower Bridge and the South Bank at noon. Projecting
+awnings, painted trim and bracket signs add depth to the shopping streets. These are representative
+details. The ground floor and upper floor now use the same window grid, even when the stone darkens
+below the mezzanine. People spread across more nearby paths. Independent review is pending.

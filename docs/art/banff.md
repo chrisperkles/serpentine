@@ -110,3 +110,10 @@ The 10.64–11.60 km dam now has an eased crest, a lakeside steel rail and a cle
 The 3.6 m lift is a visual approximation because the terrain grid puts the road at water level.
 Checked the dock from above at 10.75 km and the limestone and rail in chase view at 10.80 and 11.05 km.
 The hoodoos remain difficult to see through the trees from the road. Independent review is pending.
+
+## Riding-height pass · 2026-12-13
+
+Rechecked Banff Avenue, Cascade, Bankhead, the dam and the forest return. The town uses mapped
+footpaths, small aspens, timber canopies and varied shop glazing. On the dam, rock replaces the grass
+on the lake side. Young spruce now grow in groups near existing forest edges. The bluff remains
+difficult to see from the chase camera. Independent review is pending.

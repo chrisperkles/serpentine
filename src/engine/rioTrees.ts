@@ -30,15 +30,15 @@ export function coconutPalmGeometry(seed = 1): THREE.BufferGeometry {
     return [band * 0.95, band * 0.9, band * 0.8];
   });
   const top = pts[6].clone();
-  const n = 16 + Math.floor(r() * 3);
+  const n = 21 + Math.floor(r() * 4);
   const a0 = r() * Math.PI * 2;
   for (let k = 0; k < n; k++) {
-    const a = a0 + (k / n) * Math.PI * 2 * 1.618 * (1 + 0) + (r() - 0.5) * 0.4;
+    const a = a0 + k * 2.39996323 + (r() - 0.5) * 0.4;
     const out = V(Math.cos(a), 0, Math.sin(a));
     const side = V(-out.z, 0, out.x);
     // young central fronds stand up, old outer ones hang down
-    const up = k < 4 ? 0.9 : 0.1 + r() * 0.35;
-    const len = (k < 4 ? 0.19 : 0.27) * (0.9 + r() * 0.25);
+    const up = k < 5 ? 0.95 : 0.03 + r() * 0.57;
+    const len = (k < 4 ? 0.22 : 0.31) * (0.9 + r() * 0.25);
     const w = 0.08 * (0.9 + r() * 0.3);
     const seg = 4;
     const spine: THREE.Vector3[] = [];
@@ -225,13 +225,21 @@ export function beachPalmSpots(
   const every = Math.max(1, Math.round(6 / route.step));
   for (let i = 3; i < route.n - 3; i += every) {
     const x = route.x[i], z = route.z[i];
-    if (seaDist(x, z) > 160) continue;
+    // Anchor the front row to the two mapped promenades even where OSM
+    // splits the beach into separate strips. Keep the gaps at the headlands.
+    const s = i * route.step;
+    const front = (s > 75 && s < 3010) || (s > 3690 && s < 6610);
+    if (!front && seaDist(x, z) > 160) continue;
     const h = route.heading[i], rx = Math.cos(h), rz = Math.sin(h);
-    const sd = seaDist(x + rx * 25, z + rz * 25) <= seaDist(x - rx * 25, z - rz * 25) ? 1 : -1;
+    const sd = front || seaDist(x + rx * 25, z + rz * 25) <= seaDist(x - rx * 25, z - rz * 25) ? 1 : -1;
     // groups: a window of 40 m with palms, then 25 m without
     const phase = (i * route.step) % 65;
+    if (front && phase < 51 && hash(i, 8) < 0.92) {
+      const row = hw + 9.1 + hash(i, 9) * 1.2;
+      out.push([x + rx * row, z + rz * row, i * 31 + 19]);
+    }
     if (phase > 40 || hash(i, 1) > 0.7) continue;
-    const lat = hw + 9 + hash(i, 2) * 6 + (hash(i, 4) > 0.55 ? 9 : 0);
+    const lat = hw + (front ? 15 : 9) + hash(i, 2) * 6 + (hash(i, 4) > 0.55 ? 9 : 0);
     out.push([x + rx * sd * lat + (hash(i, 5) - 0.5) * 2, z + rz * sd * lat + (hash(i, 6) - 0.5) * 2, i * 31 + 7]);
   }
   return out;

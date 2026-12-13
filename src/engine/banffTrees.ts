@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { OsmWorld } from '../geo/osm.ts';
+import { lonLatToWorld } from '../geo/mercator.ts';
 import type { Route } from '../geo/route.ts';
 import { Builder, REGIONS, rng, spruceGeometry, type RGB } from './treeModels.ts';
 
@@ -164,6 +165,7 @@ export function banffGeometries(): Record<BanffSlot, THREE.BufferGeometry> {
 // ---- where each species stands ----
 
 export interface BanffGround {
+  bluff(x: number, z: number): boolean;
   /** True within ~110 m of open water (spruce and willow country). */
   nearWater(x: number, z: number): boolean;
   /** 0..1, low frequency: high values are aspen groves. */
@@ -200,7 +202,10 @@ export function banffGround(route: Route, osm: OsmWorld, margin: number): BanffG
   ctx.fill(path, 'evenodd');
   ctx.stroke(path);
   const water = ctx.getImageData(0, 0, W, H).data;
+  // Bare bluff at the viewpoint. Preserve the trees either side of the opening.
+  const [hx, hz] = lonLatToWorld(route.frame, -115.520055, 51.18854);
   return {
+    bluff: (x, z) => (x - hx) ** 2 + (z - hz) ** 2 < 78 ** 2,
     nearWater: (x, z) => {
       const c = Math.floor((x - x0) / CELL), r = Math.floor((z - z0) / CELL);
       return c >= 0 && r >= 0 && c < W && r < H && water[(r * W + c) * 4] > 128;
@@ -219,15 +224,31 @@ const DOUG_FROM = 21500, DOUG_TO = 27500;
  * `kind` is the canopy model's guess (1 conifer, 2 broadleaf), `dist` the distance to the road edge.
  */
 export function placeBanffTree(
-  g: BanffGround, add: BanffAdd, tint: THREE.Color,
+  g: BanffGround, add: BanffAdd, tint: THREE.Color, ground: (x: number, z: number) => number,
   t: { i: number; x: number; y: number; z: number; h: number; cr: number; kind: number; edge: boolean; dist: number; s: number },
 ) {
   const { i, x, y, z, h, cr, kind, edge, dist, s } = t;
   const r1 = hash2(i, 17), r2 = hash2(i, 29), r3 = hash2(i, 53), r4 = hash2(i, 61);
+  if (g.bluff(x, z)) return;
   const rot = r2 * 6.283;
   const grove = g.grove(x, z);
   const wet = g.nearWater(x, z);
   const jitter = 0.85 + hash2(i, 41) * 0.3;
+  // Short spires grow in patches at the forest edge, leaving the dam,
+  // meadows without canopy and the open town approaches clear.
+  if (dist > 4 && dist < 42 && h > 8 && s > 5600 && s < 26600 && (s < 10600 || s > 11600)) {
+    const patch = valueNoise(x, z, 23, 41);
+    if (patch > 0.32 && hash2(i, 117) < (s < 9500 ? 0.72 : 0.46)) {
+      const a = hash2(i, 121) * 6.283, d = 3 + hash2(i, 123) * 4;
+      const px = x + d * Math.cos(a), pz = z + d * Math.sin(a);
+      const py = ground(px, pz);
+      if (Number.isFinite(py) && !g.bluff(px, pz)) {
+        const height = 2.1 + (0.45 + patch) * hash2(i, 127) * 6;
+        tint.setRGB(0.27, 0.435, 0.26).multiplyScalar(0.78 + r4 * 0.54);
+        add('extraA', px, py - 0.23, pz, height * (0.81 + r3 * 0.38), height, a, tint);
+      }
+    }
+  }
   // aspen: the canopy model's broadleaves in grove country, and some small conifers standing in a grove
   const aspen = h < 19 && ((kind === 2 && grove > 0.3) || (kind === 1 && grove > 0.62 && h < 17 && r3 < 0.55) || (kind === 1 && wet && grove > 0.5 && h < 14 && r3 < 0.3));
   if (aspen) {
@@ -244,19 +265,19 @@ export function placeBanffTree(
   }
   // Douglas-fir: big open crowns on Tunnel Mountain's dry slopes
   if (s > DOUG_FROM && s < DOUG_TO && h >= 12 && r3 < 0.55) {
-    tint.setRGB(0.27, 0.4, 0.24).multiplyScalar(0.8 + r4 * 0.35);
+    tint.setRGB(0.33, 0.49, 0.32).multiplyScalar(0.8 + r4 * 0.35);
     add('extraB', x, y - 0.4, z, Math.min(Math.max(cr * 0.9, h * 0.2), h * 0.34) / 0.24 * jitter, h, rot, tint);
     return;
   }
   // spruce: near water and in moist hollows, dark and narrow, branches to the ground
   const spruce = (wet && r3 < 0.7) || (grove < 0.3 && h >= 10 && r3 < 0.28) || (edge && dist < 25 && r3 < 0.1);
   if (spruce) {
-    tint.setRGB(0.19, 0.33, 0.29).multiplyScalar(0.8 + r4 * 0.35);
+    tint.setRGB(0.24, 0.405, 0.33).multiplyScalar(0.8 + r4 * 0.35);
     add('extraA', x, y - 0.4, z, Math.min(Math.max(cr * 0.8, h * 0.1), h * 0.19) / 0.24 * jitter, h * (0.85 + r1 * 0.2), rot, tint);
     return;
   }
   // lodgepole pine: yellowish-green, slender; the ones along the road keep more of their crown
-  tint.setRGB(0.32, 0.43, 0.22).multiplyScalar(0.75 + r4 * 0.4);
+  tint.setRGB(0.39, 0.51, 0.28).multiplyScalar(0.75 + r4 * 0.4);
   const slot: BanffSlot = edge ? 'spruceO' : 'spruceF';
   const wLodge = Math.min(Math.max(cr * 0.95, h * 0.08), h * 0.15) / 0.13 * jitter;
   add(slot, x, y - 0.4, z, wLodge, h * (0.9 + r1 * 0.2), rot, tint);
@@ -265,6 +286,9 @@ export function placeBanffTree(
   if (dist > 5 && dist < 70 && h >= 9 && hash2(i, 83) < 0.6) {
     const a = hash2(i, 89) * 6.283, d = 2.2 + hash2(i, 97) * 1.6;
     tint.multiplyScalar(0.9 + hash2(i, 101) * 0.2);
-    add(slot, x + Math.cos(a) * d, y - 0.5, z + Math.sin(a) * d, wLodge * (0.8 + hash2(i, 103) * 0.3), h * (0.7 + hash2(i, 107) * 0.25), rot + 1.7, tint);
+    const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    const py = ground(px, pz);
+    if (!Number.isFinite(py) || g.bluff(px, pz)) return;
+    add(slot, px, py - 0.4, pz, wLodge * (0.8 + hash2(i, 103) * 0.3), h * (0.7 + hash2(i, 107) * 0.25), rot + 1.7, tint);
   }
 }

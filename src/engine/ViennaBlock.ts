@@ -495,6 +495,8 @@ export interface ViennaOpts {
   banded?: boolean;
   /** Overrides the German name test for monuments (London). */
   monument?: boolean;
+  /** Street-level fittings share the exact footprint and ground plane of the wall. */
+  frontage?: (ring: THREE.Vector2[], sign: number, ground: number) => void;
 }
 
 export function addViennaBlock(
@@ -647,6 +649,8 @@ export function addViennaBlock(
     cornice(b, local, sgn, wallTop, wall, total >= 17 ? 1.9 : 1.2);
   }
   b.setAux(0);
+
+  if (total >= 8 && bottom < gmax + 1 && !glass && !monument) opts?.frontage?.(local, sgn, gmax);
 
   // --- corner turret with a small dome on some corner blocks
   if (!glass && !monument && !part && area > 260 && total >= 17 && kind !== 'dome' && kind !== 'onion' && kind !== 'spire' && rnd(seed + 40) < 0.22) {

@@ -844,3 +844,25 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   branch reads as overcast silver-grey reflection (`Buildings.ts`, one line), plus a grey-green tint.
 - **Regent Street shops**: fascia colour is drawn per shop from seven paints, a shop is one or two units wide,
   and some have a striped awning. Neighbours no longer share the colour of the whole block.
+
+## 2026-12-13 · Comparing the three loops at riding height
+
+- Sparse Banff forests hid a placement error. A second pine inherited its neighbour's height across a
+  slope. In Vegetation.ts and banffTrees.ts, check the candidate against water, buildings and roads
+  and query the flattened ground at its own coordinates. Use the same rule for understory spruce.
+- The Minnewanka reservoir looked level with a grassy field. GroundCover.ts streams stones on the
+  water side of the crest. In terrainMaterial.ts, keep more of the glacial water colour at grazing
+  angles and vary the limestone with the direction of the beds.
+- Banff Avenue looked empty even with walkers present. One mapped footway can turn into a side street
+  or run an entire block between samples. In banffTown.ts, split it at crossings, sample by distance
+  and populate only the parallel sections. Face the short ends of shop lots towards the nearest road
+  where appropriate in banffBuildings.ts.
+- Rio's props loaded while the moving crowd was absent. Its city pavement disabled the suburban
+  branch in Life.ts. Load RioLife independently and keep the crowd off the player's line. In
+  rioTrees.ts, use the same promenade spans as the mosaic to fill gaps in the mapped strip of sand.
+- London's upper windows jumped sideways across the mezzanine because the facade hash included the
+  darker ground-storey paint. In londonBlock.ts, use shared building heights and attach projecting
+  trim to the actual footprint from ViennaBlock.ts. In Life.ts, reduce the nearest-path bias and
+  reject occupied positions when distributing walkers.
+- Run scripts/e2e-loops.mjs with PORT set to an isolated preview. It advances the scenes and checks
+  that pedestrians actually move. Menu playback alone cannot catch a disconnected scene component.
