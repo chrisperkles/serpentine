@@ -16,6 +16,7 @@ import {
 } from './shared.tsx';
 import { StravaSegments } from './StravaSegments.tsx';
 import { WorkoutDetail, WorkoutList } from './WorkoutLibrary.tsx';
+import { RoutePreview } from './RoutePreview.tsx';
 import { GroupDialog } from './GroupDialog.tsx';
 import type { RoomOptions } from '../../net/protocol.ts';
 
@@ -295,17 +296,19 @@ function RouteHero({
   return (
     <section className="hero" aria-label="Selected route">
       <div className="hero-text">
-        <h1 className="hero-name">{entry.data.name}</h1>
-        <p className="hero-sub">
-          <span>{entry.data.region ?? (entry.data.source === 'drawn' ? 'Drawn route' : 'Imported GPX')}</span>
-          {cat && <span className="tag">{CATEGORY_LABEL[cat]}</span>}
-          {entry.data.loop && <span className="tag">Loop</span>}
-          {onDelete && (
-            <button className="link danger" onClick={onDelete}>
-              Remove route
-            </button>
-          )}
-        </p>
+        <div className="hero-title">
+          <h1 className="hero-name">{entry.data.name}</h1>
+          <p className="hero-sub">
+            <span>{entry.data.region ?? (entry.data.source === 'drawn' ? 'Drawn route' : 'Imported GPX')}</span>
+            {cat && <span className="tag">{CATEGORY_LABEL[cat]}</span>}
+            {entry.data.loop && <span className="tag">Loop</span>}
+            {onDelete && (
+              <button className="link danger" onClick={onDelete}>
+                Remove route
+              </button>
+            )}
+          </p>
+        </div>
         <dl className="hero-stats">
           <div>
             <dt>Distance</dt>
@@ -345,7 +348,10 @@ function RouteHero({
           </label>
         )}
       </div>
-      <RouteShape entry={entry} size={168} />
+      <div className="hero-visuals">
+        <RoutePreview key={entry.data.id} entry={entry} />
+        <RouteShape entry={entry} />
+      </div>
       <Profile entry={entry} height={120} bins={70} className="hero-profile" />
     </section>
   );

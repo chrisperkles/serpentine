@@ -2872,6 +2872,7 @@ button.plan-cal-day:hover {
 }
 
 .ride-pane {
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -2897,7 +2898,8 @@ button.plan-cal-day:hover {
 }
 
 .route-shape {
-  grid-area: shape;
+  width: 168px;
+  height: 168px;
   border-radius: 10px;
   background: rgba(238, 243, 244, 0.035);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -2966,6 +2968,208 @@ button.plan-cal-day:hover {
   grid-area: profile;
   width: 100%;
   margin-top: 10px;
+}
+
+.hero-visuals {
+  grid-area: shape;
+  display: flex;
+  gap: 12px;
+  --tile-height: clamp(100px, 15cqw, 168px);
+}
+
+.hero-visuals:has(.preview-tile) > .route-shape {
+  width: var(--tile-height);
+  height: var(--tile-height);
+}
+
+.preview-tile {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex: none;
+  display: flex;
+  align-items: end;
+  align-self: start;
+  height: var(--tile-height);
+  aspect-ratio: 16 / 9;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink-2);
+  font: 600 21px var(--cond);
+  color: white;
+}
+
+.preview-tile img,
+.preview-tile::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+
+.preview-tile::after {
+  content: '';
+  border-radius: inherit;
+  background: linear-gradient(transparent 35%, rgba(3, 12, 19, 0.9));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.preview-tile:hover::after,
+.preview-tile:focus-visible::after {
+  box-shadow: inset 0 0 0 2px var(--signal);
+}
+
+.preview-tile > span {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.preview-tile small {
+  margin-left: auto;
+  font: 600 14px 'Barlow', sans-serif;
+}
+
+.hero:has(.preview-tile) .hero-stats {
+  gap: 8px clamp(14px, 2.5cqw, 32px);
+}
+
+@container (max-width: 880px) {
+  .hero:has(.preview-tile) {
+    grid-template-areas: 'text shape' 'stats stats' 'lead lead' 'profile profile';
+    column-gap: 14px;
+  }
+
+  .hero:has(.preview-tile) .hero-text {
+    display: contents;
+  }
+
+  .hero-title {
+    grid-area: text;
+    min-width: 0;
+  }
+
+  .hero:has(.preview-tile) .hero-name {
+    font-size: clamp(32px, 5.3cqw, 46px);
+  }
+
+  .hero-sub {
+    flex-wrap: wrap;
+  }
+
+  .hero-stats {
+    grid-area: stats;
+  }
+
+  .lead-in-toggle {
+    grid-area: lead;
+    margin-top: 6px;
+  }
+}
+
+@container (max-width: 580px) {
+  .hero:has(.preview-tile) {
+    grid-template-areas: 'text text' 'shape shape' 'stats stats' 'lead lead' 'profile profile';
+  }
+
+  .hero-visuals {
+    margin-bottom: 10px;
+  }
+}
+
+.preview-dialog {
+  width: min(94vw, 960px, (100dvh - 184px) * 16 / 9);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--snow);
+  box-shadow: 0 20px 80px #0009;
+}
+
+.preview-dialog::backdrop {
+  background: rgba(3, 11, 16, 0.76);
+  backdrop-filter: blur(6px);
+}
+
+.preview-dialog header,
+.preview-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+}
+
+.preview-dialog h2 {
+  font: italic 800 32px/1 var(--cond);
+}
+
+.preview-dialog header span {
+  color: var(--mist);
+}
+
+.preview-switch {
+  margin-left: auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.preview-dialog .preview-close {
+  margin-left: auto;
+  flex-shrink: 0;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.preview-switch + .preview-close {
+  margin-left: 0;
+}
+
+.preview-dialog .preview-close:hover {
+  color: var(--signal);
+}
+
+.preview-dialog video,
+.preview-dialog img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: black;
+}
+
+.preview-dialog footer span {
+  min-width: 155px;
+  font: 600 19px var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-dialog footer {
+  min-height: 84px;
+  padding-block: 6px;
+}
+
+.preview-dialog .route-shape {
+  width: 72px;
+  height: 72px;
+}
+
+@media (max-width: 930px), (max-height: 640px) {
+  .preview-dialog header span { display: none; }
+  .preview-dialog h2 { font-size: 24px; }
+}
+
+.preview-dialog footer canvas:not(.route-shape) {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
 }
 
 .how .pane-head h2,

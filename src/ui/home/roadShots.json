@@ -1,0 +1,16 @@
+{
+  "central-park": {"start": 8723, "time": "noon", "speed": 10, "camera": "skyline"},
+  "gaisberg": {"start": 9000, "time": "morning", "speed": 13, "camera": "scenic"},
+  "wolfgangsee": {"start": 16180, "time": "morning", "speed": 13, "camera": "scenic"},
+  "vienna-ring": {"start": 2790, "time": "morning", "speed": 13, "camera": "scenic"},
+  "wachau": {"start": 24060, "time": "morning", "speed": 13, "camera": "scenic"},
+  "formentor": {"start": 19022, "time": "noon", "speed": 9, "camera": "scenic"},
+  "neusiedler-see": {"start": 17790, "time": "golden", "speed": 13, "camera": "bend"},
+  "kitzbueheler-horn": {"start": 8920, "time": "golden", "speed": 13, "camera": "bend"},
+  "sa-calobra": {"start": 5410, "time": "morning", "speed": 10, "camera": "bend"},
+  "grossglockner": {"start": 19980, "time": "noon", "speed": 9, "camera": "bend"},
+  "alpe-dhuez": {"start": 9740, "time": "morning", "speed": 13, "camera": "scenic"},
+  "sydney": {"start": 195, "time": "noon", "speed": 10, "camera": "scenic"},
+  "ventoux": {"start": 20450, "time": "morning", "speed": 13, "camera": "scenic"},
+  "stelvio": {"start": 23910, "time": "morning", "speed": 10, "camera": "bend"}
+}

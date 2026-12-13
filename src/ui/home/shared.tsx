@@ -76,7 +76,7 @@ export function Profile({ entry, height, bins, className }: { entry: RouteEntry;
 }
 
 /** Route outline in plan view, coloured by gradient. */
-export function RouteShape({ entry, size = 150 }: { entry: RouteEntry; size?: number }) {
+export function RouteShape({ entry, marker }: { entry: RouteEntry; marker?: number }) {
   const ref = useCanvas(
     (c) => {
       const dpr = window.devicePixelRatio || 1;
@@ -125,10 +125,24 @@ export function RouteShape({ entry, size = 150 }: { entry: RouteEntry; size?: nu
       ctx.beginPath();
       ctx.arc(sx, sy, 4, 0, Math.PI * 2);
       ctx.fill();
+      if (marker !== undefined) {
+        let i = 1;
+        while (i < d.length - 1 && d[i] < marker) i++;
+        const t = Math.max(0, Math.min(1, (marker - d[i - 1]) / (d[i] - d[i - 1] || 1)));
+        const [ax, ay] = P(pts[i - 1]);
+        const [bx, by] = P(pts[i]);
+        ctx.beginPath();
+        ctx.arc(ax + t * (bx - ax), ay + t * (by - ay), 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffc93c';
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
     },
-    [entry],
+    [entry, marker],
   );
-  return <canvas ref={ref} className="route-shape" style={{ width: size, height: size }} aria-hidden />;
+  return <canvas ref={ref} className="route-shape" aria-hidden />;
 }
 
 export function RouteStatsLine({ entry }: { entry: RouteEntry }) {
