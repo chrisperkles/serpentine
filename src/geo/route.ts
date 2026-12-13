@@ -2,7 +2,9 @@
 // with DEM-derived elevation, gradient, heading and curvature.
 
 import { DEM_MAX_Z, elevationAtMercSync, localDemCovers, localDetailZoom, preloadDemBest, preloadDemForPoints } from './elevation.ts';
-import { lonLatToMerc, makeFrame, mercToLonLat, mercToWorld, type WorldFrame } from './mercator.ts';
+import { coincidentSamples } from './shared.ts';
+import { cutUnderOverpasses, findOverpasses, findRouteBridges, finishOverpasses, loadBridgeInput, shapeDeck, type Overpass, type RouteBridge } from './bridges.ts';
+import { lonLatToMerc, lonLatToWorld, makeFrame, mercToLonLat, mercToWorld, type WorldFrame } from './mercator.ts';
 
 export type RouteCategory = 'climb' | 'rolling' | 'flat' | 'city';
 
@@ -92,6 +94,16 @@ export interface Route {
   /** Tunnel spans [from, to] in metres along the route. */
   tunnels: [number, number][];
   underpasses: Underpass[];
+  /** Where the route rides on a deck over water, a valley, a road or rails (geo/bridges.ts); ele is the deck there. */
+  bridges: RouteBridge[];
+  /** World circles where OSM buildings are left out (a landmark structure stands there). */
+  clear: { x: number; z: number; r: number }[];
+  /** How tunnels are drawn: 'lined' (city bore, built portals) or the default rough rock. */
+  tunnelStyle?: string;
+  /** 1 where the route rides a road it already rode (geo/shared.ts): builders skip these samples. */
+  dupe: Uint8Array;
+  /** Bridges crossing over the route. */
+  overpasses: Overpass[];
   turnEnd: TurnPath | null;
   turnStart: TurnPath | null;
   /** The profile and the ground beside the road come from fine local tiles (1 m lidar), not the 10 m global DEM. */
@@ -223,6 +235,23 @@ export async function buildRoute(data: RouteData): Promise<Route> {
   // DEM is the rock above a cutting. The road takes the profile's lower hull there.
   const tunnels = (data.tunnels ?? []).map(([a, b]) => [Math.min(a, b), Math.max(a, b)] as [number, number]);
   for (const [a, b] of [...tunnels, ...(data.cuts ?? [])]) lowerHull(ele, step, a, b);
+  // bridges: under a span the DEM is the river or the valley, not the road. The deck gets its own profile between the
+  // abutments (eased into the approaches) before the smoothing below rounds the joins; a road passing under a bridge
+  // is lowered out of the DEM bump of the bridge's embankment
+  const bin = await loadBridgeInput(data.id);
+  const bridges = findRouteBridges(bin.ways, frame, x, z, step, bin.bridges, data.climbFrom ? leadIn - data.climbFrom.cut : 0, bin.auto);
+  const overpasses = findOverpasses(bin.ways, frame, x, z, step, bridges, bin.overpasses);
+  shapeDeck(ele, step, bridges);
+  cutUnderOverpasses(ele, step, overpasses, lowerHull);
+  // The reservoir DEM gives the entire Minnewanka causeway the water elevation.
+  // Restore a shallow earth crest above it and ease back onto the two approaches.
+  if (data.id === 'banff') {
+    for (let i = 0; i < n; i++) {
+      const s = i * step;
+      const t = Math.max(0, Math.min(1, (s - 10640) / 140, (11600 - s) / 140));
+      ele[i] += 3.6 * t * t * (3 - 2 * t);
+    }
+  }
   // DEM on steep hillsides is noisy where the road is cut in; smooth over ~±60 m
   ele = smooth(ele, Math.round(30 / step), 3, closed);
   // the DEM puts both passes of a self-crossing at one height: the lower one drops under the bridge
@@ -238,6 +267,8 @@ export async function buildRoute(data: RouteData): Promise<Route> {
       ele[i] = i <= iu ? ele[i0] + ((low - ele[i0]) * (i - i0)) / Math.max(1, iu - i0) : low + ((deck - low) * (i - iu)) / Math.max(1, io - iu);
     }
   }
+
+  finishOverpasses(overpasses, ele, step);
 
   // Centre the slope and tangent windows across the finish, including the duplicate vertex.
   const sample = (i: number) => closed ? wrapIndex(i, n - 1) : Math.max(0, Math.min(n - 1, i));
@@ -310,6 +341,11 @@ export async function buildRoute(data: RouteData): Promise<Route> {
     bounds: [minX, minZ, maxX, maxZ],
     tunnels,
     underpasses,
+    bridges,
+    clear: bin.clear.map((c) => { const [cx, cz] = lonLatToWorld(frame, c.lon, c.lat); return { x: cx, z: cz, r: c.r }; }),
+    tunnelStyle: bin.tunnelStyle,
+    dupe: coincidentSamples(x, z, heading, step),
+    overpasses,
     ...turns(data, frame, { x, z, ele, n, step }, demZ),
     detailDem: detailZ > 0,
     leadIn,
@@ -549,7 +585,7 @@ export function pointAt(r: Route, s: number, out: Partial<RoutePoint> = {}): Rou
 export class RouteIndex {
   private cell: number;
   private grid = new Map<number, number[]>();
-  private route: Route;
+  readonly route: Route;
   /** Turnaround samples (both ends): x, z, ele, path id (segments only join within one path). */
   private ex: number[] = [];
   private ez: number[] = [];

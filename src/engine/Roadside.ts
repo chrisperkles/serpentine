@@ -132,6 +132,10 @@ export class Roadside extends WorldGroup {
         if (drop > minDrop) need[side][i] = 1;
       }
     }
+    // The lake is on the left of the Minnewanka dam. The shallow fill misses the steep-drop test.
+    if (route.id === 'banff') {
+      need[-1].fill(1, Math.ceil(10760 / route.step), Math.floor(11480 / route.step));
+    }
     // outside of hairpins
     const span = Math.round(36 / route.step);
     for (const s of findHairpins(route)) {
@@ -144,8 +148,8 @@ export class Roadside extends WorldGroup {
       const outside: 1 | -1 = turn > 0 ? -1 : 1; // turning right → outside is on the left
       for (let j = Math.max(0, c - span); j < Math.min(n, c + span); j++) need[outside][j] = 1;
     }
-    // no barriers inside tunnels, nor where a bridge model brings its own parapets
-    const spans = [...route.tunnels, ...route.underpasses.flatMap((u) => [[u.s - 9, u.s + 9], [u.over - 9, u.over + 9]] as [number, number][])];
+    // no barriers inside tunnels or on bridges (Bridges.ts has its own parapets), nor where a bridge model brings its own
+    const spans = [...route.tunnels, ...route.bridges.map((b) => [b.a - 3, b.b + 3] as [number, number]), ...route.underpasses.flatMap((u) => [[u.s - 9, u.s + 9], [u.over - 9, u.over + 9]] as [number, number][])];
     for (const [ta, tb] of spans) {
       for (let i = Math.max(0, Math.floor(ta / route.step) - 1); i <= Math.min(n - 1, Math.ceil(tb / route.step) + 1); i++) {
         need[1][i] = need[-1][i] = 0;
@@ -409,6 +413,9 @@ export class Roadside extends WorldGroup {
       const bend = route.radius[i] < 150;
       next = i + Math.round((bend ? 25 : 50) / route.step);
       const h = route.heading[i];
+      if (route.dupe[i]) continue; // the same road ridden twice: its posts stand once
+      // a deck has its own railing: posts inside it would stand on the slab
+      if (route.bridges.some((b) => i * route.step > b.a - 2 && i * route.step < b.b + 2)) continue;
       for (const side of [1, -1] as const) {
         if (railAt(side, i)) continue;
         const off = hw + 0.75;

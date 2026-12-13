@@ -102,6 +102,42 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   the lower pass 7 m over the 160 m before it, builds a short underpass whose bore is the Blender bridge, and gives
   the ground under the bridge a flat floor (sloped terrain triangles stuck out of the arch as pale spikes before).
   Where: `route.ts` `findUnderpasses`, `Tunnel.ts`, `Terrain.flatten`.
+- **The Wachau road dived 22 % into the Danube and ran at water level across it.** The DEM under a river bridge is the
+  river, the road was a causeway on flattened ground, and the profile fell 23 m in 80 m and climbed 9 % out (25.8 %
+  steepest). Fix: bridges are first-class. `bake-bridges.mjs` bakes the OSM `bridge=*` ways near the route; at load
+  `buildRoute` finds the stretches the route runs along (6.5 m, in the way's direction, ends not overshooting by the
+  match radius), replaces the raw DEM on the span with a deck line between the abutments (+ a crest) before the
+  smoothing, lifts it to the clearance over the lowest ground when the banks are flat, eases the lift into the
+  approaches at a capped grade (the lift is a smoothstep: steepest slope 0.75 x lift / ramp, so budget the crest too),
+  and `Terrain.flatten` returns the natural ground under the span, so the river continues below with no causeway.
+  `groundHeight` returns the deck top inside the road's width, so props, cars and signs stand on the deck instead of
+  the river bed. Guard rails skip spans. Where: `geo/bridges.ts`, `route.ts`, `Terrain.ts`, `Bridges.ts`, `Roadside.ts`.
+- **Bridges over the road need the road lowered first.** In the DEM the road under an overpass reads as the overpass's
+  embankment bump (the road "climbs" 3 to 6 m into the bridge). Fix: `cutUnderOverpasses` runs the tunnel's `lowerHull`
+  across a crossing when the DEM stands over its surroundings by more than 1.2 m; the deck is `clearance` + 1.1 m over the
+  smoothed road. Crossings that only touch the road at their end (a ramp) and near-parallel ways do not count; two
+  carriageways within 45 m become one deck. Where: `geo/bridges.ts`.
+- **Do not match a route to a way with a plain distance test.** A radius of 6.5 m grows a 16 m way into a 29 m span
+  (the route is "within 6.5 m" of the way's end point for 6.5 m beyond it), and a road passing under the route is within
+  the radius for 2-3 samples. Fix: ignore samples more than 1.5 m beyond the way's own ends, require the route to run along
+  the way (|cos| > 0.8 for 75 % of the run). Where: `bridges.ts` `detectSpans`.
+- **A road ridden twice (out and back on one two-way road) z-fought and doubled its posts.** The 4 m route polyline
+  has two passes 0 m apart, so `Road` built two asphalt ribbons on the same line. Fix: `geo/shared.ts`
+  `coincidentSamples` marks the later pass (within 1.5 m of an earlier sample, running along it, for at least 6 samples;
+  a crossing or a hairpin neighbour does not qualify) as `route.dupe`; `Road.strip` skips quads whose samples are all dupe,
+  `Roadside` posts skip them. Anything else that builds per route sample must do the same.
+- **A deck that two passes of the route go under was built twice, and a column stood in the road.** Out and back under
+  the same bridge detects the overpass twice (same OSM way ids): `Bridges` builds one per way-id set. Columns of a
+  skewed deck are tested against every route sample (all passes) and left out within road half-width + 1.4 m.
+- **Overpass highways stopped in the meadow.** An OSM bridge way is only the structure; the road before and after
+  is not in the bake. `Overpass.run`/`fence` (default 320 m and a wildlife fence for motorway/trunk) draw a plain
+  ribbon with edge lines on the ground beyond the embankments. `railway` ways are never route bridges (a shallow crossing
+  under one read as riding on it). Structure lists can live in `public/bridges/<id>.json` as
+  `{ways, bridges, overpasses}`; `bake-bridges.mjs` keeps them on a re-bake.
+- **Rio's Tunel Novo was a rock burrow.** A city road tunnel is lined and portalled. `tunnelStyle: "lined"` in
+  `public/bridges/<id>.json` (not the route file) makes `Tunnel.ts` draw a smooth tiled bore (dark dado, pale walls, a
+  lamp strip every 3 m) and a built portal face at each mouth: columns across the cutting from the arch up to the
+  ground sampled just outside the mouth (a fixed-height face stood half buried in Rio's 12 m cutting). Rock stays the default.
 - **No retaining walls although OSM has 168 on Sa Calobra.** They are hillside terrace walls (marges), a median
   120 m from the road; OSM rarely maps a road's own walls. And the old test read the ground at the wall line, which
   is flattened to the road, so every wall looked "at road level". Fix: classify walls by the ground 3 m further out,
@@ -162,6 +198,12 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   was `prevS < start`, and a ride starts at exactly 0. Fix: `prevS <= start && s > start`. Where: `session.ts`
   `updateSegments`.
 
+- **Chase camera swung to a top-down view beside steep ground (Rio 1500, 10300, 13700 m; not reproduced after the DEM
+  rebake).** The camera floor was the raw DEM under the camera plus 1.3 m, so any rock face, building remnant or still
+  coarse tile beside the road lifted it by metres. Fix: the floor is the rendered ground (road cut included, `groundHeight`)
+  and behind the rider (chase, first) it may lift the camera by at most 1.2 m. Gaisberg 4000 chase unchanged. Where:
+  `CameraRig.ts`, `Engine.ts`.
+
 ## Data and bakes
 
 - **Turnaround bake found no loop.** `shortestCycle` returned `[]`, which is not null. Fix: a simple-cycle DFS with
@@ -211,6 +253,58 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   nodes take their own single tile. Where: `Terrain.visit`, `FINE_Z`, `loadTexture`.
 - **`sanitize` cannot eat retaining walls.** Its cliff limit is `max(150 m, 4 pixels)`, far above any wall, so the
   1 m detail is safe at every zoom; it now skips NaN "no data" pixels. Where: `elevation.ts` `sanitize`.
+- **Terrarium z15 tiles are not a city DEM (Rio).** Voids come as whole squares of one constant height (the Lagoa read 85,
+  38 and 97 m in different squares, the sea +4 to +20 m) and roofs of 30 to 100 m towers stay in, so a flat beach avenue
+  had 20 to 37 m bumps. Fix: `scripts/dem-bare-earth.py` (Copernicus GLO-30, hydro-flattened, minus smoothed OSM building
+  heights x 1.3 and canopy x 0.6, land floor 3 m because the terrain shader paints ground under ~1.6 m as water), baked
+  with `bake-dem.py` into local z15 tiles. Check a new flat city with a profile print before shooting anything.
+- **Overpass can answer 200 with half a result.** A `remark` field (runtime or memory exceeded) means partial data.
+  `fetch-city-osm.mjs` rejects it, caches per box and retries; keep queries small (split by group).
+- **Sports-ground floodlights tagged `man_made=mast` + `tower:type=lighting` draw as transmitter towers.** `bake-osm.mjs`
+  drops them (108 in Rio).
+- **`bake-routes.mjs` used to wipe hand-added `tunnels`, `cuts`, `underpasses`, `leadIn`.** It now copies them from the
+  existing route file.
+- **The sun is a fixed preset and not latitude-aware** (noon sun in the south, azimuth 185). Southern hemisphere routes
+  have the sun behind the rider heading north-wards; the terrain photo de-light direction is also hard-coded.
+
+- **Banff has no open lidar.** NRCan's HRDEM mosaics (1 m, 2 m) and the East Kootenay lidar item list Banff in their STAC
+  bbox but hold no pixels there (the coverage edge is near 115.45 W / 51.15 N): a STAC hit is only the project envelope.
+  Read a window of the COG and count valid pixels before planning a bake. Where: `research/banff/sources.md`.
+- **A canopy tile boundary silently dropped half the route.** `chm-city.py` wrote only the largest of several quadkey
+  tiles. Fix: `scripts/chm-mosaic.py` warps every tile into one UTM grid first. Where: `scripts/chm-mosaic.py`.
+- **`bake-trees.py --window` does nothing at 1 m pixels** (the window rounds to the same odd size), and `--fill` on a
+  forest route more than tripled the count (330,000 for Banff). Use `--corridor` to set the count.
+- **A route that rides a road twice (out and back) draws its ribbon twice.** Where the two passes are the same OSM way
+  the asphalt z-fights; separate carriageways are fine. See `research/banff/structures.md`.
+
+- **London's first bake had no viaducts, no tree species and no skyline parts.** `KEEP` dropped `railway`,
+  `bridge:structure`, `species`, `genus` (the base query fetched trees and bridges but their tags were discarded at
+  compaction), and the bake's skyline query takes `way[building]` only, so far towers lose their `building:part`s.
+  Fix: `KEEP` gained those tags; `research/london/fetch-extras.mjs` fetches railways, `man_made=bridge`, leisure and
+  tall parts/relations in 16 route tiles and merges with `--add=`. Re-bake the base file after any `KEEP` change:
+  `--add=` cannot restore tags the first bake already dropped. Where: `scripts/bake-osm.mjs`.
+- **A city route can span several canopy-height tiles; the old crop script wrote only the largest.** Fix: reproject
+  every tile into one UTM grid and take the max. Where: `scripts/chm-crop.py` (London fits one tile; the code is for the
+  next city).
+- **Deep metro tubes look like tunnels the route "runs in".** A parallel-way test against `tunnel=yes` ways lists
+  hundreds of Tube lines. `scripts/structures.mjs` keeps road tunnels only and counts the rest.
+- **Overpass mirrors die mid-job.** kumi.systems answered with a database error and overpass-api.de refused connections
+  for an hour; maps.mail.ru carried the whole London bake. Retry per tile with a pause, and check the element count of
+  every tile (one tile was missing from a first run).
+- **Rio's beach avenues were sea (profile 0 m, wet road, apartment-roof bumps).** Copernicus GLO-30 reads the beach and the
+  seafront avenues as 0 to 1 m (hydro-flattened "water"), roofs of towers as ground, and a 3 m land floor made a 3 m step
+  to every shore. Fix in `scripts/dem-bare-earth.py`: land = GLO land plus OSM beach polygons plus 14 m around every
+  non-bridge road; a morphological opening (120 m) takes towers and unmapped blocks off the plain; roads within 1.5 km of
+  water stand at most 6 m; beaches climb from the waterline at 4.5 % (cap 2.6 m, under the 3 m promenade), other shores at
+  28 %; water falls 3 % to -1.5 m (the terrain shader reads that as depth, the open-sea plane at -2 stays below);
+  named summits are raised to their surveyed height with a 70 m gaussian (a 30 m model rounds a granite dome off by
+  20 to 70 m; the limit is the highest cell within 250 m of the OSM point, not the point). Residual hills get `cuts`.
+  Ride profile now 3 to 6 m, worst grade 2.7 %. Where: `scripts/dem-bare-earth.py`, `public/routes/rio.json`.
+- **Rio's sand polygons are patchy** (Copacabana is a relation of loose segments; inner rings are lifeguard posts, not
+  holes). The terrain shader reads low flat ground that is not the lagoon's bank as sand (`uRioSea`), the polygons only add.
+- **The mosaic promenade** is the road ribbon's right ledge, widened over 40 m at each end of a span (`biome.promenade`,
+  per-vertex width and pattern in the `roadZ` attribute), patterns in GLSL (`rioGround.ts`), faded to their mean tone by pixel
+  footprint so they never shimmer. Ipanema/Leblon: black pills ringed in white stone; Copacabana: 0.4 m waves.
 
 ## Capture and review
 
@@ -606,3 +700,147 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   a single 24.6 ms frame. The chase camera sampled the same gap again 5.15 m later. A replay
   after the fix showed continuous motion at the line. Splitting park furniture into smaller
   groups saved triangles without improving measured frame times, so keep the original grouping.
+## Rio life hooks (rio-life)
+- **Sunday seafront.** `Life.traffic` asks `RioLife.carLateral(s, dir, lateral)`: on km 0 to 6.6 cars go only on the
+  land-side carriageway (found from OSM roads left of the route, median of five, `landLaneFrom`), against the route;
+  cars going the rider's way are removed (they would pass through the `free()` pool check if merely hidden: `visible`
+  is the pool's "in use" flag, so never hide a pooled vehicle, splice it). Parked kerb spots in the zone are dropped.
+- **Beach furniture is merged per 250 m of route** (`rioProps.ts`, `Batch`): parasols, towels, kit people (their
+  shared geometries, copied through a matrix) in one mesh per chunk with the PersonKit material. Statue height is
+  re-read every 2 s in `onBeforeRender` (it hides at y = -4000 until the DEM answers), so a corrected terrain moves it.
+- Beach placement uses `osm.shore.sand` polygons; until the ground agent's sea and sand land, the sand polygons lie
+  under the drawn sea at Leblon, so the crowd stands in the water there.
+- **Alpine height bands on a Rockies valley floor.** The terrain shader hard-coded the vegetated-bank band (1450 to 1900 m)
+  and the snow band (1500 to 1950 m): at Banff's 1,400 to 1,510 m road they turned pale limestone into snow and green
+  slopes into earth banks. Fix: `uBands` from `biome.lowlandBand` / `snowBand` (Alpine defaults unchanged). Where:
+  `terrainMaterial.ts`, `biome.ts` BANFF.
+- **The 30 m DEM (smoothed again for z13 and up) turns a 1,500 m limestone wall into a rounded hill, and the Esri photo
+  on it is a green smear.** Fix (biome `rockies`): slopes above the valley are painted from geology (conifer forest below
+  a wandering tree line, scree fans, bare rock in beds dipping south-west, snow only on summits), and `banffRock.ts`
+  adds world-keyed ridged relief to the mesh (octaves fade in with mesh cell size so LOD borders do not crack).
+  Keep photo luminance out of the rock colour (clamped, half weight): tile-to-tile imagery differences showed as pale seams.
+- **Water streaks** came from stretched value noise in the generic water normals; the Rockies lake uses its own nearly flat
+  normals, an opaque blue-green body colour and a lighter shallow band from the water mask edge.
+## London streets (london-streets agent)
+
+- **Sea-level water floods a 2 m city.** The terrain shader turns everything under ~1.6 m into water and `Engine` adds an
+  ocean plane when `route.minEle < 40`. Biome flag `noSea` switches both off (`uNoSea`, `Engine.ts`). Where: `biome.ts` London block.
+- **Thames colour.** The lake shader reflects the sky (bright blue). `murkyWater` (`uMurk`) mixes an opaque silt brown-green
+  with sky only at grazing angles; the sun glint is cut to 6 % or it shows a white patch.
+- **Missing parks mean grey ground.** The first London bake had no park or grass relations (Regent's Park, St James's):
+  the `streets` ground is pavement outside OSM parks. `public/osm/london-extra.json` (fetched with
+  scratchpad `fetch-streets.mjs`, merged in `loadOsmElements`) adds them, plus post boxes, phone boxes, bollards, crossings,
+  Tube entrances. `landuse=grass` counts as park only for route id `london` (`parseOsm`).
+- **Yellow kerb lines are measured from the kerb, not the ribbon.** In the street profile the asphalt runs on to
+  `uHalf + STREET_LEDGE`; lines at `uHalf - 0.4` sat in mid carriageway.
+- **Vehicles are Groups.** `Life.cars` is typed `THREE.Group[]`: wrap a procedural Mesh in a Group.
+## Rio trees and buildings (2026-12)
+
+- **Sea and beach cannot be read from the height model on Rio's seafront.** The road is flattened to ~0 m and the beach
+  is ~0 m too, so `sydneyGround(heightAt)` called the whole avenue "sea" and every beach palm was culled. Fix: for
+  `rioTrees` the zero set of `sydneyGround` is the OSM beach sand (`sandMask` in `rioTrees.ts`), i.e. `seaDist` means
+  distance to the sand. Canopy "trees" standing in the sea (ships, buoys: their impostor top cards hung over the water
+  as dark slivers) are dropped only within 250 m of the sand where the raw DEM is below 1 m; inland 0 m cells are land.
+- **Palm trunk and frond sizes are in crown-width units** like every model here: coconut crown radius ~0.26, imperial
+  ~0.15, almond ~0.4, forest dome ~0.36 to 0.42; fronds use the `grass` atlas region (long blades), almond and forest
+  cards the `leaves` region. The first almond (tiers of flat sparse cards) read as a Norfolk pine from the side: tiers
+  need thick overlapping cards with random tilt.
+- **Rio facades** (`rioBlock.ts`, surfaces 17 and 18): `aux` of 17 = type*100 + storeys (+1000 on an elevated part);
+  storeys come from the wall height so the roof closes on a floor. Balcony slab-and-rail boxes (surface 18, `aux` =
+  the box's bottom y) are real relief only on walls whose outward side is nearer the route than their inward side, within
+  140 m; elsewhere the shader paints the same band flat.
+## Banff forest, town and life (banff-forest-town)
+- A scene JSON without `"biome"` silently runs the default biome: `scenes/banff.json` had none, so every Banff biome field was dead. Check `biome` first when a route "ignores" its biome.
+- `biomeTweaks` are spread over the biome, so an old tweak (`buildings:'savoie'`, `posts`, `centreLine:false`) overrides the route's own style.
+- Baking trees: `--fill` with `--min-height 3` gave 384k trees on Banff (too many); `--min-height 7` gave 247k.
+- OSM footprints in Banff are whole blocks. Cut them into bays (6.5 to 20 m) and give each its own cross-section, roof and colour (`banffBuildings.ts`).
+- Townsite pavement: biome `townGround` paints only the route's built-up stretches into the mask B channel (`banffTown.ts`); the terrain shader then weights the `streets` ground by that channel (`uTown`).
+- Yellow centre line: double solid where the heading changes more than 0.087 rad over 30 m, dashed on straights (`Road.ts`, `uYellow`).
+## Landmark bridges and gates (London)
+
+- Tower Bridge, Wellington Arch: hand-built in `src/engine/londonBridges.ts`, driven by data (`landmark: "tower"`, `towers`, `height`, overpass `style: "gate"`). Draw the chain as many short boxes (about 1.5 m); long ones show stair-steps from the slope.
+- The DEM holds Tower Bridge's own piers as hills in the river. `lower` ranges in the bridge entry drop the terrain to the water within `lowerReach` of the route (Terrain.flatten hook, only runs for bridges that set it).
+- OSM models such landmarks as floating building parts. `clear` circles (lon, lat, r) in the bridge file filter buildings out before `new Buildings`; a gate's plinth must leave the passage open or the road runs into a wall.
+- **Pale discs of land round every Tower Bridge pier (fix round 1, london-fix-b).** The Thames relation maps piers and
+  pontoons as inner rings (about 1000 m2); `buildWaterMask` fills them evenodd, so each pier stood on a pale "sand
+  mound" in the drone view. `polygonsFrom` (`osm.ts`) drops water holes under 3500 m2 of bbox for London only.
+- **Terrain beside a bridge's first metres kept the raw DEM.** `Terrain.flatten` returns the natural ground along the
+  whole span (right for a river, wrong for an approach on land: at Tower Bridge km 18.6 a DEM hump rose past the deck
+  and filled the lower right of the chase frame as a grey slab). Bridge entries take `level: [[from, to]]` ranges
+  where the ground beside the deck is levelled like any verge. Where: `Terrain.ts`, `geo/bridges.ts`, `bridges/london.json`.
+- **Arch bridges take `spans` and `balustrade`.** The Serpentine Bridge has five arches and a stone balustrade; the
+  default is one arch per 34 m and a solid parapet. Where: `Bridges.ts` (`archProfile`, `parapets`).
+- **A tree's trunk radius scales with its crown width** (the instance scale is the crown width), so a 36 m wide plane
+  had a 0.8 m radius bole, 1.6 m at the flare. London's six crowns (`londonTrees.ts` `londonGeometries`) use slim
+  trunk radii in crown units, a leader the limbs climb (`stagger`), and the width is capped at 30 m; baked trees
+  within 4.2 m of the carriageway are pushed out so no trunk stands on the kerb. `parkTreeGeometry` takes a `ParkTweak`.
+- **Walkers need pavements.** London's walkers only used OSM footways, so streets without one were empty.
+  `londonPavementLines` lays 60 m footways along both sides of the whole route (on ground level with the road, never
+  in a building) and `Life` adds them to `walkLines`.
+- **Quadriga** (`londonBridges.ts`): built from rods (`rod`, four-sided tapering prisms), not axis-aligned boxes, so
+  necks, raised forelegs and wings can slope; dark bronze reads as a silhouette against the sky.
+## London buildings (london-built, 2026-12)
+
+- **London was Vienna in yellow.** The `london` style started as a copy of Vienna's: ochre plaster, arched ground
+  floors, Ringstrasse portals. Fix: `londonBlock.ts` picks a front per footprint from the district (metres along the
+  route, via `RouteIndex.nearest` and the route step) and the OSM tags, and calls `addViennaBlock` with `ViennaOpts`
+  (surface id, wall and roof colour, storey height 3.55 m, no rusticated base on brick, English monument test).
+  Facade surfaces 17 brick (stock and red, courses, white sashes with bars, stone sills, flat-arch heads), 18 Portland
+  stone (rusticated base, taller first floor with pediments), 19 cream stucco (giant order of columns); shop fronts
+  with pilasters, bulkhead, mullions, fascia and sign band on retail blocks, black doors and fanlights on terraces.
+  Where: `londonBlock.ts` (`LONDON_GLSL`), `ViennaBlock.ts` (`ViennaOpts`), `Buildings.ts` (`STYLES.london`).
+- **OSM `building:colour` words that are not CSS** (`light_brown`, `darkbrown`, `yellow-brown`) logged "Unknown color"
+  and fell back to the Vienna palette. A small table maps them (`londonColour`); saturation and lightness are tamed;
+  tagged glass blues were ultramarine and are now grey-green.
+- **Buildings stood in the Thames.** OSM maps piers, pontoons and boats as `building=yes` over water. Non-part
+  footprints whose first point lies in a mapped water polygon are left out (27 buildings). Where: `Buildings.ts` `inWater`.
+- **Terraces mapped at their eaves.** Nash terraces were two floors; stucco footprints in the Regent's Park zone are
+  raised to 16 m (three floors and an attic), and the street-facing long fronts get a free-standing colonnade with
+  entablature and a pediment over the middle (`colonnade`). The route-facing test uses the route index, not an
+  orientation guess.
+- **OSM already had Nelson's Column and the London Eye as 3D parts.** The Eye reads well as it is (rim, capsules,
+  A-frame). Nelson's shaft is a stack of stone parts and got a window grid; the parts are switched off in the scene's
+  `osmTags` (`building:part=no`) and a procedural column (`londonLandmarks.ts`, scene `procedural` entries) stands in.
+  Also procedural: the National Gallery (OSM has it only as a tourism point), the Walkie-Talkie, the Victoria Memorial
+  (the OSM polygon was a 26 m solid cylinder), Eros, the Monument, the Piccadilly screens. Where: `Landmarks.ts`
+  (`procedural` hook), `londonLandmarks.ts`, `scenes/london.json`.
+- **Measure buildings with the camera tool, not the chase cam.** A facade needs a custom camera 10 to 30 m off the road
+  (`engine.cameraOverride`); the capture queue (`cap.sh`) makes captures wait for a slot.
+
+## London landmarks round 1 (london-fix-a)
+- **OSM parts that are right in plan can still read wrong: redraw them, keep the footprints.** St Paul's is ~110 stacked
+  `building:part` ways (the dome is a pyramid of flat slabs) and from Ludgate Hill read as a white stepped tower; the Tower
+  of London's walls and towers took the generic apartment-block facade (cream, arched windows); the London Eye is ~450
+  stepped boxes. Fix: switch every element inside the footprint off in `scenes/london.json` `osmTags`
+  (`building:part=no` / `building=no`) and build the landmark in code (`londonStPauls.ts`, `londonTower.ts`,
+  `londonEye.ts`, shared `londonKit.ts`). The Tower is data-driven: `scripts/bake-london-tower.mjs` bakes the OSM
+  footprints into `londonTowerData.ts` (re-run it, then patch the printed ids into `osmTags`), `londonTower.ts` classifies
+  them (wall, round tower, D-tower, block, White Tower and turrets) and adds battlements, slits and cones.
+- **A landmark behind a street's left wall is hidden at the standard frame.** From the saddle at km 16.15 the dome (111 m
+  at 357 m) sits behind the corner building at the street's left edge; only the west tower shows. 16.0 km shows the dome.
+  Likewise the London Eye lies right of the road at 22.1 to 22.45 km (York Road) and behind the rider on Westminster
+  Bridge (22.85 km): hero frame is 22150 to 22300, not 22850. Compute the bearing and distance from the route before
+  blaming a model for being "missing".
+- **Placing a mirrored landmark: `rot` is added to a south-facing model.** In `Landmarks.build` a model's +Z faces bearing
+  180 + `rot`; St Paul's west front faces bearing 264, so `rot` is 84. The Eye's wheel normal faces east (97 deg): `rot` -82.8.
+## London street buildings (london-fix-c, 2026-12-06 round 1)
+
+- **A smeared stripe across a brick front was two walls in one plane.** OSM footprints overlap: an outline drawn
+  over parts that only half cover it (so `dropOutlines` kept it) and blocks mapped twice. The walls z-fought and
+  the brick of one showed through the stone of the other (km 16.15). `londonOverlaps` (`londonOverlap.ts`) samples
+  each outline on a grid and drops it when 45 % of it lies under 3D parts or 60 % under a larger outline
+  (146 of 19669 dropped). It returns indices, so the seeds (`i + 1`) of every other building stay the same.
+- **Buckingham Palace was a shop-fronted slab.** OSM has stepped parts; the stone branch gave them shop fronts.
+  `londonPalace.ts` marks parts within 140 m of the east front as surface 28 (rusticated floor, no shops) and draws
+  one layer on the 108 m front (found from the OSM outline's two ends via `lonLatToWorld`, not from the chunk
+  geometry): end and central pavilions, four columns, entablature, pediment, balcony, balustrade and the railings
+  with stone piers and gilt caps across the forecourt. Drawn once, by the first part built.
+- **The terrace colonnade never drew at Cumberland Terrace**: it needed the road within 28 m of a point 25 m out,
+  and the lawn is wider. Now the front must face the nearest route sample within 110 m. Columns stand 1.9 m out
+  (3.2 m for the portico), with a deep entablature that reaches back to the wall: the shadow under it is what
+  makes the order read. Pediment has a blue tympanum and white figures.
+- **Blue ball on the skyline = City Hall's glass parts.** They carry no colour tag, so the Vienna glass palette
+  applied, and the curtain shader reflects the open blue sky anyway. London glass now sets aux -1, which the curtain
+  branch reads as overcast silver-grey reflection (`Buildings.ts`, one line), plus a grey-green tint.
+- **Regent Street shops**: fascia colour is drawn per shop from seven paints, a shop is one or two units wide,
+  and some have a striped awning. Neighbours no longer share the colour of the whole block.

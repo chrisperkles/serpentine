@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { markShared } from './dispose.ts';
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0 || 1;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -30,8 +30,8 @@ export const REGIONS = {
   grass: { u0: 0.5, v0: 0.25, u1: 1, v1: 0.5 },
   flowers: { u0: 0.5, v0: 0, u1: 1, v1: 0.25 },
 };
-type Region = typeof REGIONS.branch;
-type RGB = [number, number, number];
+export type Region = typeof REGIONS.branch;
+export type RGB = [number, number, number];
 
 const atlases = new Map<string, { tex: THREE.Texture; ready: Promise<THREE.Texture> }>();
 
@@ -120,7 +120,7 @@ export function lightFoliage(mat: THREE.MeshLambertMaterial, smoothCrown: boolea
   };
 }
 
-class Builder {
+export class Builder {
   pos: number[] = [];
   nor: number[] = [];
   uv: number[] = [];
@@ -229,7 +229,7 @@ class Builder {
   }
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
+export const UP = new THREE.Vector3(0, 1, 0);
 
 /** One repeat of a planted row, along local X. The stake and vine arms keep their own bark tint. */
 export function rowGeometry(kind: 'vine' | 'reeds' | 'hedge', length: number) {
@@ -563,13 +563,33 @@ const PARK: Record<ParkSpecies, ParkShape> = {
   oak: { fork: 0.22, trunkR: 0.022, limbs: 6, reach: 0.28, path: [[0, 0], [0.18, 0.1], [0.55, 0.24], [0.98, 0.36]], limbR: 0.0135, clusterR: 0.16, cards: 7, leaderTop: 0.72, crownY: 0.6, crownRy: 0.34 },
 };
 
+/** Per-route overrides of a park tree's shape (London's planes, limes and chestnuts); radii are in crown-width units. */
+export interface ParkTweak {
+  trunkR?: number;
+  fork?: number;
+  limbR?: number;
+  reach?: number;
+  clusterR?: number;
+  cards?: number;
+  limbs?: number;
+  lean?: number;
+  /** Height up the leader (model units) over which the limbs start, so the trunk runs on past the first limb. */
+  stagger?: number;
+  flare?: number;
+  leaderTop?: number;
+  /** Plane bark mottled cream, olive and grey instead of the New York cream. */
+  bark?: 'london';
+}
+
 /**
  * New York park tree, height 1. Leaves sit in round clusters of crossed cards (not single cards
  * pointing out of the crown), shaded with smooth crown-wide normals; trunks flare at the base.
  * Plane bark is mottled cream and olive, elm and oak bark dark grey-brown.
  */
-export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1, openPark = false): THREE.BufferGeometry {
-  const P = PARK[species];
+export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1, options?: ParkTweak | boolean): THREE.BufferGeometry {
+  const openPark = options === true;
+  const tweak = typeof options === 'object' ? options : undefined;
+  const P = { ...PARK[species], ...(tweak ? Object.fromEntries(Object.entries(tweak).filter(([k, v]) => v !== undefined && k in PARK[species])) : {}) };
   const b = new Builder();
   const r = rng(seed);
   // Separate stream so bark and crown variation stay stable when a twig is added.
@@ -582,6 +602,12 @@ export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1, open
   };
   const barkTint = (shade: number) => (i: number, k: number): RGB => {
     const n = patch(i, k);
+    if (species === 'plane' && tweak?.bark === 'london') {
+      // London planes: smaller, more broken patches of cream, olive and grey between the dark furrows
+      const n2 = patch(i * 3 + 1, k * 5 + 2);
+      const c: RGB = n > 0.7 ? [3.0, 2.8, 2.1] : n > 0.4 ? (n2 > 0.5 ? [1.9, 1.85, 1.35] : [1.6, 1.65, 1.5]) : n > 0.15 ? [1.2, 1.2, 0.8] : [0.9, 0.9, 0.75];
+      return [c[0] * shade, c[1] * shade, c[2] * shade];
+    }
     if (species === 'plane') {
       // flaking patches: cream where the outer bark has peeled, olive-grey and dark between
       const c: RGB = n > 0.55 ? [4.0, 3.5, 2.6] : n > 0.25 ? [2.3, 2.15, 1.5] : [1.3, 1.25, 0.95];
@@ -591,11 +617,11 @@ export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1, open
     return species === 'elm' ? [0.62 * v, 0.55 * v, 0.5 * v] : [0.55 * v, 0.5 * v, 0.46 * v];
   };
   const seg = openPark ? 11 : 8;
-  const flare = [2.0, 1.45, 1.15, 1.0, 0.97, 0.95, 0.93, 0.92];
+  const f0 = tweak?.flare ?? 2.0;
+  const flare = [f0, 1 + (f0 - 1) * 0.45, 1.15, 1.0, 0.97, 0.95, 0.93, 0.92];
   const nT = flare.length;
   const trunkPts: THREE.Vector3[] = [];
-  const drift = openPark ? 0.115 : 0.03;
-  const lean = new THREE.Vector3((r() - 0.5) * drift, 0, (r() - 0.5) * drift);
+  const lean = new THREE.Vector3((r() - 0.5) * (tweak?.lean ?? (openPark ? 0.115 : 0.03)), 0, (r() - 0.5) * (tweak?.lean ?? (openPark ? 0.115 : 0.03)));
   const trunkRad: number[] = [];
   for (let i = 0; i < nT; i++) {
     const t = i / (nT - 1);
@@ -662,7 +688,7 @@ export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1, open
     const side = new THREE.Vector3(-out.z, 0, out.x);
     const reach = P.reach * (0.8 + r() * 0.3);
     const rise = openPark ? 0.67 + r() * 0.6 : 0.9 + r() * 0.2;
-    const fork = openPark ? top0.clone().lerp(trunkPts[nT - 3], detail() * 0.72) : top0;
+    const fork = openPark ? top0.clone().lerp(trunkPts[nT - 3], detail() * 0.72) : top0.clone().add(new THREE.Vector3(0, (tweak?.stagger ?? 0) * (k / P.limbs), 0));
     const pts = P.path.map(([f, dy]) => fork.clone().addScaledVector(out, f * reach).add(new THREE.Vector3(0, dy * rise, 0)));
     // slight sideways meander so limbs are not planar arcs
     pts[2].addScaledVector(side, (r() - 0.5) * 0.06);

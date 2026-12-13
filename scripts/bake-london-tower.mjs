@@ -1,0 +1,102 @@
+// Bakes the Tower of London's OSM footprints (public/osm/london.json) into src/engine/londonTowerData.ts and
+// prints the element ids the scene must switch off (scenes/london.json osmTags): londonTower.ts draws them again
+// as ragstone walls, towers and the White Tower, because the generic facade styles read as cream apartment blocks.
+//   node scripts/bake-london-tower.mjs            writes the data file, prints {id: tag-override} JSON on stdout last line
+import fs from 'node:fs';
+
+const OX = -0.076, OY = 51.5081, KX = 111320 * Math.cos((OY * Math.PI) / 180), KY = 111320;
+const els = JSON.parse(fs.readFileSync('public/osm/london.json', 'utf8'));
+const loc = (g) => g.map((p) => [(p.lon - OX) * KX, -(p.lat - OY) * KY]); // x east, z south
+const outline = loc(els.find((e) => e.id === 370870741).geometry);
+const inside = (pt, poly) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    if ((poly[i][1] > pt[1]) !== (poly[j][1] > pt[1]) && pt[0] < ((poly[j][0] - poly[i][0]) * (pt[1] - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c;
+  }
+  return c;
+};
+const distToEdge = (pt, poly) => {
+  let best = 1e9;
+  for (let i = 0; i < poly.length - 1; i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[i + 1];
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((pt[0] - ax) * dx + (pt[1] - az) * dz) / l2));
+    best = Math.min(best, Math.hypot(pt[0] - ax - t * dx, pt[1] - az - t * dz));
+  }
+  return best;
+};
+const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length; a += p[i][0] * p[j][1] - p[j][0] * p[i][1]; } return Math.abs(a) / 2; };
+/** Oriented bounding box by brute force: [short, long, angle of the long side]. */
+const obb = (p) => {
+  let best = null;
+  for (let a = 0; a < 180; a += 3) {
+    const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180);
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const [x, z] of p) { const u = x * c + z * s, v = -x * s + z * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const w = u1 - u0, l = v1 - v0;
+    if (!best || w * l < best.a) best = { a: w * l, w, l, ang: a };
+  }
+  return best.w < best.l ? [best.w, best.l, best.ang] : [best.l, best.w, best.ang];
+};
+
+const WT = 369135772;
+const WT_TURRETS = new Set([717251841, 717251842, 717251843, 717251844]);
+const WT_SKIP = new Set([932808903, 932980667, 932980668, 932980669, 932980670, 932980671, 932980672, 932980673, 932980674, 932980675, 932980676, 932980677, 932980678]);
+// not part of the fortress proper: the Gift Shop et al. are outside the outline anyway; these stay generic
+const feats = [], hide = {};
+for (const e of els) {
+  if (e.type !== 'way' || !e.geometry || !e.tags) continue;
+  const t = e.tags;
+  if (!t.building && !t['building:part']) continue;
+  let p = loc(e.geometry);
+  if (p.length > 1 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
+  if (p.length < 3) continue;
+  const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]);
+  if (!inside(c, outline)) continue;
+  if (t.building === 'bridge' || t.building === 'cage' || t.building === 'stairway') { continue; }
+  hide[e.id] = t.building ? { building: 'no' } : { 'building:part': 'no' };
+  const [w, l] = obb(p), ar = area(p);
+  const hTag = parseFloat(t.height), h0 = parseFloat(t.min_height) || 0, lev = parseFloat(t['building:levels']);
+  const outer = distToEdge(c, outline) < 15;
+  const mat = /timber/.test(t['building:material'] ?? '') ? 't' : /brick/.test(t['building:material'] ?? '') ? 'b' : /wood/.test(t['building:material'] ?? '') ? 'w' : 's';
+  const q = (n) => Math.round(n * 10) / 10;
+  const pts = p.flatMap((r) => [q(r[0]), q(r[1])]);
+  let f;
+  if (e.id === WT) f = { k: 'wt', h: 27, pts };
+  else if (WT_TURRETS.has(e.id)) f = { k: 'wtt', h: e.id === 717251842 ? 33 : 32, round: e.id === 717251842 ? 1 : 0, pts };
+  else if (WT_SKIP.has(e.id)) continue;
+  else if (t.building === 'ruins' || (hTag && hTag < 3.5 && mat === 's')) f = { k: 'low', h: Math.max(hTag || 2, 2), pts };
+  else if (w <= 8.5 && l / w >= 3.2 && l >= 8 && mat === 's') f = { k: 'wall', h: outer ? 10 : 12, w: q(w), pts };
+  else if (p.length >= 8 && l / w < 1.35 && ar > 15 && ar < 420 && mat === 's') f = { k: 'rtower', h: outer ? 14 : 18, r: q(Math.sqrt(ar / Math.PI)), c: [q(c[0]), q(c[1])], cone: outer ? 0 : 1 };
+  else if (/Tower|Bastion|Mount|Bulwark|Bastille/.test(t.name ?? '') || t.man_made === 'tower') f = { k: 'tower', h: outer ? 14 : (hTag > 14 ? hTag : 18), cone: outer ? 0 : 1, pts };
+  else {
+    const hh = hTag ? hTag : lev ? lev * 3.4 : 9;
+    f = { k: 'block', h: Math.min(Math.max(hh, 5), 24), h0, m: mat, roof: t['roof:shape'] ?? '', rh: parseFloat(t['roof:height']) || 0, pts };
+  }
+  feats.push(f);
+}
+const out = `// Generated by scripts/bake-london-tower.mjs from public/osm/london.json (OpenStreetMap, ODbL). Do not edit.
+// Footprints of the Tower of London in metres east / south of (${OX}, ${OY}).
+export interface TowerFeature {
+  k: 'wt' | 'wtt' | 'low' | 'wall' | 'rtower' | 'tower' | 'block';
+  h: number;
+  h0?: number;
+  pts?: number[];
+  w?: number;
+  r?: number;
+  c?: number[];
+  cone?: number;
+  round?: number;
+  m?: string;
+  roof?: string;
+  rh?: number;
+}
+export const TOWER_ORIGIN = { lon: ${OX}, lat: ${OY} } as const;
+export const TOWER_FEATURES: TowerFeature[] = [
+${feats.map((f) => '  ' + JSON.stringify(f) + ',').join('\n')}
+];
+`;
+fs.writeFileSync('src/engine/londonTowerData.ts', out);
+const counts = {}; for (const f of feats) counts[f.k] = (counts[f.k] ?? 0) + 1;
+console.error(feats.length, 'features', JSON.stringify(counts), Math.round(out.length / 1024) + ' KB');
+console.log(JSON.stringify(hide));

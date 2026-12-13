@@ -126,7 +126,13 @@ export class CameraRig {
       }
     }
     const ground = heightAt(wantPos.x, wantPos.z);
-    if (Number.isFinite(ground)) wantPos.y = Math.max(wantPos.y, ground + 1.3);
+    // The floor is the rendered ground (road cut included). Raw DEM beside a cliff, a hillside or a tile that is still
+    // coarse stands metres above the road under the camera and used to lift the chase view into a top-down shot of
+    // the rider (Rio), so behind the rider the floor may raise the camera by a metre or so, never more.
+    if (Number.isFinite(ground)) {
+      const lift = shot === 'chase' || shot === 'first' ? Math.min(ground + 1.3, wantPos.y + 1.2) : ground + 1.3;
+      wantPos.y = Math.max(wantPos.y, lift);
+    }
     if (!this.init) {
       this.pos.copy(wantPos);
       this.look.copy(wantLook);

@@ -518,6 +518,8 @@ export class GroundCover extends THREE.Group {
           }
           // city street: pavement and cobbles; grass only on the lawns of parks (and the odd verge strip)
           if (B.streets && (cover !== 1 || r() < 0.4)) continue;
+          // the townsite's pavements carry no tufts (banffTown.ts)
+          if (B.townGround && cover === 2) continue;
           // built-up: pavements and lawns rather than long grass
           if (cover === 2 && (B.buildings === 'danube' || B.buildings === 'seewinkel')) continue;
           if (cover === 2 && (d > halfWidth + 2.2 ? r() < 0.75 : r() < 0.45)) continue;

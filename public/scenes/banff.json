@@ -1,0 +1,7 @@
+{
+  "biome": "banff",
+  "imagery": "esri",
+  "biomeTweaks": {
+    "ferns": false
+  }
+}

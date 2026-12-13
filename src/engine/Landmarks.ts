@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lonLatToWorld, type WorldFrame } from '../geo/mercator.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { markShared, WorldGroup } from './dispose.ts';
+import { RioLandmarks } from './rioLandmarks.ts';
+import { makeLondonLandmark } from './londonLandmarks.ts';
 
 export interface Placement {
   model: string; // file in /models
@@ -21,10 +23,19 @@ export interface Placement {
   tint?: string;
   /** Tilt with the ground slope (parked vehicles). */
   align?: boolean;
+  /**
+   * Turn the model to the road's heading where it stands (`rot` is added): a model on a bridge deck (docs/bridges.md).
+   * The model's nose points along the road, in the direction the route runs.
+   */
+  alignRoute?: boolean;
 }
+
+/** A landmark built in code (londonLandmarks.ts), placed like a model. */
+export interface ProceduralPlacement { kind: string; lon: number; lat: number; rot?: number; scale?: number; lift?: number }
 
 export interface RouteScene {
   placements?: Placement[];
+  procedural?: ProceduralPlacement[];
   [extra: string]: unknown;
 }
 
@@ -61,10 +72,29 @@ export async function loadRouteScene(routeId: string): Promise<RouteScene | null
 }
 
 export class Landmarks extends WorldGroup {
+  /** Rio: Christ the Redeemer and the Sugarloaf cable car, built in code (rioLandmarks.ts). */
+  addRio(frame: WorldFrame) {
+    const rio = new RioLandmarks();
+    rio.build(frame);
+    this.add(rio);
+  }
+
   /** onRoad: parked vehicles (align) that would stand on the asphalt are left out. */
   async build(
     scene: RouteScene, frame: WorldFrame, groundAt: (x: number, z: number) => number, onRoad?: (x: number, z: number) => boolean,
+    /** The route's heading in degrees (clockwise from north) at the nearest road point, or null off the road. */
+    roadHeading?: (x: number, z: number) => number | null,
   ) {
+    for (const p of scene.procedural ?? []) {
+      const obj = makeLondonLandmark(p.kind);
+      if (!obj) continue;
+      const [x, z] = lonLatToWorld(frame, p.lon, p.lat);
+      const y = groundAt(x, z);
+      obj.position.set(x, (Number.isFinite(y) ? y : 0) + (p.lift ?? 0), z);
+      obj.rotation.y = -THREE.MathUtils.degToRad(p.rot ?? 0);
+      if (p.scale) obj.scale.setScalar(p.scale);
+      this.add(obj);
+    }
     for (const p of scene.placements ?? []) {
       try {
         const [x, z] = lonLatToWorld(frame, p.lon, p.lat);
@@ -73,7 +103,8 @@ export class Landmarks extends WorldGroup {
         const obj = src.clone(true);
         const y = groundAt(x, z);
         obj.position.set(x, (Number.isFinite(y) ? y : 0) + (p.lift ?? 0), z);
-        obj.rotation.y = -THREE.MathUtils.degToRad(p.rot ?? 0);
+        const rot = (p.rot ?? 0) + (p.alignRoute ? (roadHeading?.(x, z) ?? 0) : 0);
+        obj.rotation.y = -THREE.MathUtils.degToRad(rot);
         obj.scale.setScalar(p.scale ?? 1);
         if (p.align) {
           // pitch and roll from the ground 2 m ahead/behind and to the sides

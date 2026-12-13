@@ -37,7 +37,7 @@ for (const id of selected.length ? selected : routes.map((r) => r.id)) {
   try {
     console.log(id, 'loading', new Date().toISOString());
     if (!routes.some((r) => r.id === id)) throw Error('Unknown route');
-    const time = ['central-park', 'sydney', 'vienna-ring'].includes(id) ? 'noon' : 'morning';
+    const time = ['central-park', 'sydney', 'vienna-ring', 'london', 'rio'].includes(id) ? 'noon' : 'morning';
     // The usual riding corridor ends in the middle of Neusiedler See. Rasterize the
     // same water polygons over the full aerial frame, without changing the riding world.
     if (id === 'neusiedler-see')

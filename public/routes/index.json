@@ -153,5 +153,38 @@
     "gain": 16,
     "startEle": 165.8,
     "endEle": 165.8
+  },
+  {
+    "id": "banff",
+    "name": "Banff & Lake Minnewanka",
+    "region": "Alberta, CA",
+    "category": "rolling",
+    "loop": true,
+    "lengthKm": 28.6,
+    "gain": 255,
+    "startEle": 1387.8,
+    "endEle": 1387.8
+  },
+  {
+    "id": "london",
+    "name": "London Parks & Thames",
+    "region": "London, UK",
+    "category": "city",
+    "loop": true,
+    "lengthKm": 24.31,
+    "gain": 45,
+    "startEle": 6,
+    "endEle": 6
+  },
+  {
+    "id": "rio",
+    "name": "Rio Beaches & Lagoa",
+    "region": "Rio de Janeiro, BR",
+    "category": "city",
+    "loop": true,
+    "lengthKm": 19.4,
+    "gain": 115,
+    "startEle": 20.5,
+    "endEle": 20.5
   }
 ]

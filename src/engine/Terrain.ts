@@ -7,6 +7,7 @@ import { demZoomFor, hasDetailAt, heightAtMerc, heightAtMercSmooth, heightBest, 
 import { loadImageryTile, type ImagerySource } from '../geo/imagery.ts';
 import { tileBoundsMerc, type WorldFrame } from '../geo/mercator.ts';
 import { pointAt, type Route, type RouteIndex } from '../geo/route.ts';
+import { rockRelief } from './banffRock.ts';
 import { terrainMaterial } from './terrainMaterial.ts';
 import { UNDERPASS_HALF, UNDERPASS_SIDE } from './Tunnel.ts';
 
@@ -134,6 +135,8 @@ export interface TerrainOptions {
    * the lanes in Sydney); city routes sink it further. groundHeight keeps 0.45 so placed objects do not move.
    */
   roadSink?: number;
+  /** Rockies (biome.rockies): ridged relief on the steep ground above the valley. */
+  rockRelief?: boolean;
 }
 
 export class Terrain extends THREE.Group {
@@ -153,7 +156,7 @@ export class Terrain extends THREE.Group {
 
   constructor(opts: TerrainOptions) {
     super();
-    this.opts = { detail: 2.3, maxConcurrent: 14, cutWidth: 14, roadSink: 0.45, ...opts };
+    this.opts = { detail: 2.3, maxConcurrent: 14, cutWidth: 14, roadSink: 0.45, rockRelief: false, ...opts };
     this.underpasses = opts.route.underpasses.map((u) => {
       const p = pointAt(opts.route, u.s);
       return { x: p.x, z: p.z, fx: Math.sin(p.heading), fz: -Math.cos(p.heading), floor: p.ele - 0.45 };
@@ -351,6 +354,27 @@ export class Terrain extends THREE.Group {
         }
       }
     }
+    if (this.opts.rockRelief) {
+      const k = this.opts.frame.k;
+      const run = stepM * k * 2;
+      const src = heights.slice();
+      for (let j = 1; j < G - 1; j++) {
+        for (let i = 1; i < G - 1; i++) {
+          const g = j * G + i;
+          const h = src[g];
+          if (h < 1620) continue;
+          const slope = Math.hypot(src[g + 1] - src[g - 1], src[g + G] - src[g - G]) / run;
+          const wx = (mx0 + (i - 1) * stepM - frame.mx0) * k, wz = -(my1 - (j - 1) * stepM - frame.my0) * k;
+          heights[g] = h + rockRelief(wx, wz, h, slope, stepM * k);
+        }
+      }
+      minH = Infinity;
+      maxH = -Infinity;
+      for (let j = 1; j < G - 1; j++) for (let i = 1; i < G - 1; i++) {
+        minH = Math.min(minH, heights[j * G + i]);
+        maxH = Math.max(maxH, heights[j * G + i]);
+      }
+    }
     node.minH = minH;
     node.maxH = maxH;
 
@@ -415,7 +439,27 @@ export class Terrain extends THREE.Group {
     const mx = x / frame.k + frame.mx0, my = -z / frame.k + frame.my0;
     const h = heightBestSmooth(mx, my);
     if (h !== h) return NaN;
+    // on a bridge deck the ground is the deck, within the road's width (props, people and cars stand on it)
+    const deck = this.deckAt(x, z);
+    if (deck === deck) return deck;
     return this.flatten(x, z, h, 0.45, this.opts.route.detailDem && hasDetailAt(mx, my));
+  }
+
+  /** Top of the bridge deck at a world position when it lies on a route bridge's road, else NaN. */
+  private deckAt(x: number, z: number): number {
+    const { route, routeIndex, roadHalfWidth } = this.opts;
+    if (!route.bridges.length) return NaN;
+    const near = routeIndex.nearest(x, z, roadHalfWidth + 0.8);
+    if (near.index < 0 || near.turn) return NaN;
+    const s = near.f * route.step;
+    for (const b of route.bridges) if (s >= b.a && s <= b.b) return near.ele - 0.05;
+    return NaN;
+  }
+
+  /** Beside the ramps up to a bridge the fill is wider, so a 9 m embankment is not a 33 degree wall. */
+  private fillWidth(s: number, height: number): number {
+    for (const b of this.opts.route.bridges) if (b.rampA > 0 && s > b.a - b.rampA && s < b.b + b.rampB) return Math.max(14, height * 1.9);
+    return 14;
   }
 
   /** Blend raw terrain towards the road: embankments below, cuts above; untouched over tunnels. */
@@ -426,10 +470,22 @@ export class Terrain extends THREE.Group {
       const dx = x - b.x, dz = z - b.z;
       if (Math.abs(dx * b.fx + dz * b.fz) < UNDERPASS_HALF && Math.abs(dx * b.fz - dz * b.fx) < UNDERPASS_SIDE) return b.floor;
     }
+    // the DEM holds a bridge's own towers and piers as hills in the river: lowered to the water where the scene says so
+    for (const b of route.bridges) {
+      if (!b.lower) continue;
+      const nn = routeIndex.nearest(x, z, b.lowerReach);
+      if (nn.index < 0 || nn.turn) continue;
+      const sn = nn.f * route.step;
+      if (!b.lower.some(([p, q]) => sn >= p && sn <= q)) continue;
+      const w = smooth01((b.lowerReach - nn.dist) / 10);
+      return h + (Math.min(h, b.floor) - h) * w;
+    }
     const near = routeIndex.nearest(x, z, roadHalfWidth + 17);
     if (near.index < 0) return h;
     const s = near.f * route.step;
     if (!near.turn) for (const [a, b] of route.tunnels) if (s > a + 4 && s < b - 4) return h;
+    // under a bridge the ground keeps its natural shape (the river bed, the valley): no causeway; the abutments hide the step
+    if (!near.turn) for (const b of route.bridges) if (s > b.a && s < b.b && !b.level?.some(([p, q]) => s >= p && s <= q)) return h;
     const road = near.ele - 0.45;
     const cut = h > road + 0.5;
     const under = near.ele - sink;
@@ -458,8 +514,16 @@ export class Terrain extends THREE.Group {
     // under the asphalt the ground sits 0.45 m low (no z-fighting); beside it the verge comes
     // back up to just below road level, so there is no ditch along the edge
     const verge = under + (sink - 0.06) * smooth01((near.dist - roadHalfWidth + 0.2) / 1.0);
+    // The global height model includes the apartment roofs in Leblon. Carry the
+    // pavement through to the street wall instead of pulling it up over the ground floor.
+    if (route.id === 'rio' && s > 18000 && cut) {
+      const fade = smooth01((s - 18000) / 100) * smooth01((route.length - s) / 100);
+      const blend = smooth01((near.dist - roadHalfWidth - 8) / 9);
+      const standard = smooth01((near.dist - roadHalfWidth - 0.6) / Math.max(this.opts.cutWidth, (h - road) * 0.6));
+      return verge + (h - verge) * (standard + fade * (blend - standard));
+    }
     // fills ease out into the slope over 14 m
-    const width = cut ? Math.max(this.opts.cutWidth, (h - road) * 0.6) : 14;
+    const width = cut ? Math.max(this.opts.cutWidth, (h - road) * 0.6) : near.turn ? 14 : this.fillWidth(s, road - h);
     const w = 1 - smooth01((near.dist - roadHalfWidth - (cut ? 0.6 : 2.5)) / width);
     return h + (verge - h) * w;
   }

@@ -24,6 +24,7 @@ import { ASPHALT_LIFT, Road } from './Road.ts';
 import { Sky } from './Sky.ts';
 import { Terrain } from './Terrain.ts';
 import { TerrainShadow } from './TerrainShadow.ts';
+import { buildHoodoos } from './banffRock.ts';
 import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask } from './terrainMaterial.ts';
 import { Vegetation } from './Vegetation.ts';
 import { GroundCover } from './GroundCover.ts';
@@ -31,6 +32,7 @@ import { Landmarks, loadRouteScene, type Placement } from './Landmarks.ts';
 import { ALPINE, biomeFor, type Biome } from './biome.ts';
 import { Roadside, type BarrierSpan } from './Roadside.ts';
 import { Tunnels } from './Tunnel.ts';
+import { Bridges } from './Bridges.ts';
 import { Signs } from './Signs.ts';
 import { Ocean } from './Ocean.ts';
 import { Props } from './Props.ts';
@@ -40,6 +42,7 @@ import { loadBakedTrees, type BakedTrees } from '../geo/trees.ts';
 import type { RemoteRider } from '../sim/session.ts';
 import type { Segment } from '../sim/segments.ts';
 import { loadMarkFonts, SegmentMarks } from './SegmentMarks.ts';
+import { banffTownRanges, paintBanffTown } from './banffTown.ts';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -66,6 +69,7 @@ interface World {
   props: Props;
   life: Life;
   tunnels: Tunnels;
+  bridges: Bridges | null;
   ocean: Ocean | null;
   signs: Signs | null;
   marks: SegmentMarks | null;
@@ -305,7 +309,10 @@ export class Engine {
   setTime(id: string) {
     this.timeId = id;
     const preset = TIMES.find((x) => x.id === id) ?? TIMES[0];
-    const t = rideLight(preset, this.world?.route.id);
+    let t = rideLight(preset, this.world?.route.id);
+    // a route's own sun for a preset (Rio at midday in December: nearly overhead, from the north)
+    const own = this.biome?.sunTimes?.[t.id];
+    if (own) t = { ...t, sunElevation: own[0], sunAzimuth: own[1] };
     applyTime(t);
     this.updateEnvironment();
     // valley-fog inversions sit a fixed height above the valley floor of the route
@@ -361,6 +368,7 @@ export class Engine {
       detail: this.preset.detail,
       cutWidth: biome.id === 'mediterranean' ? 3.2 : 14,
       roadSink: biome.lawn || biome.streets || biome.suburb ? 1.1 : 0.45,
+      rockRelief: !!biome.rockies,
     });
     const road = new Road(route, halfWidth, biome);
     const rider = new Rider({ ...style, player: true });
@@ -372,9 +380,9 @@ export class Engine {
     const landmarks = new Landmarks();
     this.scene.add(landmarks);
     const world: World = {
-      route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth),
+      route, index, terrain, road, trees: null, buildings: null, cover: null, rider, ghost, halfWidth, shadow, landmarks, roadside: null, props: new Props(), life: new Life(), tunnels: new Tunnels(route, halfWidth, (x, z) => terrain.groundHeight(x, z)), bridges: null,
       // coastal routes: open sea to the horizon beyond the streamed terrain
-      ocean: route.minEle < 40 ? new Ocean() : null,
+      ocean: route.minEle < 40 && !biome.noSea ? new Ocean() : null,
       signs: null,
       marks: null,
     };
@@ -416,7 +424,27 @@ export class Engine {
       ]);
       if (this.world !== world) return;
       if (sceneDef && this.world === world) {
-        await landmarks.build(sceneDef, frame, (x, z) => terrain.groundHeight(x, z), (x, z) => index.nearest(x, z, halfWidth + 3.8).index >= 0);
+        await landmarks.build(sceneDef, frame, (x, z) => terrain.groundHeight(x, z), (x, z) => index.nearest(x, z, halfWidth + 3.8).index >= 0, (x, z) => {
+          const n = index.nearest(x, z, 25);
+          return n.index < 0 || n.turn ? null : (pointAt(route, n.f * route.step).heading * 180) / Math.PI;
+        });
+      }
+      if (biome.id === 'rio') landmarks.addRio(frame);
+      if (biome.rockies) {
+        // the hoodoos stand on the bluff beyond the viewpoint (OSM), on the river side of the road
+        const [hx, hz] = lonLatToWorld(frame, -115.520055, 51.18854);
+        const rn = index.nearest(hx, hz, 400);
+        if (rn.index >= 0) {
+          const dx = hx - route.x[rn.index], dz = hz - route.z[rn.index];
+          const dl = Math.hypot(dx, dz) || 1;
+          landmarks.add(buildHoodoos(hx + (dx / dl) * 40, hz + (dz / dl) * 40, dx / dl, dz / dl, (x, z) => terrain.groundHeight(x, z)));
+        }
+      }
+      if (this.world !== world) return;
+      if (route.bridges.length || route.overpasses.length) {
+        // decks, piers and parapets stand on the terrain the heights above were preloaded for
+        world.bridges = new Bridges(route, halfWidth, (x, z) => terrain.groundHeight(x, z), (x, z) => terrain.heightAt(x, z), biome);
+        this.scene.add(world.bridges);
       }
       if (this.world !== world) return;
       // per-route fixes for what OSM lacks or gets wrong (scenes/<id>.json "osmTags": { "<element id>": { tag: value } })
@@ -454,6 +482,7 @@ export class Engine {
         .build(
           route, index, osm, (x, z) => terrain.groundHeight(x, z), halfWidth, biome,
           ((sceneDef?.placements ?? []) as Placement[]).map((p) => lonLatToWorld(frame, p.lon, p.lat)),
+          (x, z) => this.coverAt(x, z),
         )
         .catch((e) => console.warn('props failed', e));
       void world.life
@@ -461,7 +490,11 @@ export class Engine {
         .catch((e) => console.warn('life failed', e));
       decorStage = 'Building villages';
       await new Promise((r) => setTimeout(r, 0));
-      const buildings = new Buildings(osm, index, heightAt, 320, biome, halfWidth + 0.4);
+      // a landmark structure brings its own walls: OSM buildings inside its clear circles are left out
+      const osmB = route.clear.length
+        ? { ...osm, buildings: osm.buildings.filter((b) => !route.clear.some((c) => { for (let k = 0; k + 1 < b.ring.length; k += 2) if (Math.hypot(b.ring[k] - c.x, b.ring[k + 1] - c.z) < c.r) return true; return false; })) }
+        : osm;
+      const buildings = new Buildings(osmB, index, heightAt, 320, biome, halfWidth + 0.4);
       if (this.world !== world) return;
       world.buildings = buildings;
       this.scene.add(buildings);
@@ -564,7 +597,7 @@ export class Engine {
     // suburbs: parks, gardens and pitches are mown lawn
     if (this.biome.suburb && osm.shore) ctx.fill(pathOf(osm.shore.parks), 'evenodd');
     // city streets: lawn only inside the parks (Stadtpark, Burggarten, Volksgarten …); the shader and the tufts read it
-    if (this.biome.streets) ctx.fill(pathOf(osm.parks), 'evenodd');
+    if (this.biome.streets || this.biome.townGround) ctx.fill(pathOf(osm.parks), 'evenodd');
     ctx.fillStyle = '#0000ff';
     ctx.fill(pathOf(osm.cover.filter((c) => c.cls === 'built').map((c) => c.poly)), 'evenodd');
     if (this.biome.buildings === 'danube' || this.biome.buildings === 'seewinkel') {
@@ -576,6 +609,7 @@ export class Engine {
       ctx.stroke(yards);
       ctx.fill(yards, 'evenodd');
     }
+    if (this.biome.townGround) paintBanffTown(ctx, route, banffTownRanges(route, osm), x0, z0, res);
     ctx.globalCompositeOperation = 'source-over';
     // water wins over everything
     ctx.fillStyle = '#ff0000';
@@ -631,7 +665,7 @@ export class Engine {
     setWaterMask(tex, x0, z0, cw * res, ch * res, ctex);
     // beach sand and sandstone where the biome has them (R, G); city biomes add the OSM carriageways (B) so the
     // shader can tell asphalt from pavement and lawn at a few metres' accuracy
-    const city = !!(this.biome.lawn || this.biome.streets || this.biome.suburb);
+    const city = !!(this.biome.lawn || this.biome.streets || this.biome.suburb || this.biome.townGround);
     if ((this.biome.sand && osm.shore) || city) {
       const sc = document.createElement('canvas');
       sc.width = cw;
@@ -642,7 +676,8 @@ export class Engine {
       sx.globalCompositeOperation = 'lighter';
       if (this.biome.sand && osm.shore) {
         sx.fillStyle = '#ff0000';
-        sx.fill(pathOf(osm.shore.sand), 'evenodd');
+        // Rio: the beach relation's inner rings are lifeguard posts and pitches on the sand, not holes in it
+        sx.fill(pathOf(this.biome.rioSea ? osm.shore.sand.map((p) => ({ ...p, holes: [] })) : osm.shore.sand), 'evenodd');
         sx.fillStyle = '#00ff00';
         sx.fill(pathOf(osm.shore.rock), 'evenodd');
         // cliff faces are lines: a strip a few metres wide along the top edge reads as rock
@@ -744,7 +779,7 @@ export class Engine {
     }
     clearTunnels();
     // everything else the ride built; models, atlases and textures cached for the session stay (dispose.ts)
-    for (const g of [w.road, w.trees, w.buildings, w.roadside, w.signs, w.props, w.life, w.tunnels, w.landmarks]) g?.dispose();
+    for (const g of [w.road, w.trees, w.buildings, w.roadside, w.signs, w.props, w.life, w.tunnels, w.bridges, w.landmarks]) g?.dispose();
     if (w.marks) {
       this.scene.remove(w.marks);
       w.marks.dispose();
@@ -981,7 +1016,7 @@ export class Engine {
       });
       this.updateGroupRiders(dt, route);
       const inTunnel = w.tunnels.contains(this.riderS);
-      this.rig.update(this.camera, dt, route, this.riderS, this.riderDir, this.lateral, (x, z) => (inTunnel ? NaN : w.terrain.heightAt(x, z)), inTunnel);
+      this.rig.update(this.camera, dt, route, this.riderS, this.riderDir, this.lateral, (x, z) => (inTunnel ? NaN : w.terrain.groundHeight(x, z)), inTunnel);
       this.cameraOverride?.(this.camera);
       w.terrain.update(this.camera);
       w.trees?.update(this.camera.position, this.preset.trees);

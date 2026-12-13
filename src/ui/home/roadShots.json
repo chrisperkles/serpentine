@@ -1,4 +1,7 @@
 {
+  "london": {"start": 18577, "time": "noon", "speed": 13, "camera": "skyline"},
+  "rio": {"start": 5810, "time": "noon", "speed": 13, "camera": "skyline"},
+  "banff": {"start": 11005, "time": "morning", "speed": 13, "camera": "scenic"},
   "central-park": {"start": 8723, "time": "noon", "speed": 10, "camera": "skyline"},
   "gaisberg": {"start": 9000, "time": "morning", "speed": 13, "camera": "scenic"},
   "wolfgangsee": {"start": 16180, "time": "morning", "speed": 13, "camera": "scenic"},

@@ -1,0 +1,13 @@
+{
+  "title": "Banff & Lake Minnewanka",
+  "shots": [
+    { "at": 120, "cam": "chase", "seconds": 4, "time": "golden", "label": "Banff Avenue", "speed": 28 },
+    { "at": 4650, "cam": "drone", "seconds": 4, "time": "noon", "label": "Under the Trans-Canada", "speed": 34 },
+    { "at": 7900, "cam": "chase", "seconds": 4, "time": "morning", "label": "Bankhead", "speed": 32 },
+    { "at": 10150, "cam": "heli", "seconds": 4, "time": "morning", "label": "Lake Minnewanka", "speed": 36 },
+    { "at": 11000, "cam": "side", "seconds": 4, "time": "noon", "label": "The dam", "speed": 30 },
+    { "at": 13000, "cam": "chase", "seconds": 4, "time": "morning", "label": "Two Jack Lake", "speed": 32 },
+    { "at": 24000, "cam": "rise", "seconds": 4, "time": "golden", "label": "The hoodoos", "speed": 30 },
+    { "at": 27600, "cam": "heli", "seconds": 4, "time": "golden", "label": "Back into town", "speed": 34 }
+  ]
+}

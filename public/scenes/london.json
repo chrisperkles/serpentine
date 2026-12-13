@@ -1,0 +1,2301 @@
+{
+  "biome": "london",
+  "osmTags": {
+    "61381786": {
+      "building:part": "no"
+    },
+    "150920358": {
+      "building": "no"
+    },
+    "153342467": {
+      "building:part": "no"
+    },
+    "153342470": {
+      "building:part": "no"
+    },
+    "153342472": {
+      "building:part": "no"
+    },
+    "153342474": {
+      "building:part": "no"
+    },
+    "369161987": {
+      "building": "no"
+    },
+    "374945234": {
+      "building": "no"
+    },
+    "398708092": {
+      "building:part": "no"
+    },
+    "398708094": {
+      "building:part": "no"
+    },
+    "398708095": {
+      "building:part": "no"
+    },
+    "398708096": {
+      "building:part": "no"
+    },
+    "398708100": {
+      "building:part": "no"
+    },
+    "398708101": {
+      "building:part": "no"
+    },
+    "399171088": {
+      "building:part": "no"
+    },
+    "399171089": {
+      "building:part": "no"
+    },
+    "583919299": {
+      "building:part": "no"
+    },
+    "629776388": {
+      "building:part": "no"
+    },
+    "664526611": {
+      "building:part": "no"
+    },
+    "664529613": {
+      "building:part": "no"
+    },
+    "664529617": {
+      "building:part": "no"
+    },
+    "664529626": {
+      "building:part": "no"
+    },
+    "664529631": {
+      "building:part": "no"
+    },
+    "664529633": {
+      "building:part": "no"
+    },
+    "664529638": {
+      "building:part": "no"
+    },
+    "664529641": {
+      "building:part": "no"
+    },
+    "664529645": {
+      "building:part": "no"
+    },
+    "664529649": {
+      "building:part": "no"
+    },
+    "664529655": {
+      "building:part": "no"
+    },
+    "664529658": {
+      "building:part": "no"
+    },
+    "664529662": {
+      "building:part": "no"
+    },
+    "664529670": {
+      "building:part": "no"
+    },
+    "664529680": {
+      "building:part": "no"
+    },
+    "664533509": {
+      "building:part": "no"
+    },
+    "664533511": {
+      "building:part": "no"
+    },
+    "664533514": {
+      "building:part": "no"
+    },
+    "664533517": {
+      "building:part": "no"
+    },
+    "664533520": {
+      "building:part": "no"
+    },
+    "664533523": {
+      "building:part": "no"
+    },
+    "664533526": {
+      "building:part": "no"
+    },
+    "664533529": {
+      "building:part": "no"
+    },
+    "664533533": {
+      "building:part": "no"
+    },
+    "664533535": {
+      "building:part": "no"
+    },
+    "664533538": {
+      "building:part": "no"
+    },
+    "664533540": {
+      "building:part": "no"
+    },
+    "664533544": {
+      "building:part": "no"
+    },
+    "664533547": {
+      "building:part": "no"
+    },
+    "664533551": {
+      "building:part": "no"
+    },
+    "664533555": {
+      "building:part": "no"
+    },
+    "664533556": {
+      "building:part": "no"
+    },
+    "664533557": {
+      "building:part": "no"
+    },
+    "664533558": {
+      "building:part": "no"
+    },
+    "664533559": {
+      "building:part": "no"
+    },
+    "664533560": {
+      "building:part": "no"
+    },
+    "664533561": {
+      "building:part": "no"
+    },
+    "664533562": {
+      "building:part": "no"
+    },
+    "664533563": {
+      "building:part": "no"
+    },
+    "664533564": {
+      "building:part": "no"
+    },
+    "664533565": {
+      "building:part": "no"
+    },
+    "664534351": {
+      "building:part": "no"
+    },
+    "664613338": {
+      "building:part": "no"
+    },
+    "664613339": {
+      "building:part": "no"
+    },
+    "664613340": {
+      "building:part": "no"
+    },
+    "664613341": {
+      "building:part": "no"
+    },
+    "664624463": {
+      "building:part": "no"
+    },
+    "664624466": {
+      "building:part": "no"
+    },
+    "664625229": {
+      "building:part": "no"
+    },
+    "664626053": {
+      "building:part": "no"
+    },
+    "664630387": {
+      "building:part": "no"
+    },
+    "664630388": {
+      "building:part": "no"
+    },
+    "664630389": {
+      "building:part": "no"
+    },
+    "664630391": {
+      "building:part": "no"
+    },
+    "664630395": {
+      "building:part": "no"
+    },
+    "664642003": {
+      "building:part": "no"
+    },
+    "664642004": {
+      "building:part": "no"
+    },
+    "664642005": {
+      "building:part": "no"
+    },
+    "664642006": {
+      "building:part": "no"
+    },
+    "664646814": {
+      "building:part": "no"
+    },
+    "664646815": {
+      "building:part": "no"
+    },
+    "664646817": {
+      "building:part": "no"
+    },
+    "664646818": {
+      "building:part": "no"
+    },
+    "664647541": {
+      "building:part": "no"
+    },
+    "664648687": {
+      "building:part": "no"
+    },
+    "664648693": {
+      "building:part": "no"
+    },
+    "664648699": {
+      "building:part": "no"
+    },
+    "664648705": {
+      "building:part": "no"
+    },
+    "664651197": {
+      "building:part": "no"
+    },
+    "664651198": {
+      "building:part": "no"
+    },
+    "664651199": {
+      "building:part": "no"
+    },
+    "664651200": {
+      "building:part": "no"
+    },
+    "664659167": {
+      "building:part": "no"
+    },
+    "664659169": {
+      "building:part": "no"
+    },
+    "664659173": {
+      "building:part": "no"
+    },
+    "664659177": {
+      "building:part": "no"
+    },
+    "664659182": {
+      "building:part": "no"
+    },
+    "664659187": {
+      "building:part": "no"
+    },
+    "664659191": {
+      "building:part": "no"
+    },
+    "664659194": {
+      "building:part": "no"
+    },
+    "664659197": {
+      "building:part": "no"
+    },
+    "664659200": {
+      "building:part": "no"
+    },
+    "664659203": {
+      "building:part": "no"
+    },
+    "664659207": {
+      "building:part": "no"
+    },
+    "664659211": {
+      "building:part": "no"
+    },
+    "664662380": {
+      "building:part": "no"
+    },
+    "664662383": {
+      "building:part": "no"
+    },
+    "664669344": {
+      "building:part": "no"
+    },
+    "664669345": {
+      "building:part": "no"
+    },
+    "664669346": {
+      "building:part": "no"
+    },
+    "664669347": {
+      "building:part": "no"
+    },
+    "664669348": {
+      "building:part": "no"
+    },
+    "664669349": {
+      "building:part": "no"
+    },
+    "664669350": {
+      "building:part": "no"
+    },
+    "664669351": {
+      "building:part": "no"
+    },
+    "664669352": {
+      "building:part": "no"
+    },
+    "1147334230": {
+      "building:part": "no"
+    },
+    "1147334231": {
+      "building:part": "no"
+    },
+    "1147334232": {
+      "building:part": "no"
+    },
+    "1147334233": {
+      "building:part": "no"
+    },
+    "1171085532": {
+      "building:part": "no"
+    },
+    "1386955197": {
+      "building:part": "no"
+    },
+    "1386955198": {
+      "building:part": "no"
+    },
+    "59213567": {
+      "building": "no"
+    },
+    "193463784": {
+      "building": "no"
+    },
+    "193463786": {
+      "building": "no"
+    },
+    "193601887": {
+      "building:part": "no"
+    },
+    "193709110": {
+      "building": "no"
+    },
+    "369125627": {
+      "building": "no"
+    },
+    "369135025": {
+      "building": "no"
+    },
+    "369135026": {
+      "building": "no"
+    },
+    "369135027": {
+      "building": "no"
+    },
+    "369135029": {
+      "building": "no"
+    },
+    "369135031": {
+      "building:part": "no"
+    },
+    "369135032": {
+      "building": "no"
+    },
+    "369135035": {
+      "building": "no"
+    },
+    "369135041": {
+      "building": "no"
+    },
+    "369135042": {
+      "building": "no"
+    },
+    "369135044": {
+      "building": "no"
+    },
+    "369135772": {
+      "building": "no"
+    },
+    "369136185": {
+      "building": "no"
+    },
+    "369136189": {
+      "building": "no"
+    },
+    "369136658": {
+      "building": "no"
+    },
+    "369136791": {
+      "building": "no"
+    },
+    "369137116": {
+      "building": "no"
+    },
+    "369139028": {
+      "building": "no"
+    },
+    "369139029": {
+      "building": "no"
+    },
+    "369139030": {
+      "building": "no"
+    },
+    "369139031": {
+      "building": "no"
+    },
+    "369139034": {
+      "building": "no"
+    },
+    "369139035": {
+      "building": "no"
+    },
+    "369142725": {
+      "building": "no"
+    },
+    "369142726": {
+      "building": "no"
+    },
+    "369142727": {
+      "building": "no"
+    },
+    "369142729": {
+      "building": "no"
+    },
+    "369143068": {
+      "building": "no"
+    },
+    "369143069": {
+      "building": "no"
+    },
+    "369143070": {
+      "building": "no"
+    },
+    "369143087": {
+      "building": "no"
+    },
+    "369143089": {
+      "building": "no"
+    },
+    "369143424": {
+      "building": "no"
+    },
+    "369143426": {
+      "building": "no"
+    },
+    "369143427": {
+      "building": "no"
+    },
+    "369143429": {
+      "building:part": "no"
+    },
+    "369143430": {
+      "building": "no"
+    },
+    "370865636": {
+      "building": "no"
+    },
+    "370868075": {
+      "building": "no"
+    },
+    "370868077": {
+      "building": "no"
+    },
+    "370868078": {
+      "building": "no"
+    },
+    "370868089": {
+      "building": "no"
+    },
+    "370868090": {
+      "building": "no"
+    },
+    "370868091": {
+      "building": "no"
+    },
+    "370868092": {
+      "building": "no"
+    },
+    "370870740": {
+      "building": "no"
+    },
+    "370870742": {
+      "building": "no"
+    },
+    "370870743": {
+      "building": "no"
+    },
+    "370870747": {
+      "building": "no"
+    },
+    "370870749": {
+      "building": "no"
+    },
+    "629768767": {
+      "building:part": "no"
+    },
+    "717251841": {
+      "building:part": "no"
+    },
+    "717251842": {
+      "building:part": "no"
+    },
+    "717251843": {
+      "building:part": "no"
+    },
+    "717251844": {
+      "building:part": "no"
+    },
+    "925643342": {
+      "building": "no"
+    },
+    "932808903": {
+      "building:part": "no"
+    },
+    "932849968": {
+      "building:part": "no"
+    },
+    "932849969": {
+      "building:part": "no"
+    },
+    "932849970": {
+      "building:part": "no"
+    },
+    "932849971": {
+      "building:part": "no"
+    },
+    "932849972": {
+      "building:part": "no"
+    },
+    "932849973": {
+      "building:part": "no"
+    },
+    "932849974": {
+      "building:part": "no"
+    },
+    "932849975": {
+      "building:part": "no"
+    },
+    "932849976": {
+      "building:part": "no"
+    },
+    "932849977": {
+      "building:part": "no"
+    },
+    "932882373": {
+      "building:part": "no"
+    },
+    "932882374": {
+      "building:part": "no"
+    },
+    "932882375": {
+      "building:part": "no"
+    },
+    "932882376": {
+      "building:part": "no"
+    },
+    "932882377": {
+      "building:part": "no"
+    },
+    "932882378": {
+      "building:part": "no"
+    },
+    "932882379": {
+      "building:part": "no"
+    },
+    "932882383": {
+      "building:part": "no"
+    },
+    "932882384": {
+      "building:part": "no"
+    },
+    "932897913": {
+      "building:part": "no"
+    },
+    "932897914": {
+      "building:part": "no"
+    },
+    "932897915": {
+      "building:part": "no"
+    },
+    "932897916": {
+      "building:part": "no"
+    },
+    "932897917": {
+      "building:part": "no"
+    },
+    "932897918": {
+      "building:part": "no"
+    },
+    "932897919": {
+      "building:part": "no"
+    },
+    "932897920": {
+      "building:part": "no"
+    },
+    "932980667": {
+      "building:part": "no"
+    },
+    "932980668": {
+      "building:part": "no"
+    },
+    "932980669": {
+      "building:part": "no"
+    },
+    "932980670": {
+      "building:part": "no"
+    },
+    "932980671": {
+      "building:part": "no"
+    },
+    "932980672": {
+      "building:part": "no"
+    },
+    "932980673": {
+      "building:part": "no"
+    },
+    "932980674": {
+      "building:part": "no"
+    },
+    "932980675": {
+      "building:part": "no"
+    },
+    "932980676": {
+      "building:part": "no"
+    },
+    "932980677": {
+      "building:part": "no"
+    },
+    "932980678": {
+      "building:part": "no"
+    },
+    "933043544": {
+      "building:part": "no"
+    },
+    "933043545": {
+      "building:part": "no"
+    },
+    "933043546": {
+      "building:part": "no"
+    },
+    "933043547": {
+      "building:part": "no"
+    },
+    "933043548": {
+      "building:part": "no"
+    },
+    "933043549": {
+      "building:part": "no"
+    },
+    "933043550": {
+      "building:part": "no"
+    },
+    "933043551": {
+      "building:part": "no"
+    },
+    "933043553": {
+      "building:part": "no"
+    },
+    "933043554": {
+      "building:part": "no"
+    },
+    "933043555": {
+      "building:part": "no"
+    },
+    "933043556": {
+      "building:part": "no"
+    },
+    "933043557": {
+      "building:part": "no"
+    },
+    "933043558": {
+      "building": "no"
+    },
+    "933043559": {
+      "building:part": "no"
+    },
+    "933043560": {
+      "building:part": "no"
+    },
+    "933043561": {
+      "building:part": "no"
+    },
+    "933043562": {
+      "building:part": "no"
+    },
+    "933043563": {
+      "building": "no"
+    },
+    "933043564": {
+      "building:part": "no"
+    },
+    "933043565": {
+      "building:part": "no"
+    },
+    "933043566": {
+      "building:part": "no"
+    },
+    "933043567": {
+      "building:part": "no"
+    },
+    "933300389": {
+      "building:part": "no"
+    },
+    "933300390": {
+      "building:part": "no"
+    },
+    "933300391": {
+      "building:part": "no"
+    },
+    "933300392": {
+      "building:part": "no"
+    },
+    "933300393": {
+      "building:part": "no"
+    },
+    "933300394": {
+      "building:part": "no"
+    },
+    "933300395": {
+      "building:part": "no"
+    },
+    "933300396": {
+      "building:part": "no"
+    },
+    "933300397": {
+      "building:part": "no"
+    },
+    "933300398": {
+      "building:part": "no"
+    },
+    "933300399": {
+      "building:part": "no"
+    },
+    "933458078": {
+      "building:part": "no"
+    },
+    "933458079": {
+      "building:part": "no"
+    },
+    "933458080": {
+      "building:part": "no"
+    },
+    "933458081": {
+      "building:part": "no"
+    },
+    "933458082": {
+      "building:part": "no"
+    },
+    "933458083": {
+      "building:part": "no"
+    },
+    "933458084": {
+      "building:part": "no"
+    },
+    "933458085": {
+      "building:part": "no"
+    },
+    "933937187": {
+      "building:part": "no"
+    },
+    "933937188": {
+      "building:part": "no"
+    },
+    "933937189": {
+      "building": "no"
+    },
+    "933937192": {
+      "building:part": "no"
+    },
+    "933937193": {
+      "building:part": "no"
+    },
+    "933937194": {
+      "building:part": "no"
+    },
+    "933937195": {
+      "building:part": "no"
+    },
+    "933937196": {
+      "building:part": "no"
+    },
+    "933937197": {
+      "building:part": "no"
+    },
+    "933937198": {
+      "building:part": "no"
+    },
+    "933937199": {
+      "building:part": "no"
+    },
+    "933937200": {
+      "building:part": "no"
+    },
+    "933937201": {
+      "building:part": "no"
+    },
+    "933937202": {
+      "building:part": "no"
+    },
+    "933937203": {
+      "building:part": "no"
+    },
+    "933942623": {
+      "building": "no"
+    },
+    "933942624": {
+      "building": "no"
+    },
+    "936720730": {
+      "building": "no"
+    },
+    "936720731": {
+      "building:part": "no"
+    },
+    "936720732": {
+      "building": "no"
+    },
+    "936720733": {
+      "building:part": "no"
+    },
+    "936720734": {
+      "building:part": "no"
+    },
+    "936720735": {
+      "building:part": "no"
+    },
+    "936720736": {
+      "building:part": "no"
+    },
+    "936720737": {
+      "building:part": "no"
+    },
+    "936720738": {
+      "building:part": "no"
+    },
+    "936720739": {
+      "building:part": "no"
+    },
+    "936720740": {
+      "building:part": "no"
+    },
+    "936720741": {
+      "building:part": "no"
+    },
+    "1004109910": {
+      "building": "no"
+    },
+    "1004109911": {
+      "building": "no"
+    },
+    "1004109912": {
+      "building": "no"
+    },
+    "1004109914": {
+      "building": "no"
+    },
+    "1004109915": {
+      "building": "no"
+    },
+    "1133013730": {
+      "building:part": "no"
+    },
+    "1133013741": {
+      "building:part": "no"
+    },
+    "1133013742": {
+      "building:part": "no"
+    },
+    "1133013746": {
+      "building:part": "no"
+    },
+    "1133013747": {
+      "building:part": "no"
+    },
+    "1133013752": {
+      "building:part": "no"
+    },
+    "1133013755": {
+      "building:part": "no"
+    },
+    "1133013756": {
+      "building:part": "no"
+    },
+    "1133013760": {
+      "building:part": "no"
+    },
+    "1133013762": {
+      "building:part": "no"
+    },
+    "1133013765": {
+      "building:part": "no"
+    },
+    "1133013771": {
+      "building:part": "no"
+    },
+    "1133013780": {
+      "building:part": "no"
+    },
+    "1133013781": {
+      "building:part": "no"
+    },
+    "1133013786": {
+      "building:part": "no"
+    },
+    "1133013787": {
+      "building:part": "no"
+    },
+    "1133013792": {
+      "building:part": "no"
+    },
+    "1133013796": {
+      "building:part": "no"
+    },
+    "1133013798": {
+      "building:part": "no"
+    },
+    "1133013799": {
+      "building:part": "no"
+    },
+    "1133013803": {
+      "building:part": "no"
+    },
+    "1133013808": {
+      "building:part": "no"
+    },
+    "1133013809": {
+      "building:part": "no"
+    },
+    "1133013814": {
+      "building:part": "no"
+    },
+    "1133013822": {
+      "building:part": "no"
+    },
+    "1133013827": {
+      "building:part": "no"
+    },
+    "1133013832": {
+      "building:part": "no"
+    },
+    "1133013837": {
+      "building:part": "no"
+    },
+    "1133013838": {
+      "building:part": "no"
+    },
+    "1133013854": {
+      "building:part": "no"
+    },
+    "1133013857": {
+      "building:part": "no"
+    },
+    "1133013864": {
+      "building:part": "no"
+    },
+    "1133013866": {
+      "building:part": "no"
+    },
+    "1133013867": {
+      "building:part": "no"
+    },
+    "1133013876": {
+      "building:part": "no"
+    },
+    "1133013881": {
+      "building:part": "no"
+    },
+    "1133013894": {
+      "building:part": "no"
+    },
+    "1133013895": {
+      "building:part": "no"
+    },
+    "1133013900": {
+      "building:part": "no"
+    },
+    "1133013903": {
+      "building:part": "no"
+    },
+    "1133013910": {
+      "building:part": "no"
+    },
+    "1133013915": {
+      "building:part": "no"
+    },
+    "1133013920": {
+      "building:part": "no"
+    },
+    "1133013924": {
+      "building:part": "no"
+    },
+    "1133013925": {
+      "building:part": "no"
+    },
+    "1133013927": {
+      "building:part": "no"
+    },
+    "1133013932": {
+      "building:part": "no"
+    },
+    "1133013934": {
+      "building:part": "no"
+    },
+    "1133013939": {
+      "building:part": "no"
+    },
+    "1133013944": {
+      "building:part": "no"
+    },
+    "1133013951": {
+      "building:part": "no"
+    },
+    "1133013953": {
+      "building:part": "no"
+    },
+    "1133013954": {
+      "building:part": "no"
+    },
+    "1133013957": {
+      "building:part": "no"
+    },
+    "1133013961": {
+      "building:part": "no"
+    },
+    "1133013962": {
+      "building:part": "no"
+    },
+    "1133013968": {
+      "building:part": "no"
+    },
+    "1133013987": {
+      "building:part": "no"
+    },
+    "1133013988": {
+      "building:part": "no"
+    },
+    "1133013991": {
+      "building:part": "no"
+    },
+    "1133013992": {
+      "building:part": "no"
+    },
+    "1133013999": {
+      "building:part": "no"
+    },
+    "1133014001": {
+      "building:part": "no"
+    },
+    "1133014012": {
+      "building:part": "no"
+    },
+    "1133014017": {
+      "building:part": "no"
+    },
+    "1133014018": {
+      "building:part": "no"
+    },
+    "1133014020": {
+      "building:part": "no"
+    },
+    "1133014021": {
+      "building:part": "no"
+    },
+    "1133014024": {
+      "building:part": "no"
+    },
+    "1133014025": {
+      "building:part": "no"
+    },
+    "1133014026": {
+      "building:part": "no"
+    },
+    "1133007190": {
+      "building:part": "no"
+    },
+    "1133007191": {
+      "building:part": "no"
+    },
+    "1133007192": {
+      "building:part": "no"
+    },
+    "1133007193": {
+      "building:part": "no"
+    },
+    "1133007194": {
+      "building:part": "no"
+    },
+    "1133007195": {
+      "building:part": "no"
+    },
+    "1133007196": {
+      "building:part": "no"
+    },
+    "1133007197": {
+      "building:part": "no"
+    },
+    "1133007198": {
+      "building:part": "no"
+    },
+    "1133007199": {
+      "building:part": "no"
+    },
+    "1133007200": {
+      "building:part": "no"
+    },
+    "1133007201": {
+      "building:part": "no"
+    },
+    "1133007202": {
+      "building:part": "no"
+    },
+    "1133007203": {
+      "building:part": "no"
+    },
+    "1133007204": {
+      "building:part": "no"
+    },
+    "1133007205": {
+      "building:part": "no"
+    },
+    "1133007206": {
+      "building:part": "no"
+    },
+    "1133007207": {
+      "building:part": "no"
+    },
+    "1133007208": {
+      "building:part": "no"
+    },
+    "1133007209": {
+      "building:part": "no"
+    },
+    "1133007210": {
+      "building:part": "no"
+    },
+    "1133007211": {
+      "building:part": "no"
+    },
+    "1133007212": {
+      "building:part": "no"
+    },
+    "1133007213": {
+      "building:part": "no"
+    },
+    "1133007214": {
+      "building:part": "no"
+    },
+    "1133007215": {
+      "building:part": "no"
+    },
+    "1133007216": {
+      "building:part": "no"
+    },
+    "1133007217": {
+      "building:part": "no"
+    },
+    "1133007218": {
+      "building:part": "no"
+    },
+    "1133007219": {
+      "building:part": "no"
+    },
+    "1133007220": {
+      "building:part": "no"
+    },
+    "1133007221": {
+      "building:part": "no"
+    },
+    "1133007222": {
+      "building:part": "no"
+    },
+    "1133007223": {
+      "building:part": "no"
+    },
+    "1133007224": {
+      "building:part": "no"
+    },
+    "1133007225": {
+      "building:part": "no"
+    },
+    "1133007226": {
+      "building:part": "no"
+    },
+    "1133007227": {
+      "building:part": "no"
+    },
+    "1133007228": {
+      "building:part": "no"
+    },
+    "1133007229": {
+      "building:part": "no"
+    },
+    "1133007230": {
+      "building:part": "no"
+    },
+    "1133007231": {
+      "building:part": "no"
+    },
+    "1133007232": {
+      "building:part": "no"
+    },
+    "1133007233": {
+      "building:part": "no"
+    },
+    "1133007234": {
+      "building:part": "no"
+    },
+    "1133007235": {
+      "building:part": "no"
+    },
+    "1133007236": {
+      "building:part": "no"
+    },
+    "1133007237": {
+      "building:part": "no"
+    },
+    "1133007238": {
+      "building:part": "no"
+    },
+    "1133007239": {
+      "building:part": "no"
+    },
+    "1133007240": {
+      "building:part": "no"
+    },
+    "1133007241": {
+      "building:part": "no"
+    },
+    "1133007242": {
+      "building:part": "no"
+    },
+    "1133007243": {
+      "building:part": "no"
+    },
+    "1133007244": {
+      "building:part": "no"
+    },
+    "1133007245": {
+      "building:part": "no"
+    },
+    "1133007246": {
+      "building:part": "no"
+    },
+    "1133007247": {
+      "building:part": "no"
+    },
+    "1133007248": {
+      "building:part": "no"
+    },
+    "1133007249": {
+      "building:part": "no"
+    },
+    "1133007250": {
+      "building:part": "no"
+    },
+    "1133007251": {
+      "building:part": "no"
+    },
+    "1133007252": {
+      "building:part": "no"
+    },
+    "1133007253": {
+      "building:part": "no"
+    },
+    "1133007254": {
+      "building:part": "no"
+    },
+    "1133007255": {
+      "building:part": "no"
+    },
+    "1133007256": {
+      "building:part": "no"
+    },
+    "1133007257": {
+      "building:part": "no"
+    },
+    "1133007258": {
+      "building:part": "no"
+    },
+    "1133007259": {
+      "building:part": "no"
+    },
+    "1133007260": {
+      "building:part": "no"
+    },
+    "1133007261": {
+      "building:part": "no"
+    },
+    "1133007262": {
+      "building:part": "no"
+    },
+    "1133007263": {
+      "building:part": "no"
+    },
+    "1133007264": {
+      "building:part": "no"
+    },
+    "1133007265": {
+      "building:part": "no"
+    },
+    "1133007266": {
+      "building:part": "no"
+    },
+    "1133007267": {
+      "building:part": "no"
+    },
+    "1133007268": {
+      "building:part": "no"
+    },
+    "1133007269": {
+      "building:part": "no"
+    },
+    "1133007270": {
+      "building:part": "no"
+    },
+    "1133007271": {
+      "building:part": "no"
+    },
+    "1133007272": {
+      "building:part": "no"
+    },
+    "1133007273": {
+      "building:part": "no"
+    },
+    "1133007274": {
+      "building:part": "no"
+    },
+    "1133007275": {
+      "building:part": "no"
+    },
+    "1133007276": {
+      "building:part": "no"
+    },
+    "1133007277": {
+      "building:part": "no"
+    },
+    "1133007278": {
+      "building:part": "no"
+    },
+    "1133007279": {
+      "building:part": "no"
+    },
+    "1133007280": {
+      "building:part": "no"
+    },
+    "1133007281": {
+      "building:part": "no"
+    },
+    "1133007282": {
+      "building:part": "no"
+    },
+    "1133007283": {
+      "building:part": "no"
+    },
+    "1133007284": {
+      "building:part": "no"
+    },
+    "1133007285": {
+      "building:part": "no"
+    },
+    "1133007286": {
+      "building:part": "no"
+    },
+    "1133007287": {
+      "building:part": "no"
+    },
+    "1133007288": {
+      "building:part": "no"
+    },
+    "1133007289": {
+      "building:part": "no"
+    },
+    "1133007290": {
+      "building:part": "no"
+    },
+    "1133007291": {
+      "building:part": "no"
+    },
+    "1133007292": {
+      "building:part": "no"
+    },
+    "1133007293": {
+      "building:part": "no"
+    },
+    "1133007294": {
+      "building:part": "no"
+    },
+    "1133007295": {
+      "building:part": "no"
+    },
+    "1133007296": {
+      "building:part": "no"
+    },
+    "1133007297": {
+      "building:part": "no"
+    },
+    "1133007298": {
+      "building:part": "no"
+    },
+    "1133007299": {
+      "building:part": "no"
+    },
+    "1133007300": {
+      "building:part": "no"
+    },
+    "1133007301": {
+      "building:part": "no"
+    },
+    "1133007302": {
+      "building:part": "no"
+    },
+    "1133007303": {
+      "building:part": "no"
+    },
+    "1133007304": {
+      "building:part": "no"
+    },
+    "1133009833": {
+      "building:part": "no"
+    },
+    "1133009834": {
+      "building:part": "no"
+    },
+    "1133009835": {
+      "building:part": "no"
+    },
+    "1133009836": {
+      "building:part": "no"
+    },
+    "1133009837": {
+      "building:part": "no"
+    },
+    "1133009838": {
+      "building:part": "no"
+    },
+    "1133009839": {
+      "building:part": "no"
+    },
+    "1133009840": {
+      "building:part": "no"
+    },
+    "1133009841": {
+      "building:part": "no"
+    },
+    "1133009842": {
+      "building:part": "no"
+    },
+    "1133009843": {
+      "building:part": "no"
+    },
+    "1133009844": {
+      "building:part": "no"
+    },
+    "1133009845": {
+      "building:part": "no"
+    },
+    "1133009846": {
+      "building:part": "no"
+    },
+    "1133009847": {
+      "building:part": "no"
+    },
+    "1133009848": {
+      "building:part": "no"
+    },
+    "1133009849": {
+      "building:part": "no"
+    },
+    "1133009850": {
+      "building:part": "no"
+    },
+    "1133009851": {
+      "building:part": "no"
+    },
+    "1133009852": {
+      "building:part": "no"
+    },
+    "1133009853": {
+      "building:part": "no"
+    },
+    "1133009854": {
+      "building:part": "no"
+    },
+    "1133009855": {
+      "building:part": "no"
+    },
+    "1133009856": {
+      "building:part": "no"
+    },
+    "1133009857": {
+      "building:part": "no"
+    },
+    "1133009858": {
+      "building:part": "no"
+    },
+    "1133009859": {
+      "building:part": "no"
+    },
+    "1133009860": {
+      "building:part": "no"
+    },
+    "1133009861": {
+      "building:part": "no"
+    },
+    "1133009862": {
+      "building:part": "no"
+    },
+    "1133009863": {
+      "building:part": "no"
+    },
+    "1133009864": {
+      "building:part": "no"
+    },
+    "1133009865": {
+      "building:part": "no"
+    },
+    "1133009866": {
+      "building:part": "no"
+    },
+    "1133013729": {
+      "building:part": "no"
+    },
+    "1133013731": {
+      "building:part": "no"
+    },
+    "1133013732": {
+      "building:part": "no"
+    },
+    "1133013733": {
+      "building:part": "no"
+    },
+    "1133013734": {
+      "building:part": "no"
+    },
+    "1133013735": {
+      "building:part": "no"
+    },
+    "1133013736": {
+      "building:part": "no"
+    },
+    "1133013737": {
+      "building:part": "no"
+    },
+    "1133013738": {
+      "building:part": "no"
+    },
+    "1133013739": {
+      "building:part": "no"
+    },
+    "1133013740": {
+      "building:part": "no"
+    },
+    "1133013743": {
+      "building:part": "no"
+    },
+    "1133013744": {
+      "building:part": "no"
+    },
+    "1133013745": {
+      "building:part": "no"
+    },
+    "1133013748": {
+      "building:part": "no"
+    },
+    "1133013749": {
+      "building:part": "no"
+    },
+    "1133013750": {
+      "building:part": "no"
+    },
+    "1133013751": {
+      "building:part": "no"
+    },
+    "1133013753": {
+      "building:part": "no"
+    },
+    "1133013754": {
+      "building:part": "no"
+    },
+    "1133013757": {
+      "building:part": "no"
+    },
+    "1133013758": {
+      "building:part": "no"
+    },
+    "1133013759": {
+      "building:part": "no"
+    },
+    "1133013761": {
+      "building:part": "no"
+    },
+    "1133013763": {
+      "building:part": "no"
+    },
+    "1133013764": {
+      "building:part": "no"
+    },
+    "1133013766": {
+      "building:part": "no"
+    },
+    "1133013767": {
+      "building:part": "no"
+    },
+    "1133013768": {
+      "building:part": "no"
+    },
+    "1133013769": {
+      "building:part": "no"
+    },
+    "1133013770": {
+      "building:part": "no"
+    },
+    "1133013772": {
+      "building:part": "no"
+    },
+    "1133013773": {
+      "building:part": "no"
+    },
+    "1133013774": {
+      "building:part": "no"
+    },
+    "1133013775": {
+      "building:part": "no"
+    },
+    "1133013776": {
+      "building:part": "no"
+    },
+    "1133013777": {
+      "building:part": "no"
+    },
+    "1133013778": {
+      "building:part": "no"
+    },
+    "1133013779": {
+      "building:part": "no"
+    },
+    "1133013782": {
+      "building:part": "no"
+    },
+    "1133013783": {
+      "building:part": "no"
+    },
+    "1133013784": {
+      "building:part": "no"
+    },
+    "1133013785": {
+      "building:part": "no"
+    },
+    "1133013788": {
+      "building:part": "no"
+    },
+    "1133013789": {
+      "building:part": "no"
+    },
+    "1133013790": {
+      "building:part": "no"
+    },
+    "1133013791": {
+      "building:part": "no"
+    },
+    "1133013793": {
+      "building:part": "no"
+    },
+    "1133013794": {
+      "building:part": "no"
+    },
+    "1133013795": {
+      "building:part": "no"
+    },
+    "1133013797": {
+      "building:part": "no"
+    },
+    "1133013800": {
+      "building:part": "no"
+    },
+    "1133013801": {
+      "building:part": "no"
+    },
+    "1133013802": {
+      "building:part": "no"
+    },
+    "1133013804": {
+      "building:part": "no"
+    },
+    "1133013805": {
+      "building:part": "no"
+    },
+    "1133013806": {
+      "building:part": "no"
+    },
+    "1133013807": {
+      "building:part": "no"
+    },
+    "1133013810": {
+      "building:part": "no"
+    },
+    "1133013811": {
+      "building:part": "no"
+    },
+    "1133013812": {
+      "building:part": "no"
+    },
+    "1133013813": {
+      "building:part": "no"
+    },
+    "1133013815": {
+      "building:part": "no"
+    },
+    "1133013816": {
+      "building:part": "no"
+    },
+    "1133013817": {
+      "building:part": "no"
+    },
+    "1133013818": {
+      "building:part": "no"
+    },
+    "1133013819": {
+      "building:part": "no"
+    },
+    "1133013820": {
+      "building:part": "no"
+    },
+    "1133013821": {
+      "building:part": "no"
+    },
+    "1133013823": {
+      "building:part": "no"
+    },
+    "1133013824": {
+      "building:part": "no"
+    },
+    "1133013825": {
+      "building:part": "no"
+    },
+    "1133013826": {
+      "building:part": "no"
+    },
+    "1133013828": {
+      "building:part": "no"
+    },
+    "1133013829": {
+      "building:part": "no"
+    },
+    "1133013830": {
+      "building:part": "no"
+    },
+    "1133013831": {
+      "building:part": "no"
+    },
+    "1133013833": {
+      "building:part": "no"
+    },
+    "1133013834": {
+      "building:part": "no"
+    },
+    "1133013835": {
+      "building:part": "no"
+    },
+    "1133013836": {
+      "building:part": "no"
+    },
+    "1133013839": {
+      "building:part": "no"
+    },
+    "1133013840": {
+      "building:part": "no"
+    },
+    "1133013841": {
+      "building:part": "no"
+    },
+    "1133013842": {
+      "building:part": "no"
+    },
+    "1133013843": {
+      "building:part": "no"
+    },
+    "1133013844": {
+      "building:part": "no"
+    },
+    "1133013845": {
+      "building:part": "no"
+    },
+    "1133013846": {
+      "building:part": "no"
+    },
+    "1133013847": {
+      "building:part": "no"
+    },
+    "1133013848": {
+      "building:part": "no"
+    },
+    "1133013849": {
+      "building:part": "no"
+    },
+    "1133013850": {
+      "building:part": "no"
+    },
+    "1133013851": {
+      "building:part": "no"
+    },
+    "1133013852": {
+      "building:part": "no"
+    },
+    "1133013853": {
+      "building:part": "no"
+    },
+    "1133013855": {
+      "building:part": "no"
+    },
+    "1133013856": {
+      "building:part": "no"
+    },
+    "1133013858": {
+      "building:part": "no"
+    },
+    "1133013859": {
+      "building:part": "no"
+    },
+    "1133013860": {
+      "building:part": "no"
+    },
+    "1133013861": {
+      "building:part": "no"
+    },
+    "1133013862": {
+      "building:part": "no"
+    },
+    "1133013863": {
+      "building:part": "no"
+    },
+    "1133013865": {
+      "building:part": "no"
+    },
+    "1133013868": {
+      "building:part": "no"
+    },
+    "1133013869": {
+      "building:part": "no"
+    },
+    "1133013870": {
+      "building:part": "no"
+    },
+    "1133013871": {
+      "building:part": "no"
+    },
+    "1133013872": {
+      "building:part": "no"
+    },
+    "1133013873": {
+      "building:part": "no"
+    },
+    "1133013874": {
+      "building:part": "no"
+    },
+    "1133013875": {
+      "building:part": "no"
+    },
+    "1133013877": {
+      "building:part": "no"
+    },
+    "1133013878": {
+      "building:part": "no"
+    },
+    "1133013879": {
+      "building:part": "no"
+    },
+    "1133013880": {
+      "building:part": "no"
+    },
+    "1133013882": {
+      "building:part": "no"
+    },
+    "1133013883": {
+      "building:part": "no"
+    },
+    "1133013884": {
+      "building:part": "no"
+    },
+    "1133013885": {
+      "building:part": "no"
+    },
+    "1133013886": {
+      "building:part": "no"
+    },
+    "1133013887": {
+      "building:part": "no"
+    },
+    "1133013888": {
+      "building:part": "no"
+    },
+    "1133013889": {
+      "building:part": "no"
+    },
+    "1133013890": {
+      "building:part": "no"
+    },
+    "1133013891": {
+      "building:part": "no"
+    },
+    "1133013892": {
+      "building:part": "no"
+    },
+    "1133013893": {
+      "building:part": "no"
+    },
+    "1133013896": {
+      "building:part": "no"
+    },
+    "1133013897": {
+      "building:part": "no"
+    },
+    "1133013898": {
+      "building:part": "no"
+    },
+    "1133013899": {
+      "building:part": "no"
+    },
+    "1133013901": {
+      "building:part": "no"
+    },
+    "1133013902": {
+      "building:part": "no"
+    },
+    "1133013904": {
+      "building:part": "no"
+    },
+    "1133013905": {
+      "building:part": "no"
+    },
+    "1133013906": {
+      "building:part": "no"
+    },
+    "1133013907": {
+      "building:part": "no"
+    },
+    "1133013908": {
+      "building:part": "no"
+    },
+    "1133013909": {
+      "building:part": "no"
+    },
+    "1133013911": {
+      "building:part": "no"
+    },
+    "1133013912": {
+      "building:part": "no"
+    },
+    "1133013913": {
+      "building:part": "no"
+    },
+    "1133013914": {
+      "building:part": "no"
+    },
+    "1133013916": {
+      "building:part": "no"
+    },
+    "1133013917": {
+      "building:part": "no"
+    },
+    "1133013918": {
+      "building:part": "no"
+    },
+    "1133013919": {
+      "building:part": "no"
+    },
+    "1133013921": {
+      "building:part": "no"
+    },
+    "1133013922": {
+      "building:part": "no"
+    },
+    "1133013923": {
+      "building:part": "no"
+    },
+    "1133013926": {
+      "building:part": "no"
+    },
+    "1133013928": {
+      "building:part": "no"
+    },
+    "1133013929": {
+      "building:part": "no"
+    },
+    "1133013930": {
+      "building:part": "no"
+    },
+    "1133013931": {
+      "building:part": "no"
+    },
+    "1133013933": {
+      "building:part": "no"
+    },
+    "1133013935": {
+      "building:part": "no"
+    },
+    "1133013936": {
+      "building:part": "no"
+    },
+    "1133013937": {
+      "building:part": "no"
+    },
+    "1133013938": {
+      "building:part": "no"
+    },
+    "1133013940": {
+      "building:part": "no"
+    },
+    "1133013941": {
+      "building:part": "no"
+    },
+    "1133013942": {
+      "building:part": "no"
+    },
+    "1133013943": {
+      "building:part": "no"
+    },
+    "1133013945": {
+      "building:part": "no"
+    },
+    "1133013946": {
+      "building:part": "no"
+    },
+    "1133013947": {
+      "building:part": "no"
+    },
+    "1133013948": {
+      "building:part": "no"
+    },
+    "1133013949": {
+      "building:part": "no"
+    },
+    "1133013950": {
+      "building:part": "no"
+    },
+    "1133013952": {
+      "building:part": "no"
+    },
+    "1133013955": {
+      "building:part": "no"
+    },
+    "1133013956": {
+      "building:part": "no"
+    },
+    "1133013958": {
+      "building:part": "no"
+    },
+    "1133013959": {
+      "building:part": "no"
+    },
+    "1133013960": {
+      "building:part": "no"
+    },
+    "1133013963": {
+      "building:part": "no"
+    },
+    "1133013964": {
+      "building:part": "no"
+    },
+    "1133013965": {
+      "building:part": "no"
+    },
+    "1133013966": {
+      "building:part": "no"
+    },
+    "1133013967": {
+      "building:part": "no"
+    },
+    "1133013969": {
+      "building:part": "no"
+    },
+    "1133013970": {
+      "building:part": "no"
+    },
+    "1133013971": {
+      "building:part": "no"
+    },
+    "1133013972": {
+      "building:part": "no"
+    },
+    "1133013973": {
+      "building:part": "no"
+    },
+    "1133013974": {
+      "building:part": "no"
+    },
+    "1133013975": {
+      "building:part": "no"
+    },
+    "1133013976": {
+      "building:part": "no"
+    },
+    "1133013977": {
+      "building:part": "no"
+    },
+    "1133013978": {
+      "building:part": "no"
+    },
+    "1133013979": {
+      "building:part": "no"
+    },
+    "1133013980": {
+      "building:part": "no"
+    },
+    "1133013981": {
+      "building:part": "no"
+    },
+    "1133013982": {
+      "building:part": "no"
+    },
+    "1133013983": {
+      "building:part": "no"
+    },
+    "1133013984": {
+      "building:part": "no"
+    },
+    "1133013985": {
+      "building:part": "no"
+    },
+    "1133013986": {
+      "building:part": "no"
+    },
+    "1133013989": {
+      "building:part": "no"
+    },
+    "1133013990": {
+      "building:part": "no"
+    },
+    "1133013993": {
+      "building:part": "no"
+    },
+    "1133013994": {
+      "building:part": "no"
+    },
+    "1133013995": {
+      "building:part": "no"
+    },
+    "1133013996": {
+      "building:part": "no"
+    },
+    "1133013997": {
+      "building:part": "no"
+    },
+    "1133013998": {
+      "building:part": "no"
+    },
+    "1133014000": {
+      "building:part": "no"
+    },
+    "1133014002": {
+      "building:part": "no"
+    },
+    "1133014003": {
+      "building:part": "no"
+    },
+    "1133014004": {
+      "building:part": "no"
+    },
+    "1133014005": {
+      "building:part": "no"
+    },
+    "1133014006": {
+      "building:part": "no"
+    },
+    "1133014007": {
+      "building:part": "no"
+    },
+    "1133014008": {
+      "building:part": "no"
+    },
+    "1133014009": {
+      "building:part": "no"
+    },
+    "1133014010": {
+      "building:part": "no"
+    },
+    "1133014011": {
+      "building:part": "no"
+    },
+    "1133014013": {
+      "building:part": "no"
+    },
+    "1133014014": {
+      "building:part": "no"
+    },
+    "1133014015": {
+      "building:part": "no"
+    },
+    "1133014016": {
+      "building:part": "no"
+    },
+    "1133014019": {
+      "building:part": "no"
+    },
+    "1133014022": {
+      "building:part": "no"
+    },
+    "1133014023": {
+      "building:part": "no"
+    },
+    "204068874": {
+      "building": "no"
+    }
+  },
+  "procedural": [
+    {
+      "kind": "nelson",
+      "lon": -0.12793,
+      "lat": 51.50776
+    },
+    {
+      "kind": "monument",
+      "lon": -0.0859,
+      "lat": 51.51
+    },
+    {
+      "kind": "eros",
+      "lon": -0.13425,
+      "lat": 51.50994
+    },
+    {
+      "kind": "screens",
+      "lon": -0.13355,
+      "lat": 51.51012,
+      "rot": 69,
+      "lift": 8
+    },
+    {
+      "kind": "gallery",
+      "lon": -0.1283,
+      "lat": 51.50888,
+      "rot": 0
+    },
+    {
+      "kind": "walkie",
+      "lon": -0.08357,
+      "lat": 51.51117,
+      "rot": 20
+    },
+    {
+      "kind": "memorial",
+      "lon": -0.14059,
+      "lat": 51.50184
+    },
+    {
+      "kind": "stpauls",
+      "lon": -0.098314,
+      "lat": 51.513782,
+      "rot": 84
+    },
+    {
+      "kind": "tower",
+      "lon": -0.076,
+      "lat": 51.5081
+    },
+    {
+      "kind": "eye",
+      "lon": -0.11959,
+      "lat": 51.503341,
+      "rot": -82.8
+    }
+  ]
+}

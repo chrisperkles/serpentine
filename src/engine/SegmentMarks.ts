@@ -243,6 +243,8 @@ export class SegmentMarks extends THREE.Group {
     const arches: { s: number; look: Look; main: string; tag: string }[] = [];
     const wantArch = (s: number, look: Look, main: string, tag: string) => {
       if (s < 0 || s > route.length || inTunnel(s, 30)) return;
+      // Keep the timing line on the dam, with an uninterrupted view over Lake Minnewanka.
+      if (route.id === 'banff' && s >= 10640 && s <= 11600) return;
       if (arches.some((a) => Math.abs(a.s - s) < ARCH_GAP)) return;
       arches.push({ s, look, main, tag });
     };

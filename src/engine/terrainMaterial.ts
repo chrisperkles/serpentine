@@ -25,6 +25,9 @@ export const terrainUniforms = {
   uBareAbove: { value: 1e5 },
   uKarst: { value: 0 },
   uPhotoSea: { value: 0 },
+  /** London: the river is opaque brown-green (never the sky-blue of a lake) and the sea-level rule is off (the route lies 2 to 36 m up). */
+  uMurk: { value: 0 },
+  uNoSea: { value: 0 },
   /** Mediterranean rock faces (Poly Haven marble_cliff_02, CC0), tri-planar near the camera. */
   uCliffTex: { value: blank as THREE.Texture },
   uCliffNor: { value: blank as THREE.Texture },
@@ -41,6 +44,8 @@ export const terrainUniforms = {
   uMeadowTint: { value: new THREE.Vector3(1, 1, 1) },
   /** City street (biome.streets): pavement beside the road, lawn only inside OSM parks (mask G). */
   uStreet: { value: 0 },
+  /** 1: the street ground applies only where the built-up mask (B) is set (biome.townGround, Banff). */
+  uTown: { value: 0 },
   /**
    * City ground (biome.lawn, streets, suburb): a procedural turf, pavement, litter, sand and sandstone within ~100 m
    * of the camera, the photo only for colour and layout beyond. uCityKind: 0 park (Central Park), 1 street (Vienna),
@@ -53,9 +58,18 @@ export const terrainUniforms = {
   uBankTex: { value: blank as THREE.Texture },
   uBanks: { value: 0 },
   uVillage: { value: 0 },
+  /** Height bands: lowland (vegetated banks) fades out over x..y, snow fades in over z..w (Alpine 1450,1900,1500,1950). */
+  uBands: { value: new THREE.Vector4(1450, 1900, 1500, 1950) },
+  /** Rockies (biome.rockies): layered limestone walls, scree, conifer slopes, glacial lakes. */
+  uRockies: { value: 0 },
+  /** Bare buff glacial till (x, z, radius, on): the hoodoo bluff on Banff's Tunnel Mountain Road. */
+  uTill: { value: new THREE.Vector4(0, 0, 1, 0) },
   uGrLawn: { value: new THREE.Vector3(0.16, 0.25, 0.07) },
   uGrLeaf: { value: new THREE.Vector3(0.36, 0.17, 0.04) },
   uGrPave: { value: new THREE.Vector3(0.26, 0.255, 0.24) },
+  /** Rio: Atlantic sea with surf over the baked sloping sea floor, flat dark lagoon, granite instead of sandstone. */
+  uRioSea: { value: 0 },
+  uGranite: { value: 0 },
 };
 
 /** Beach and sandstone mask over the same area as the water mask (Sydney). */
@@ -82,6 +96,8 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uMeadowPush.value = b.meadowPush;
   terrainUniforms.uKarst.value = b.karst;
   terrainUniforms.uPhotoSea.value = b.id === 'mediterranean' ? 1 : 0;
+  terrainUniforms.uMurk.value = b.murkyWater ? 1 : 0;
+  terrainUniforms.uNoSea.value = b.noSea ? 1 : 0;
   terrainUniforms.uCliffSlope.value.set(...(b.cliffSlope ?? [0.42, 0.62]));
   terrainUniforms.uRockOchre.value = b.rockOchre ?? 1;
   terrainUniforms.uBareAbove.value = b.bareAbove ?? 1e5;
@@ -89,19 +105,29 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uStoneLum.value = b.stone?.lum ?? 0.36;
   terrainUniforms.uSandTint.value.set(...(b.sand ?? [1, 1, 1]));
   terrainUniforms.uSandOn.value = b.sand ? 1 : 0;
+  terrainUniforms.uRioSea.value = b.rioSea ? 1 : 0;
+  terrainUniforms.uGranite.value = b.granite ? 1 : 0;
   terrainUniforms.uMeadowTint.value.set(...(b.lawnTint ?? [1, 1, 1]));
-  terrainUniforms.uStreet.value = b.streets ? 1 : 0;
+  terrainUniforms.uStreet.value = b.streets || b.townGround ? 1 : 0;
+  terrainUniforms.uTown.value = b.townGround ? 1 : 0;
   const city = !!(b.lawn || b.streets || b.suburb);
-  terrainUniforms.uCity.value = city ? 1 : 0;
+  terrainUniforms.uCity.value = city || b.townGround ? 1 : 0;
+  terrainUniforms.uBands.value.set(...(b.lowlandBand ?? [1450, 1900]), ...(b.snowBand ?? [1500, 1950]));
+  terrainUniforms.uRockies.value = b.rockies ? 1 : 0;
+  terrainUniforms.uTill.value.w = 0;
   terrainUniforms.uVillage.value = b.buildings === 'danube' || b.buildings === 'seewinkel' ? 1 : 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
-  terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets ? 1 : 0;
+  terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets || b.townGround ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney
-  const gr = b.suburb
+  const gr = b.rioSea
+    ? { lawn: [0.1, 0.2, 0.055], leaf: [0.3, 0.2, 0.07], pave: [0.31, 0.3, 0.28] }
+    : b.suburb
     ? { lawn: [0.2, 0.235, 0.07], leaf: [0.3, 0.21, 0.08], pave: [0.4, 0.385, 0.35] }
     : b.streets
       ? { lawn: [0.12, 0.18, 0.06], leaf: [0.38, 0.19, 0.05], pave: [0.33, 0.29, 0.23] }
-      : { lawn: [0.094, 0.152, 0.052], leaf: [0.38, 0.17, 0.04], pave: [0.2, 0.2, 0.19] };
+      : b.townGround
+        ? { lawn: [0.15, 0.19, 0.07], leaf: [0.38, 0.19, 0.05], pave: [0.3, 0.285, 0.26] }
+        : { lawn: [0.094, 0.152, 0.052], leaf: [0.38, 0.17, 0.04], pave: [0.2, 0.2, 0.19] };
   terrainUniforms.uGrLawn.value.set(...(gr.lawn as [number, number, number]));
   terrainUniforms.uGrLeaf.value.set(...(gr.leaf as [number, number, number]));
   terrainUniforms.uGrPave.value.set(...(gr.pave as [number, number, number]));
@@ -163,9 +189,12 @@ uniform float uMeadowPush;
 uniform float uBareAbove;
 uniform float uKarst;
 uniform float uStreet;
+uniform float uTown;
 uniform vec2 uCliffSlope;
 uniform float uRockOchre;
 uniform float uPhotoSea;
+uniform float uMurk;
+uniform float uNoSea;
 uniform sampler2D uCliffTex;
 uniform sampler2D uCliffNor;
 uniform vec2 uMaskSize;
@@ -174,6 +203,8 @@ uniform vec3 uStoneTint;
 uniform float uStoneLum;
 uniform vec3 uSandTint;
 uniform float uSandOn;
+uniform float uRioSea;
+uniform float uGranite;
 uniform vec3 uMeadowTint;
 uniform float uCity;
 uniform float uCityKind;
@@ -181,6 +212,9 @@ uniform sampler2D uLawnTex;
 uniform sampler2D uBankTex;
 uniform float uBanks;
 uniform float uVillage;
+uniform vec4 uBands;
+uniform float uRockies;
+uniform vec4 uTill;
 uniform vec3 uGrLawn;
 uniform vec3 uGrLeaf;
 uniform vec3 uGrPave;
@@ -196,6 +230,8 @@ if (atmoTunnel(vAtmoWorld).x > 0.5) discard;
 if (uPhotoSea > 0.5 && vAtmoWorld.y < 0.6 && length(vAtmoWorld.xz - cameraPosition.xz) > 8000.0) discard;
 vec3 tPert = vec3(0.0);
 float tWater = 0.0;
+float tShallow = 0.0;
+float tLagoon = 0.0;
 float tDetail = 1.0;
 float tBump = 0.0;
 #ifdef USE_MAP
@@ -217,7 +253,7 @@ float tBump = 0.0;
   float near = 1.0 - smoothstep(40.0, 320.0, camD);
   // Alpine lowland (biome.banks): steep ground beside the road is a vegetated earth bank, not rock; the treeline
   // (about 1450 to 1900 m) hands the old steep-slope rock treatment back, where real cliffs and screes are
-  float lowland = uBanks * (1.0 - smoothstep(1450.0, 1900.0, vAtmoWorld.y));
+  float lowland = uBanks * (1.0 - smoothstep(uBands.x, uBands.y, vAtmoWorld.y));
 
   // OSM land cover (G meadow, B built-up) keeps mown meadows from reading as gravel
   vec2 lmuv = (vAtmoWorld.xz - uMaskOrigin) / uMaskSize;
@@ -225,6 +261,8 @@ float tBump = 0.0;
   vec3 land = inMask ? texture2D(uWaterMask, lmuv).rgb : vec3(0.0);
   vec3 canTex = inMask ? texture2D(uCanopy, lmuv).rgb : vec3(0.0);
   float canopy = smoothstep(0.15, 0.85, canTex.r);
+  // town ground (Banff): the street look only where the built-up mask is set
+  float uStreetL = uStreet * mix(1.0, smoothstep(0.3, 0.8, land.b), uTown);
   // (cut faces and banks are rock, not verge)
   float verge = smoothstep(0.2, 0.7, canTex.g) * (1.0 - smoothstep(0.18, 0.36, 1.0 - clamp(normalize(vTWNormal).y, 0.0, 1.0)));
   // OSM scree and bare rock: pale stones, never pushed to meadow green
@@ -238,7 +276,7 @@ float tBump = 0.0;
   float wGrass = max(smoothstep(0.0, 0.07, s.g - max(s.r, s.b) * 0.93), meadow * 0.9) * (1.0 - canopy * 0.85);
   // bright, unsaturated photo pixels are snow only up high: on the Prealps they are mown or dry grass.
   // Pale scree and dry grass on the high passes (Stelvio, Esri) reach L 0.75; snow sits above 0.85
-  float wSnow = smoothstep(0.8, 0.9, L) * (1.0 - smoothstep(0.1, 0.22, sat)) * smoothstep(1500.0, 1950.0, vAtmoWorld.y);
+  float wSnow = smoothstep(0.8, 0.9, L) * (1.0 - smoothstep(0.1, 0.22, sat)) * smoothstep(uBands.z, uBands.w, vAtmoWorld.y);
   // (slope is 1 - cos: 0.26 is 42 degrees, 0.42 is 55, 0.6 is 66; lowland banks turn to rock only on the steepest faces)
   float steep = smoothstep(mix(0.26, 0.42, lowland), mix(0.52, 0.6, lowland), slope);
   float wRock = clamp((1.0 - wGrass) * (1.0 - wSnow) * smoothstep(0.24, 0.1, sat) * smoothstep(mix(0.08, 0.2, lowland), mix(0.3, 0.5, lowland), slope), 0.0, 1.0);
@@ -255,10 +293,10 @@ float tBump = 0.0;
   float limestone = uKarst * smoothstep(0.16, 0.07, sat) * smoothstep(0.3, 0.5, L) * (1.0 - canopy) * (1.0 - verge);
   wRock = max(wRock, max(limestone, scree * 0.85));
   wGrass *= 1.0 - max(limestone, scree);
-  wGrass = max(wGrass, (1.0 - wRock) * (1.0 - wSnow) * (1.0 - greyish) * 0.92 * (1.0 - canopy * 0.85) * mix(1.0, 0.55, uKarst) * (1.0 - uStreet));
+  wGrass = max(wGrass, (1.0 - wRock) * (1.0 - wSnow) * (1.0 - greyish) * 0.92 * (1.0 - canopy * 0.85) * mix(1.0, 0.55, uKarst) * (1.0 - uStreetL));
   // city streets: ground is pavement, cobbles and tram bed unless it is a park lawn (mask G) or photographed green
-  float lawn = uStreet * smoothstep(0.3, 0.8, land.g) * (1.0 - wRock);
-  wGrass = mix(wGrass, max(lawn * 0.95, smoothstep(0.04, 0.13, s.g - max(s.r, s.b) * 0.93) * (1.0 - wRock) * (1.0 - canopy)), uStreet);
+  float lawn = uStreetL * smoothstep(0.3, 0.8, land.g) * (1.0 - wRock);
+  wGrass = mix(wGrass, max(lawn * 0.95, smoothstep(0.04, 0.13, s.g - max(s.r, s.b) * 0.93) * (1.0 - wRock) * (1.0 - canopy)), uStreetL);
   float wGravel = (1.0 - wGrass) * (1.0 - wRock) * (1.0 - wSnow);
 
   // photo grading
@@ -289,34 +327,34 @@ float tBump = 0.0;
   float d = 1.0;
   d = mix(d, gd, wGrass);
   d = mix(d, rd, wRock);
-  d = mix(d, 1.0 + (gv - 1.0) * 0.55, wGravel * 0.7 * (1.0 - 0.85 * uStreet));
+  d = mix(d, 1.0 + (gv - 1.0) * 0.55, wGravel * 0.7 * (1.0 - 0.85 * uStreetL));
   d = mix(d, 0.97 + 0.06 * gv, wSnow);
   tDetail = mix(1.0, d, near);
-  tBump = (d - 1.0) * near * mix(0.6, mix(2.2, 1.2, lowland), wRock) * mix(1.0, 0.45, uKarst) * mix(1.0, 0.35, uStreet);
+  tBump = (d - 1.0) * near * mix(0.6, mix(2.2, 1.2, lowland), wRock) * mix(1.0, 0.45, uKarst) * mix(1.0, 0.35, uStreetL);
 
   // close to the camera the photo blurs and smears at grazing angles: keep its colour, not its texels
   float soft = (1.0 - smoothstep(30.0, 180.0, camD));
   vec3 base = mix(tc, area, soft * 0.9);
   // meadows: pull bleached summer-photo grass back to a living green-gold
   float bl = dot(base, vec3(0.3, 0.55, 0.15));
-  float grassy = max(max(meadow, wGrass * 0.6 * uMeadowPush), wGrass * 0.9 * uStreet) * (1.0 - steep) * (1.0 - canopy * (1.0 - uStreet));
+  float grassy = max(max(meadow, wGrass * 0.6 * uMeadowPush), wGrass * 0.9 * uStreetL) * (1.0 - steep) * (1.0 - canopy * (1.0 - uStreetL));
   // two tones: living green and dry straw patches, like mown autumn meadows
   float straw = smoothstep(0.55, 0.8, tNoise(p * 0.035) * 0.7 + tNoise(p * 0.21) * 0.3);
   // mown grass has a fairly constant albedo: clamp bright (snowy or bleached) photo texels
   float blc = min(bl, 0.3 + 0.06 * straw);
   vec3 meadowCol = mix(blc * vec3(0.8, 1.06, 0.5), blc * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint;
-  float bright = smoothstep(0.5, 0.75, L) * (1.0 - smoothstep(1500.0, 1950.0, vAtmoWorld.y)) * uMeadowPush * (1.0 - scree);
+  float bright = smoothstep(0.5, 0.75, L) * (1.0 - smoothstep(uBands.z, uBands.w, vAtmoWorld.y)) * uMeadowPush * (1.0 - scree);
   base = mix(base, meadowCol, clamp(grassy * 0.6 + bright * 0.9 * (1.0 - canopy), 0.0, 1.0));
   // city streets: pavement is warm grey stone, not the photo's teal or the bleached white of its sunlit squares
   {
     float pl = dot(base, vec3(0.3, 0.55, 0.15));
     vec3 paving = vec3(mix(0.2, min(pl * 0.9, 0.3), 0.55)) * vec3(1.03, 1.0, 0.94);
-    base = mix(base, paving, uStreet * (1.0 - clamp(wGrass * 1.2, 0.0, 1.0)));
+    base = mix(base, paving, uStreetL * (1.0 - clamp(wGrass * 1.2, 0.0, 1.0)));
   }
   // under the canopy: shaded forest floor, leaf litter close up
   vec3 litter = vec3(0.3, 0.22, 0.14) * (0.7 + 0.6 * tNoise(p * 0.7));
-  base = mix(base, base * vec3(0.66, 0.64, 0.6), canopy * 0.75 * (1.0 - uKarst) * (1.0 - 0.6 * uStreet));
-  base = mix(base, litter * (0.6 + 0.4 * dot(base, vec3(0.33))), canopy * near * 0.55 * (1.0 - uKarst) * (1.0 - uStreet));
+  base = mix(base, base * vec3(0.66, 0.64, 0.6), canopy * 0.75 * (1.0 - uKarst) * (1.0 - 0.6 * uStreetL));
+  base = mix(base, litter * (0.6 + 0.4 * dot(base, vec3(0.33))), canopy * near * 0.55 * (1.0 - uKarst) * (1.0 - uStreetL));
   // steep faces: the photo smears vertically, tint rock from the wide average instead
   vec3 rockTint = mix(wide, vec3(dot(wide, vec3(0.33))) * vec3(1.03, 1.0, 0.95), 0.5);
   // karst coasts: the blurred photo mixes in the sea; cliffs and cuts are grey limestone
@@ -353,7 +391,7 @@ float tBump = 0.0;
     float dl = dot(base, vec3(0.3, 0.55, 0.15));
     float lifted = sqrt(dl * dl + mix(0.085, 0.105, lowland) * mix(0.085, 0.105, lowland));
     // photo shadows are blue (skylight only): lift them towards a vegetation hue, not their own
-    vec3 vegHue = mix(mix(vec3(0.82, 1.0, 0.68), vec3(1.0, 0.98, 0.8), uKarst), vec3(0.98, 0.97, 0.94), uStreet * (1.0 - wGrass));
+    vec3 vegHue = mix(mix(vec3(0.82, 1.0, 0.68), vec3(1.0, 0.98, 0.8), uKarst), vec3(0.98, 0.97, 0.94), uStreetL * (1.0 - wGrass));
     float darkW = smoothstep(0.12, 0.02, dl);
     base = mix(base * (lifted / max(dl, 1e-3)), vegHue * lifted, darkW * 0.8);
   }
@@ -432,7 +470,7 @@ float tBump = 0.0;
   base = mix(base, base * min(1.0, soilCap / max(soilL, 1e-3)) * vec3(1.0, 0.95, 0.88), uKarst);
   // the orthophoto's real road is often wider than or offset from our asphalt ribbon: grey,
   // unsaturated photo pixels in the road corridor become verge (grass in the Alps)
-  float photoRoad = verge * smoothstep(0.14, 0.06, sat) * (1.0 - uKarst) * (1.0 - steep) * (1.0 - uStreet);
+  float photoRoad = verge * smoothstep(0.14, 0.06, sat) * (1.0 - uKarst) * (1.0 - steep) * (1.0 - uStreetL);
   vec3 vergeGrass = vec3(0.13, 0.18, 0.08) * (0.85 + 0.3 * tNoise(p * 0.8)) * (0.9 + 0.2 * gd);
   // Alpine lowland: the verge carries the bank's own clumps and straw so it does not read as a flat painted strip
   if (lowland > 0.001) {
@@ -513,7 +551,7 @@ float tBump = 0.0;
     float fwsr = fwidth(sfc.r) * 0.7 + 0.02;
     float sstW = uSandOn * max(smoothstep(0.5 - fwsg, 0.5 + fwsg, sfc.g), smoothstep(0.38, 0.6, slope));
     float rk = mix(wRock, sstW, uSandOn);
-    float cw2 = cwgt * (1.0 - rk);
+    float cw2 = cwgt * (1.0 - rk) * mix(1.0, smoothstep(0.3, 0.8, land.b), uTown);
     if (cw2 > 0.001 || sstW > 0.001) {
       vec2 pr = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
       float m1 = tNoise(pr * 0.16);
@@ -564,6 +602,18 @@ float tBump = 0.0;
       if (uSandOn > 0.5) {
         // (crisp edge; sand does not lie on a 30 degree slope or on a headland ten metres up)
         float sandW = smoothstep(0.5 - fwsr, 0.5 + fwsr, sfc.r) * (1.0 - scree) * (1.0 - smoothstep(0.3, 0.5, slope)) * (1.0 - smoothstep(5.0, 10.0, vAtmoWorld.y));
+        if (uRioSea > 0.5) {
+          // Rio: the baked beach is a 4.5 % ramp from the water line up to the 3 m of the promenade and the streets, and the OSM
+          // sand polygons are patchy (Copacabana is a relation of loose segments), so low flat ground that is not the lagoon's bank is sand
+          vec2 mo = (p - uMaskOrigin) / uMaskSize;
+          float nearLag = 0.0;
+          for (int k = 0; k < 4; k++) {
+            vec2 off = vec2(k < 2 ? 14.0 : -14.0, (k == 0 || k == 3) ? 14.0 : -14.0) / uMaskSize;
+            nearLag = max(nearLag, texture2D(uWaterMask, mo + off).r);
+          }
+          float hs = smoothstep(0.2, 0.5, vAtmoWorld.y) * (1.0 - smoothstep(2.55, 2.95, vAtmoWorld.y)) * (1.0 - smoothstep(0.02, 0.06, slope));
+          sandW = max(sandW, hs * (1.0 - smoothstep(0.1, 0.5, nearLag)) * (1.0 - verge) * (1.0 - roadM) * (1.0 - scree));
+        }
         float wet = 1.0 - smoothstep(0.25, 1.0, vAtmoWorld.y + (tNoise(p * 0.6) - 0.5) * 0.4);
         vec3 sandC = vec3(0.74, 0.65, 0.47) * mix(vec3(1.0), uSandTint, 0.5) * (0.93 + 0.14 * tNoise(p * vec2(0.5, 2.4)) + 0.1 * (gv - 1.0));
         sandC *= mix(1.0, 0.62, wet * sandW);
@@ -582,6 +632,16 @@ float tBump = 0.0;
         float thin = (0.5 + 0.5 * sin((bedY * 4.3 + tNoise(q.xz * 0.3) * 2.0) * 6.2832)) * thinW;
         float streak = tNoise(vec2(q.x * 0.7 + q.z * 0.7, q.y * 0.07));
         vec3 sst = mix(vec3(0.34, 0.215, 0.105), vec3(0.55, 0.385, 0.2), thick) * (1.0 - 0.28 * thin) * (0.78 + 0.34 * streak);
+        if (uGranite > 0.5) {
+          // Rio's gneiss and granite: smooth grey-brown faces, no bedding, dark water streaks running down the slope
+          float gv1 = tNoise(vec2(q.x * 0.35 + q.z * 0.35, q.y * 0.045));
+          float gv2 = tNoise(vec2(q.x * 1.3 + q.z * 1.3, q.y * 0.11) + 5.0);
+          float runs = smoothstep(0.52, 0.8, gv1 * 0.65 + gv2 * 0.5);
+          vec3 gr = mix(vec3(0.25, 0.225, 0.2), vec3(0.4, 0.365, 0.32), tNoise(q.xz * 0.05 + q.y * 0.03));
+          gr = mix(gr, vec3(0.1, 0.095, 0.09), runs * 0.7);
+          gr *= 0.9 + 0.2 * tNoise(q.xz * 0.6 + q.y * 0.4);
+          sst = gr * mix(1.0, clamp(rd, 0.5, 1.5), 0.4);
+        }
         sst *= mix(1.0, clamp(rd, 0.45, 1.7), 0.5);
         base = mix(base, sst, sstW * cws);
         tDetail = mix(tDetail, 1.0, sstW * cws);
@@ -598,14 +658,90 @@ float tBump = 0.0;
     base = mix(base, stone, yard);
     tDetail = mix(tDetail, 1.0, yard);
   }
+  // ---- Rockies (biome.rockies): above the valley floor the Esri photo is a green smear, so the slopes are
+  // painted from the geology instead: dark conifer forest below the tree line, pale scree fans at the foot of the
+  // walls, and bare limestone and shale in layers that dip to the south-west; snow only on the summits.
+  // The photo keeps the large shadows and gullies (through the blurred luminance), nothing else.
+  if (uRockies > 0.5) {
+    float hh = vAtmoWorld.y;
+    float mtn = max(smoothstep(1540.0, 1720.0, hh), smoothstep(0.09, 0.2, slope) * smoothstep(1470.0, 1560.0, hh));
+    if (mtn > 0.001) {
+      float wl = mix(1.0, clamp(dot(wide, vec3(0.3, 0.55, 0.15)) / 0.32, 0.7, 1.35), 0.5);
+      // beds: a plane dipping ~38 degrees towards the south-west (+x is east, +z south)
+      vec3 nb = normalize(vec3(-0.707 * 0.78, 1.0, 0.707 * 0.78));
+      float warp = (tNoise(q.xz * 0.004) - 0.5) * 110.0 + (tNoise(q.xz * 0.02 + q.y * 0.01) - 0.5) * 22.0;
+      float bc = dot(q, nb) + warp;
+      float thick = floor(bc / 46.0);
+      float th = tHash(vec2(thick, 3.7));
+      float thin = tHash(vec2(floor(bc / 9.0), 8.1));
+      float edge = smoothstep(0.0, 0.1, fract(bc / 46.0)) * smoothstep(1.0, 0.9, fract(bc / 46.0));
+      // grey limestone, buff dolomite, dark shale; a few warm rusty beds
+      vec3 grey = vec3(0.2, 0.198, 0.19);
+      vec3 buff = vec3(0.27, 0.245, 0.2);
+      vec3 shale = vec3(0.14, 0.135, 0.128);
+      vec3 rc = mix(grey, buff, smoothstep(0.35, 0.75, th));
+      rc = mix(rc, shale, smoothstep(0.78, 0.9, th) * 0.85);
+      rc *= 0.86 + 0.28 * thin;
+      rc *= 0.85 + 0.15 * edge;
+      // gullies and water stains run down the fall line
+      float fall = tNoise(vec2((q.x + q.z) * 0.035 + tNoise(q.xz * 0.01) * 4.0, q.y * 0.006));
+      float fall2 = tNoise(vec2((q.x - q.z) * 0.12, q.y * 0.02));
+      rc *= (0.74 + 0.5 * fall) * (0.88 + 0.24 * fall2);
+      rc *= wl;
+      // forest: dark spruce and pine with gold aspen patches in the lower valley sides
+      float fN = tNoise(q.xz * 0.012) * 0.6 + tNoise(q.xz * 0.06) * 0.4;
+      vec3 forest = mix(vec3(0.024, 0.042, 0.026), vec3(0.042, 0.06, 0.032), fN) * (0.7 + 0.3 * tNoise(q.xz * 0.5) + 0.3 * tNoise(q.xz * 0.13) + 0.2 * tNoise(q.xz * 0.04)) * wl;
+      float aspen = smoothstep(0.66, 0.78, tNoise(q.xz * 0.011 + 5.0)) * smoothstep(0.55, 0.75, tNoise(q.xz * 0.09)) * (1.0 - smoothstep(1700.0, 1950.0, hh));
+      forest = mix(forest, vec3(0.2, 0.14, 0.035) * wl, aspen * 0.8);
+      // the tree line wanders with aspect and soil (uBands.y is the tree line); above it a band of meadow and
+      // krummholz, then scree and bare rock
+      float tl = uBands.y + (tNoise(q.xz * 0.004) - 0.5) * 260.0;
+      float aboveTL = smoothstep(tl - 60.0, tl + 80.0, hh);
+      vec3 alp = mix(vec3(0.15, 0.145, 0.11), vec3(0.1, 0.105, 0.08), fN) * wl;
+      vec3 vegC = mix(forest, alp, aboveTL);
+      // bare rock: the steep faces (the 30 m model flattens them, so the threshold is low) and everything well above the tree line
+      float rockW = max(smoothstep(0.095, 0.23, slope + (fN - 0.5) * 0.085), smoothstep(tl - 80.0, tl + 240.0, hh) * smoothstep(0.05, 0.14, slope));
+      // scree: pale fans on the 22 to 38 degree ground at the foot of the walls and above the tree line
+      float scW = smoothstep(0.07, 0.13, slope) * (1.0 - smoothstep(0.25, 0.36, slope)) * smoothstep(tl - 150.0, tl + 150.0, hh) * smoothstep(0.3, 0.6, tNoise(q.xz * 0.01) + (tNoise(q.xz * 0.05) - 0.5) * 0.3);
+      vec3 scree2 = vec3(0.3, 0.285, 0.25) * (0.78 + 0.34 * tNoise(q.xz * 0.35)) * clamp(wl, 0.8, 1.2);
+      vec3 mc = mix(vegC, scree2, scW * (1.0 - rockW * 0.6));
+      mc = mix(mc, rc, rockW);
+      // snow: only above the summit band, in patches on ledges and in the gullies of the north faces
+      float sn = (tNoise(q.xz * 0.006) - 0.5) * 420.0 + (tNoise(q.xz * 0.03) - 0.5) * 60.0;
+      float snowW = smoothstep(uBands.z, uBands.w, hh + sn) * (1.0 - smoothstep(0.4, 0.62, slope) * 0.55);
+      vec3 snowC = vec3(0.62, 0.65, 0.7) * (0.9 + 0.2 * tNoise(q.xz * 0.2));
+      mc = mix(mc, snowC, snowW);
+      base = mix(base, mc, mtn);
+      tDetail = mix(tDetail, 1.0, mtn * max(rockW, scW));
+      // facets of the 30 m model break up into rock: ridged relief at three scales across the faces, fading with distance
+      float rr = tRidge(q.xz * 0.045 + q.y * 0.03) * 0.5 + tRidge(q.xz * 0.15 + q.y * 0.1) * 0.3 + tRidge(q.xz * 0.5 + q.y * 0.3) * 0.2;
+      float rfade = 1.0 - smoothstep(1500.0, 9000.0, camD);
+      tBump = mix(tBump, (rr - 0.5) * 4.0 * rfade * (0.3 + 0.7 * rockW), mtn);
+    }
+  }
+  // bare buff till and sandstone under the hoodoos: pale, streaked down the slope, with a ragged edge
+  if (uTill.w > 0.5) {
+    float dT = length(p - uTill.xy);
+    float tw = 1.0 - smoothstep(uTill.z * 0.55, uTill.z, dT + (tNoise(p * 0.09) - 0.5) * 36.0);
+    if (tw > 0.001) {
+      float st = tNoise(vec2((p.x + p.y) * 0.5, (p.x - p.y) * 0.05) * 0.8);
+      vec3 till = mix(vec3(0.3, 0.235, 0.15), vec3(0.45, 0.375, 0.26), tNoise(p * 0.3)) * (0.78 + 0.4 * st) * (0.9 + 0.2 * tNoise(p * 2.1));
+      base = mix(base, till, tw * 0.85);
+      tDetail = mix(tDetail, 1.0, tw);
+    }
+  }
   tc = base * tDetail;
 
   // water: OSM mask, or sea level
   vec2 muv = (p - uMaskOrigin) / uMaskSize;
   float mask = (muv.x > 0.0 && muv.y > 0.0 && muv.x < 1.0 && muv.y < 1.0) ? texture2D(uWaterMask, muv).r : 0.0;
   // DEM sea level (national DEMs store the sea as 0); coastal flats a metre up are land
-  float sea = (1.0 - smoothstep(mix(0.4, 0.08, uPhotoSea), mix(1.6, 0.35, uPhotoSea), vAtmoWorld.y)) * (1.0 - smoothstep(0.01, 0.04, slope)) * (1.0 - canopy) * (1.0 - verge);
+  // Rio: the baked shore climbs from 0.3 m at the water line and the sea floor falls to -1.5 m, so the water line is a tight band
+  float seaLo = mix(mix(0.4, 0.08, uPhotoSea), 0.0, uRioSea), seaHi = mix(mix(1.6, 0.35, uPhotoSea), 0.34, uRioSea);
+  float sea = (1.0 - smoothstep(seaLo, seaHi, vAtmoWorld.y)) * (1.0 - smoothstep(0.01, 0.04 + 0.06 * uRioSea, slope)) * (1.0 - canopy) * (1.0 - verge) * (1.0 - uNoSea);
   tWater = clamp(max(smoothstep(0.35, 0.75, mask), sea), 0.0, 1.0);
+  tLagoon = smoothstep(0.35, 0.75, mask) * (1.0 - sea);
+  tShallow = 1.0 - smoothstep(0.55, 0.97, mask);
   diffuseColor.rgb *= tc;
 }
 #endif`,
@@ -666,6 +802,14 @@ float tBump = 0.0;
   r.y = abs(r.y);
   float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-v, wnrm), 0.0), 5.0);
   vec3 deep = vec3(0.012, 0.035, 0.045) + gl_FragColor.rgb * 0.18;
+  float rDepth = max(-vAtmoWorld.y, 0.0);
+  if (uRioSea > 0.5) {
+    // the Atlantic: sand-green shallows turning blue-green over the first 50 m, dark flat green lagoon (daylight body colour)
+    float lit = 0.3 + 0.9 * clamp(uSunDir.y * 1.6, 0.0, 1.0);
+    vec3 sea = mix(vec3(0.16, 0.5, 0.4), vec3(0.015, 0.27, 0.34), pow(smoothstep(0.0, 1.5, rDepth), 0.75));
+    deep = mix(sea, vec3(0.014, 0.075, 0.06), tLagoon) * lit;
+    fres *= mix(0.55, 1.0, tLagoon);
+  }
   // Mediterranean: the orthophoto already shows the water body (turquoise over sand, dark over
   // seagrass and depth); use it as the refracted colour under the reflections
   deep = mix(deep, gl_FragColor.rgb * vec3(0.62, 0.78, 0.88), uPhotoSea);
@@ -681,6 +825,35 @@ float tBump = 0.0;
   deep += vec3(0.007, 0.05, 0.056) * sheltered * (0.7 + 0.5 * ripple);
   glint += sheltered * a2 * smoothstep(0.57, 0.83, ripple) * pow(max(dot(r, uSunDir), 0.0), 72.) * 1.2;
   vec3 water = mix(deep, refl, fres) + uSunColor * glint;
+  if (uRockies > 0.5) {
+    // glacial lake: opaque blue-green rock flour, calm, pale gravel in the shallows; the sun lights the water body,
+    // the sky only shows at grazing angles. (No streaks: the normals stay nearly flat.)
+    vec3 fl = normalize(vec3((n1 - 0.5) * 0.03 * a1 + (n2 - 0.5) * 0.025 * a2, 1.0, (n2 - 0.5) * 0.03 * a2 + (n3 - 0.5) * 0.012 * a3));
+    vec3 rf = reflect(v, fl);
+    rf.y = abs(rf.y);
+    float fr = 0.02 + 0.98 * pow(1.0 - max(dot(-v, fl), 0.0), 5.0);
+    float lit = 0.4 + 0.6 * clamp(uSunDir.y * 2.2, 0.0, 1.0);
+    vec3 body = mix(vec3(0.035, 0.16, 0.17), vec3(0.07, 0.27, 0.25), 0.5 + 0.5 * n1) * lit;
+    body = mix(body, vec3(0.2, 0.38, 0.34) * lit, tShallow * 0.8);
+    vec3 sky2 = mix(shore, atmoSky(rf), smoothstep(0.05, 0.4, rf.y));
+    water = mix(body, sky2, fr * 0.85) + uSunColor * pow(max(dot(rf, uSunDir), 0.0), 600.0) * 5.0;
+  } else if (uMurk > 0.5) {
+    // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
+    float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
+    vec3 mud = mix(vec3(0.062, 0.058, 0.034), vec3(0.052, 0.062, 0.04), sw) * (0.5 + 0.9 * max(uSunDir.y, 0.12));
+    water = mix(mud, refl * 0.55, fres * 0.55) + uSunColor * glint * 0.06;
+  } else if (uRioSea > 0.5) {
+    // surf: breaker lines parallel to the shore (the sea floor is a 3 % ramp, so depth is distance), a trailing wash, a lace of swash
+    float sd = rDepth / 0.03;
+    float u = fract(sd / 17.0 + uTime * 0.04);
+    float brk = smoothstep(0.0, 0.04, u) * (1.0 - smoothstep(0.1, 0.38, u));
+    float fn = tNoise(wp * vec2(0.07, 0.07) + 3.0) * 0.6 + tNoise(wp * 0.45) * 0.4;
+    float lines = brk * smoothstep(0.3, 0.55, fn) * smoothstep(52.0, 36.0, sd) * smoothstep(3.0, 9.0, sd);
+    float swashW = 4.0 + 2.5 * sin(uTime * 0.5 + wp.x * 0.05) + 3.0 * tNoise(wp * 0.3);
+    float swash = (1.0 - smoothstep(0.3, swashW, sd)) * (0.55 + 0.45 * tNoise(wp * 1.7));
+    float foam = clamp(lines * 0.9 + swash * 0.8, 0.0, 1.0) * (1.0 - tLagoon) * (1.0 - smoothstep(250.0, 700.0, wd));
+    water = mix(water, vec3(0.8, 0.86, 0.86) * (0.35 + 0.7 * clamp(uSunDir.y * 1.6, 0.0, 1.0)), foam);
+  }
   if (uPhotoSea > 0.5) {
     // far out: converge to the open-sea plane's shading (Ocean.ts) so the hand-over is invisible
     float o1 = tNoise(wp * 0.05 + vec2(t * 0.03, t * 0.02));
@@ -701,5 +874,5 @@ float tBump = 0.0;
 #include <fog_fragment>`,
       );
   };
-  return patchMaterial(mat, { key: 'terrain5' });
+  return patchMaterial(mat, { key: 'terrain6' });
 }

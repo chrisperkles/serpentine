@@ -1,0 +1,104 @@
+[
+ {
+  "name": "Mount Rundle",
+  "ele": 2948,
+  "lat": 51.14778,
+  "lon": -115.49444
+ },
+ {
+  "name": "Cascade Mountain",
+  "ele": 2998,
+  "lat": 51.2283,
+  "lon": -115.563
+ },
+ {
+  "name": "Tunnel Mountain",
+  "ele": 1692,
+  "lat": 51.17639,
+  "lon": -115.55472
+ },
+ {
+  "name": "Mount Norquay",
+  "ele": 2522,
+  "lat": 51.2067,
+  "lon": -115.601
+ },
+ {
+  "name": "Mount Inglismaldie",
+  "ele": 2964,
+  "lat": 51.2417,
+  "lon": -115.421
+ },
+ {
+  "name": "Mount Girouard",
+  "ele": 2995,
+  "lat": 51.23611,
+  "lon": -115.40306
+ },
+ {
+  "name": "Mount Aylmer",
+  "ele": 3162,
+  "lat": 51.32389,
+  "lon": -115.43333
+ },
+ {
+  "name": "Sulphur Mountain",
+  "ele": 2451,
+  "lat": 51.12361,
+  "lon": -115.55556
+ },
+ {
+  "name": "Mount Peechee",
+  "ele": 2935,
+  "lat": 51.20972,
+  "lon": -115.37722
+ },
+ {
+  "name": "Mount Astley",
+  "ele": 2869,
+  "lat": 51.3,
+  "lon": -115.486
+ },
+ {
+  "name": "Mount Charles Stewart",
+  "ele": 2809,
+  "lat": 51.155,
+  "lon": -115.333
+ },
+ {
+  "name": "Mount Edith",
+  "ele": 2554,
+  "lat": 51.2011,
+  "lon": -115.663
+ },
+ {
+  "name": "Mount Cory",
+  "ele": 2802,
+  "lat": 51.20083,
+  "lon": -115.68972
+ },
+ {
+  "name": "Stoney Squaw Mountain",
+  "ele": 1868,
+  "lat": 51.20063,
+  "lon": -115.57767
+ },
+ {
+  "name": "Mount Lady Macdonald",
+  "ele": 2606,
+  "lat": 51.12222,
+  "lon": -115.31667
+ },
+ {
+  "name": "Mount Bourgeau",
+  "ele": 2931,
+  "lat": 51.1319,
+  "lon": -115.775
+ },
+ {
+  "name": "Mount Brewster",
+  "ele": 2859,
+  "lat": 51.24528,
+  "lon": -115.65556
+ }
+]

@@ -42,6 +42,9 @@ One brief per route, written before visual work starts (`_template.md`):
 | Central Park | [central-park.md](central-park.md) | Pending |
 | Sydney | [sydney.md](sydney.md) | Pending |
 | Wiener Ringstraße | [vienna-ring.md](vienna-ring.md) | Pending |
+| Banff & Lake Minnewanka | [banff.md](banff.md) | `research/banff/board.jpg` |
+| London Parks & Thames | [london.md](london.md) | `research/london/board.jpg` |
+| Rio Beaches & Lagoa | [rio.md](rio.md) | `research/rio/board.jpg` |
 
 Earlier QA findings are in `research/qa-presets.md` (2026-10-11; the white ground at
 Stelvio, the turnarounds, houses on the road and Ventoux's summit tower were fixed on 2026-10-12).

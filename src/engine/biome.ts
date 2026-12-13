@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { Route } from '../geo/route.ts';
 
-export type BiomeId = 'alpine' | 'mediterranean' | 'sydney';
+export type BiomeId = 'alpine' | 'mediterranean' | 'sydney' | 'banff' | 'london' | 'rio';
 
 export interface Biome {
   id: BiomeId;
@@ -50,7 +50,7 @@ export interface Biome {
   /** false: no centre line at all (narrow mountain roads painted only at the edges). */
   centreLine?: boolean;
   /** House style (Buildings.ts): Salzburg Flachgau, Mallorca, French ski resort, Provence, Manhattan. */
-  buildings: 'flachgau' | 'danube' | 'seewinkel' | 'mallorca' | 'savoie' | 'provence' | 'manhattan' | 'sydney' | 'vienna';
+  buildings: 'flachgau' | 'danube' | 'seewinkel' | 'mallorca' | 'savoie' | 'provence' | 'manhattan' | 'sydney' | 'vienna' | 'banff' | 'london' | 'rio';
   /** A park drive closed to cars (Central Park): no traffic; people on foot and more cyclists instead. */
   carFree?: boolean;
   /** City routes: low cast-iron park lamp posts instead of street lights. */
@@ -79,6 +79,46 @@ export interface Biome {
   avenueTrees?: boolean;
   /** People on the pavements and in the parks; traffic stays. */
   streetLife?: boolean;
+
+  // Fields that only one of the three 2026-12 loops uses live in that route's block below, so that branches
+  // working on the routes in parallel merge without conflicts. Keep each addition inside its own block.
+  // ----- Banff & Lake Minnewanka: fields -----
+  /** Height bands (m) of the valley-floor look and of summit snow; Alpine default 1450–1900 and 1500–1950. */
+  lowlandBand?: [number, number];
+  snowBand?: [number, number];
+  /** Layered tilted limestone walls, scree, conifer slopes and glacial lakes (Rockies; terrainMaterial banff block). */
+  rockies?: boolean;
+  /** The Bow Valley's trees: lodgepole pine, spruce, Douglas-fir and yellow aspen in the six tree slots (banffTrees.ts). */
+  banffTrees?: boolean;
+  /** North American Rockies roadside: wildlife instead of cattle, pickups and motorhomes, no Alpine wayside props (banffLife.ts). */
+  banffLife?: boolean;
+  /** Yellow centre line (double solid on bends, dashed on straights) instead of the white Alpine one. */
+  yellowCentre?: boolean;
+  /** Pavement instead of meadow inside the townsite only (banffTown.ts): the `streets` ground, gated by the built-up mask. */
+  townGround?: boolean;
+  // (Banff fields go above this line)
+  // ----- London Parks & Thames: fields -----
+  /** The route lies well above the sea: no sea-level water in the terrain shader and no ocean plane. */
+  noSea?: boolean;
+  /** Opaque brown-green river water instead of a sky-reflecting lake (Thames). */
+  murkyWater?: boolean;
+  /** Stretches of the route (m from the start, [from, to]) whose asphalt is tinted red-brown (The Mall, Constitution Hill). */
+  redRoad?: [number, number][];
+  /** London planes, limes and oaks in city tints, avenue rows on The Mall and the Embankment, mapped street trees. */
+  londonTrees?: boolean;
+  // (London fields go above this line)
+  // ----- Rio Beaches & Lagoa: fields -----
+  /** Rio: coconut and imperial palms, tropical almonds, dark Atlantic-forest crowns in the Vegetation slots (rioTrees.ts). */
+  rioTrees?: boolean;
+  /** The Atlantic shore: terrain water reads as green-blue sea with surf lines over a sloping sea floor (the baked DEM), lagoon as dark flat water. */
+  rioSea?: boolean;
+  /** Bare rock is smooth grey-brown granite with dark vertical water streaks instead of Sydney's bedded sandstone. */
+  granite?: boolean;
+  /** Seafront promenade right of the road: [from m, to m, pattern] with 1 = Ipanema/Leblon pills, 2 = Copacabana waves; mosaic width in m. */
+  promenade?: { spans: [number, number, 1 | 2][]; width: number };
+  /** Sun [elevation°, azimuth°] for a time preset on this route (the presets are Salzburg's October sun). */
+  sunTimes?: Record<string, [number, number]>;
+  // (Rio fields go above this line)
 }
 
 export const ALPINE: Biome = {
@@ -159,7 +199,77 @@ export const SYDNEY: Biome = {
   lawnTint: [1.55, 1.3, 1.0],
 };
 
-const BIOMES: Record<BiomeId, Biome> = { alpine: ALPINE, mediterranean: MEDITERRANEAN, sydney: SYDNEY };
+// The Bow Valley in the Canadian Rockies at 1,400 m: starts from Alpine (conifer forest, meadows, limestone).
+export const BANFF: Biome = {
+  ...ALPINE,
+  id: 'banff',
+  buildings: 'banff',
+  // ----- Banff values go below this line -----
+  // tree line about 2,300 m; late September snow only on the summits above ~2,700 m
+  lowlandBand: [1500, 2300],
+  snowBand: [2650, 3000],
+  rockies: true,
+  // late-September Bow valley: cured blond grass, little green left; pale glacial gravel
+  grass: [new THREE.Color(0.95, 1.05, 0.52), new THREE.Color(1.4, 1.18, 0.62), new THREE.Color(1.25, 1.12, 0.8)],
+  lawnTint: [1.6, 1.1, 0.62],
+  posts: 'es',
+  centreLine: true,
+  banffTrees: true,
+  banffLife: true,
+  yellowCentre: true,
+  townGround: true,
+  dash: [3, 9],
+};
+
+// Central London: starts from Alpine's road and ground code like the other city routes; left-hand traffic.
+export const LONDON: Biome = {
+  ...ALPINE,
+  id: 'london',
+  buildings: 'london',
+  leftHand: true,
+  // ----- London values go below this line -----
+  streets: true,
+  streetLife: true,
+  avenueTrees: true,
+  parkTrees: true,
+  parkLamps: true,
+  lawn: true,
+  meadowPush: 0,
+  centreLine: true,
+  dash: [3, 6],
+  ferns: false,
+  londonTrees: true,
+  noSea: true,
+  murkyWater: true,
+  redRoad: [[0, 1480], [23760, 24400]],
+};
+
+// Rio de Janeiro's Zona Sul: starts from Sydney (beach, sea, evergreen, summer light) but drives on the right.
+export const RIO: Biome = {
+  ...SYDNEY,
+  id: 'rio',
+  buildings: 'rio',
+  leftHand: false,
+  // Pavement and kerbs from the Vienna street code (ground beside the road is pavement, lawn only inside OSM parks); no suburb or lawn
+  streets: true,
+  suburb: false,
+  lawn: false,
+  // ----- Rio values go below this line -----
+  rioTrees: true,
+  rioSea: true,
+  granite: true,
+  // km 0 to 3.1 Leblon and Ipanema (pills), 3.6 to 6.6 Copacabana (waves); 11 m of mosaic: OSM leaves 10 to 20 m of pavement before its beach polygon
+  promenade: { spans: [[0, 3050, 1], [3650, 6650, 2]], width: 11.5 },
+  stone: { tint: [1.0, 0.95, 0.88], lum: 0.42 },
+  sand: [0.95, 0.86, 0.66],
+  rock: new THREE.Color(0.62, 0.58, 0.53),
+  // December at 23 S: the midday sun stands 85 degrees up, a little north of the zenith
+  sunTimes: { noon: [85, 0] },
+};
+
+const BIOMES: Record<BiomeId, Biome> = {
+  alpine: ALPINE, mediterranean: MEDITERRANEAN, sydney: SYDNEY, banff: BANFF, london: LONDON, rio: RIO,
+};
 
 /** Mediterranean climate south of ~43.5° N in Europe and around the basin; Alpine otherwise. */
 export function biomeFor(route: Route, override?: string, tweaks?: Partial<Biome>): Biome {

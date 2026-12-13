@@ -15,6 +15,9 @@ import { ASPHALT_LIFT } from './Road.ts';
 import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
+import { RioLife } from './rioLife.ts';
+import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
+import { banffTraffic, buildBanffWildlife } from './banffLife.ts';
 
 const CANOPIES = ['#f5a11a', '#d7263d', '#1b98e0', '#2bb673', '#f4d35e', '#7b2cbf', '#ff6b35', '#e0e0e0'];
 const KITS = ['#e63946', '#1d3557', '#2a9d8f', '#f4a261', '#f1f1ee', '#111214', '#ffb703', '#8338ec'];
@@ -41,7 +44,7 @@ function rng(seed: number) {
 }
 
 /** Clone a model and give the listed materials their own colour. */
-function tinted(src: THREE.Group, names: string[], colour: string): THREE.Group {
+export function tinted(src: THREE.Group, names: string[], colour: string): THREE.Group {
   const o = src.clone(true);
   o.traverse((c) => {
     const m = c as THREE.Mesh;
@@ -236,6 +239,10 @@ export class Life extends WorldGroup {
   private lane = 1.6;
   /** Vienna: people on the pavements, cyclists, cars stay (biome.streetLife). */
   private streetLife = false;
+  /** London: red buses, black cabs, a British palette (biome.id). */
+  private london = false;
+  /** London: tourists standing about at the Palace, Piccadilly Circus, Trafalgar Square, Tower Bridge and Westminster (shown near the rider). */
+  private crowds: { obj: THREE.Group; s: number }[] = [];
   private standSpots: { x: number; z: number; s: number; h: number }[] = [];
   /** Tram track pieces with the route distance every 15 m along them, and the trams running on them. */
   private tramTracks: { line: TramLine; ss: number[] }[] = [];
@@ -272,6 +279,8 @@ export class Life extends WorldGroup {
   /** Vienna tram stops: platforms near the route, spots along them and the groups waiting there. */
   private stopSpots: Spot[] = [];
   private stops: Cluster[] = [];
+  /** Rio's Sunday seafront, taxis, lagoon and birds (rioLife.ts). */
+  private rio: RioLife | null = null;
 
   async build(
     route: Route,
@@ -288,6 +297,7 @@ export class Life extends WorldGroup {
     this.keep = biome?.leftHand ? -1 : 1;
     this.suburb = biome?.suburb === true;
     this.streetLife = biome?.streetLife === true;
+    this.london = biome?.id === 'london';
     this.busy = this.suburb || this.streetLife;
     this.pending = this.busy || this.carFree;
     if (this.streetLife) this.lane = 2.0;
@@ -325,6 +335,7 @@ export class Life extends WorldGroup {
       this.index = index;
       this.coverAt = coverAt;
       await this.buildSuburb(index, osm, r);
+      if (biome?.id === 'rio') await this.buildRio(index, osm);
       this.pending = false;
       return;
     }
@@ -339,7 +350,14 @@ export class Life extends WorldGroup {
     // --- cattle: herds on meadows near the road (not in a city: its lawns are parks)
     const cow = await loadModel('cow.glb');
     let herds = 0;
-    for (let tries = 0; tries < 400 && herds < 6 && !biome?.streets; tries++) {
+    // the Rockies have no cattle: elk, deer and bighorn sheep graze and turn their heads the same way
+    if (biome?.banffLife) {
+      for (const o of buildBanffWildlife(route, index, groundAt, coverAt, halfWidth)) {
+        this.add(o);
+        this.cows.push({ obj: o, yaw: o.rotation.y, turn: 0, t: r() * 15 });
+      }
+    }
+    for (let tries = 0; tries < 400 && herds < 6 && !biome?.streets && !biome?.banffLife; tries++) {
       const i = Math.floor(r() * route.n);
       const h = route.heading[i];
       const side = r() < 0.5 ? -1 : 1;
@@ -438,6 +456,13 @@ export class Life extends WorldGroup {
       for (let i = 0; i < 4; i++) this.cars.push(tinted(hatch, ['car-hatchback_body'], CAR_COLOURS[i * 2 % CAR_COLOURS.length]));
       for (let i = 0; i < 2; i++) this.cars.push(tinted(van, ['car-van_body'], CAR_COLOURS[(i * 3 + 4) % CAR_COLOURS.length]));
       for (let i = 0; i < 3; i++) this.cars.push(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
+      if (biome?.banffLife) {
+        // pickups, SUVs and motorhomes, and the white tour coaches of the lake and the hot springs
+        for (const v of banffTraffic()) this.cars.push(v);
+        const coach = tinted(await loadModel('bus.glb'), ['bus_body'], '#f4f4f0');
+        this.cars.push(coach);
+        this.coaches.add(coach);
+      }
       for (const c of this.cars) {
         c.visible = false;
         this.add(c);
@@ -461,28 +486,48 @@ export class Life extends WorldGroup {
     ]);
     const acc = accessoryMaterial();
     const clear = this.halfWidth + 2.2;
+    const cabGeo = this.london ? londonCabGeometry() : null, busGeo = this.london ? londonBusGeometry() : null, vehMat = this.london ? londonVehicleMaterial() : null;
     // --- traffic and parked cars: tinted bases are cloned, so the clones share geometry and materials
+    const lon = this.london;
     const taxi = () => {
+      if (lon) {
+        const cab = new THREE.Mesh(cabGeo!, vehMat!);
+        cab.castShadow = true;
+        return new THREE.Group().add(cab) as THREE.Group;
+      }
       const o = tinted(hatch, ['car-hatchback_body'], '#efe6c8');
       const sign = new THREE.Mesh(taxiSignGeometry(), acc);
       sign.position.set(0, 1.48, 0);
       o.add(sign);
       return o;
     };
-    for (const c of VIE_CARS) this.cars.push(tinted(hatch, ['car-hatchback_body'], c));
+    const carColours = lon ? LON_CARS : VIE_CARS;
+    for (const c of carColours) this.cars.push(tinted(hatch, ['car-hatchback_body'], c));
     this.cars.push(taxi(), taxi());
-    // Austrian Post is yellow
-    for (const c of ['#f2f2ef', '#fff27a', '#d9dbdd']) this.cars.push(tinted(van, ['car-van_body'], c));
-    // Wiener Linien buses are red and white
-    const vbus = tinted(tinted(bus, ['bus_body'], '#c1121f'), ['bus_stripe'], '#f4f4f2');
-    this.cars.push(vbus);
-    this.coaches.add(vbus);
+    // Austrian Post is yellow; London's vans are white
+    for (const c of lon ? ['#f2f2ef', '#f2f2ef', '#9ea3a8'] : ['#f2f2ef', '#fff27a', '#d9dbdd']) this.cars.push(tinted(van, ['car-van_body'], c));
+    if (lon) {
+      // cabs and buses are most of what a rider meets on Regent Street and the Strand
+      for (let i = 0; i < 4; i++) this.cars.push(taxi());
+      for (let i = 0; i < 6; i++) {
+        const b = new THREE.Mesh(busGeo!, vehMat!);
+        b.castShadow = true;
+        const holder = new THREE.Group().add(b) as THREE.Group;
+        this.cars.push(holder);
+        this.coaches.add(holder);
+      }
+    } else {
+      // Wiener Linien buses are red and white
+      const vbus = tinted(tinted(bus, ['bus_body'], '#c1121f'), ['bus_stripe'], '#f4f4f2');
+      this.cars.push(vbus);
+      this.coaches.add(vbus);
+    }
     for (let i = 0; i < 2; i++) this.cars.push(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
     for (const c of this.cars) {
       c.visible = false;
       this.add(c);
     }
-    const bases = [...VIE_CARS.map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], '#fff27a'), taxi()];
+    const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], this.london ? '#9ea3a8' : '#fff27a'), taxi()];
     for (let i = 0; i < 18; i++) {
       const o = bases[(i * 5) % bases.length].clone(true);
       o.visible = false;
@@ -504,8 +549,10 @@ export class Life extends WorldGroup {
       if (index.nearest(l.pts[m], l.pts[m + 1], 110).index < 0) continue;
       this.walkLines.push({ pts: l.pts, mx: l.pts[m], mz: l.pts[m + 1] });
     }
-    for (let i = 0; i < 84 && this.walkLines.length; i++) {
-      const run = r() < 0.09;
+    // London: pavements everywhere, so a chase frame on any street has people walking on it
+    if (this.london) this.walkLines.push(...londonPavementLines(route, osm, this.groundAt, this.halfWidth, r));
+    for (let i = 0; i < (this.london ? 230 : 84) && this.walkLines.length; i++) {
+      const run = r() < (this.london ? 0.14 : 0.09);
       const p = kit.rigged(kit.look(run ? 'run' : 'city', r), 0.93 + r() * 0.12, run ? 'run' : 'walk');
       p.visible = false;
       this.add(p);
@@ -523,11 +570,22 @@ export class Life extends WorldGroup {
         this.standSpots.push({ x, z, s: near.index * route.step, h: route.heading[near.index] });
       }
     }
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < (this.london ? 80 : 30); i++) {
       const g = this.crowd(kit, 'city', 1 + Math.floor(r() * 3.2), r, 0.2);
       g.visible = false;
       this.add(g);
       this.clusters.push({ obj: g, placed: false, s: 0 });
+    }
+    if (this.london) {
+      for (const sp of londonCrowdSpots(route, osm, this.groundAt, this.halfWidth, r)) {
+        if (r() > 0.2) continue;
+        const g = this.crowd(kit, 'city', 1 + Math.floor(r() * 4), r, 0.2);
+        g.position.set(sp.x, sp.y, sp.z);
+        g.rotation.y = r() * Math.PI * 2;
+        g.visible = false;
+        this.add(g);
+        this.crowds.push({ obj: g, s: sp.s });
+      }
     }
     // waiting at the tram stops: two to five people in a row along the platform, facing the track
     this.tramStops(route, index, osm, lines);
@@ -554,6 +612,8 @@ export class Life extends WorldGroup {
         this.pathRiders.push({ obj: c, line: 0, d: 0, dir: 1, speed: 4 + r() * 2.5, on: false });
       }
     }
+    // London: other cyclists on the road (the carriageways are the bike lanes of The Mall and the Embankment)
+    if (this.london) this.makeCyclists(10, r);
     // trams on the track Props laid (the same pieces: cut where they would cross the carriageway)
     const tmp = { x: 0, z: 0, dx: 0, dz: 0 };
     for (const line of lines) {
@@ -937,6 +997,21 @@ export class Life extends WorldGroup {
       this.pedicabs.push({ obj: g, rider, s: 0, speed: 3 + r() * 1.2, phase: r() * 6, lateral: 1.3, on: false });
     }
     this.makeCyclists(10, r);
+  }
+
+  /** Rio: taxis and buses join the traffic pool, the closed seafront drops its kerbside cars, the rest is RioLife's own. */
+  private async buildRio(index: RouteIndex, osm: OsmWorld) {
+    const rio = new RioLife();
+    await rio.build(this.route!, index, osm, this.groundAt, this.halfWidth);
+    this.add(rio);
+    for (const o of [...rio.taxis, ...rio.buses]) {
+      o.visible = false;
+      this.add(o);
+      this.cars.push(o);
+    }
+    for (const b of rio.buses) this.coaches.add(b);
+    this.parkSpots = this.parkSpots.filter((sp) => rio.closed(sp.s) < 0.5);
+    this.rio = rio;
   }
 
   /**
@@ -1736,6 +1811,7 @@ export class Life extends WorldGroup {
       w.obj.rotation.y = Math.atan2(-hx, -hz);
     }
     this.traffic(dt, route, riderS, riderDir, riderSpeed, time);
+    this.rio?.update(dt, riderS, riderDir, riderSpeed, time);
     if (this.carFree) {
       this.jog(dt, route, riderS, riderDir);
       this.sit(route, riderS, riderDir);
@@ -1749,6 +1825,7 @@ export class Life extends WorldGroup {
     }
     if (this.streetLife) {
       this.gatherStreet(route, riderS, riderDir);
+      for (const c of this.crowds) c.obj.visible = Math.abs(c.s - riderS) < 380;
       this.kerb(route, riderS, riderDir);
       this.waiting(route, riderS, riderDir);
       this.pathRide(dt, route, riderS, riderDir);
@@ -1979,10 +2056,17 @@ export class Life extends WorldGroup {
         this.vehicles.splice(i, 1);
         continue;
       }
+      // Rio's closed seafront: cars only on the land-side carriageway, none going the rider's way
+      const lat = this.rio ? this.rio.carLateral(v.s, v.dir, v.lateral) : v.lateral;
+      if (lat === null) {
+        v.obj.visible = false;
+        this.vehicles.splice(i, 1);
+        continue;
+      }
       const p = pointAt(route, v.s, this.tmp);
       const h = p.heading + (v.dir < 0 ? Math.PI : 0);
       // keep right: offset to the right of the vehicle's own direction
-      v.obj.position.set(p.x + Math.cos(h) * v.lateral * this.keep, p.ele + 0.04, p.z + Math.sin(h) * v.lateral * this.keep);
+      v.obj.position.set(p.x + Math.cos(h) * lat * this.keep, p.ele + 0.04, p.z + Math.sin(h) * lat * this.keep);
       v.obj.rotation.set(Math.atan((p.grade * v.dir) / 100), -h, 0, 'YXZ');
     }
   }

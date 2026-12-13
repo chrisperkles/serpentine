@@ -228,7 +228,20 @@ export async function loadOsmElements(
   // presets ship with baked OSM data
   try {
     const res = await fetch(`/osm/${route.id}.json`);
-    if (res.ok && res.headers.get('content-type')?.includes('json')) return (await res.json()) as OsmElement[];
+    if (res.ok && res.headers.get('content-type')?.includes('json')) {
+      const baked = (await res.json()) as OsmElement[];
+      // a route may ship a second file with what the first bake missed (London: park relations, street furniture)
+      try {
+        const more = await fetch(`/osm/${route.id}-extra.json`);
+        if (more.ok && more.headers.get('content-type')?.includes('json')) {
+          const have = new Set(baked.map((e) => `${e.type}${e.id}`));
+          for (const e of (await more.json()) as OsmElement[]) if (!have.has(`${e.type}${e.id}`)) baked.push(e);
+        }
+      } catch {
+        /* no extras */
+      }
+      return baked;
+    }
   } catch {
     /* not baked */
   }
@@ -341,6 +354,9 @@ function polygonsFrom(route: Route, el: OsmElement): Polygon[] {
       const bbox = ringBbox(outer);
       const holes = inners.filter((h) => {
         const hb = ringBbox(h);
+        // London: the Thames relation maps bridge piers and pontoons as islands (about 1000 m2); in the mask they
+        // showed as pale discs of land round every pier, so only real islands stay holes
+        if (route.id === 'london' && el.tags?.natural === 'water' && (hb[2] - hb[0]) * (hb[3] - hb[1]) < 3500) return false;
         return hb[0] >= bbox[0] && hb[2] <= bbox[2] && hb[1] >= bbox[1] && hb[3] <= bbox[3];
       });
       return { outer, holes, bbox, leaf: leafType(el.tags) };
@@ -463,7 +479,9 @@ export function parseOsm(route: Route, elements: OsmElement[]): OsmWorld {
       trams.push(toLine(route, el.geometry));
       continue;
     }
-    if ((t.leisure === 'park' || t.leisure === 'garden') && (el.type === 'way' || el.type === 'relation')) parks.push(...polygonsFrom(route, el));
+    // London: mown grass mapped as landuse (Embankment gardens, the Mall's verges) is lawn like the parks
+    const lawnLand = route.id === 'london' && (t.landuse === 'grass' || t.landuse === 'village_green' || t.landuse === 'recreation_ground') && !t.building;
+    if ((t.leisure === 'park' || t.leisure === 'garden' || lawnLand) && (el.type === 'way' || el.type === 'relation')) parks.push(...polygonsFrom(route, el));
     const coverCls = COVER[t.landuse] ?? COVER[t.natural];
     if (t.landuse === 'forest' || t.natural === 'wood') forests.push(...polygonsFrom(route, el));
     else if (t.natural === 'water') water.push(...polygonsFrom(route, el));
@@ -570,6 +588,11 @@ function poiKind(t: Record<string, string>): string | null {
   if (t.tourism === 'viewpoint') return 'viewpoint';
   if (t.natural === 'peak') return 'peak';
   if (t.sport === 'free_flying') return 'takeoff';
+  if (t.amenity === 'post_box') return 'post_box';
+  if (t.amenity === 'telephone') return 'telephone';
+  if (t.barrier === 'bollard') return 'bollard';
+  if (t.railway === 'subway_entrance') return 'tube';
+  if (t.highway === 'crossing' && (t.crossing === 'zebra' || t.crossing === 'uncontrolled' || t.crossing_ref === 'zebra')) return 'zebra';
   if (t.power === 'pole' || t.power === 'tower') return `power:${t.power}`;
   if (t.man_made === 'mast') return 'mast';
   return null;
