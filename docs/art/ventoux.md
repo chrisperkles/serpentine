@@ -106,3 +106,6 @@ Baseline 2026-10-12: provence-style houses (scene config), Alpine plant biome, s
 First review 2026-10-12 (`research/ventoux/review-2026-10-12.md`): REJECT, mean 2.63. Blocker: the summit buildings read as a Provençal village (cream blocks, shutters) around the transmitter. Worst findings: the bare top too white and smooth (reads as snow), W-beam rail where OSM has concrete walls, clone broadleaf trees and a uniform spruce wall in the forest.
 
 Round 3, 2026-10-12: stone parapets from 18.4 km to the top instead of W-beam rails (OSM maps 13 walls and retaining walls there, no rails); tufts lit like the turf.
+
+**2026-12-13** · Pale scree and exposed stone in full daylight.
+Chase comparison at 19.20 km (noon). Independent visual review pending.

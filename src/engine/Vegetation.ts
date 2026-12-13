@@ -6,13 +6,14 @@ import type { OsmWorld, Polygon } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { mergeColored } from './Road.ts';
-import { broadleafGeometry, figGeometry, gumGeometry, norfolkPineGeometry, parkTreeGeometry, pineGeometry, preserveCoverage, spruceGeometry, treeAtlas, treeAtlasReady } from './treeModels.ts';
+import { broadleafGeometry, figGeometry, gumGeometry, lightFoliage, norfolkPineGeometry, parkTreeGeometry, pineGeometry, preserveCoverage, spruceGeometry, treeAtlas, treeAtlasReady } from './treeModels.ts';
 import { ALPINE, type Biome } from './biome.ts';
 import { impostorGeometry, renderImpostorAtlas } from './impostors.ts';
 import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, parkTint, pineTint, sydneyTint } from './season.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
+import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
 
 const BUCKET = 250;
@@ -168,17 +169,34 @@ export interface VegetationOptions {
   day?: number;
   /** Needed to render the distant-tree impostors. */
   renderer?: THREE.WebGLRenderer;
+  /** Autumn litter on the route, interleaved left/right at each sample. */
+  leafEdges?: Float32Array;
   biome?: Biome;
 }
 
 // near-LOD variants: forest-grown (high crown base) and open/edge-grown (foliage to the ground)
-// extraA and extraB are only used by Sydney (angophora and coastal banksia; the biomes before it have four shapes)
+// Sydney and Central Park each use two additional silhouettes.
 type Kind = 'spruceF' | 'spruceO' | 'beechF' | 'beechO' | 'extraA' | 'extraB';
 const KINDS: Kind[] = ['spruceF', 'spruceO', 'beechF', 'beechO', 'extraA', 'extraB'];
 const STRIDE = 9; // x, y, z, width, height, rot, r, g, b
 
 export class Vegetation extends WorldGroup {
   private buckets: Bucket[] = [];
+  private nearDistance = NEAR;
+  private drifting: number[] = [];
+
+  private leafEdge(route: Route, opts: VegetationOptions, i: number, x: number, y: number, z: number, height: number) {
+    if (!opts.leafEdges || i < 0 || i >= route.n || height < 4) return;
+    const dx = x - route.x[i], dz = z - route.z[i];
+    const weight = 1 - THREE.MathUtils.smoothstep(Math.hypot(dx, dz), 7, Math.min(20, 10 + height * 0.6));
+    if (weight <= 0) return;
+    const side = dx * Math.cos(route.heading[i]) + dz * Math.sin(route.heading[i]) > 0 ? 1 : 0;
+    for (let j = Math.max(0, i - 3); j <= Math.min(route.n - 1, i + 3); j++) {
+      const k = j * 2 + side;
+      opts.leafEdges[k] = Math.max(opts.leafEdges[k], weight * (1 - Math.abs(i - j) / 4));
+    }
+    if (hash2(x * 10, z * 10) < weight * 0.55) this.drifting.push(x, y, z, Math.min(11, height * 0.59));
+  }
   count = 0;
 
   constructor(route: Route, index: RouteIndex, osm: OsmWorld, o: VegetationOptions) {
@@ -200,11 +218,18 @@ export class Vegetation extends WorldGroup {
     if (o.baked) this.placeBaked(route, index, osm, o, blockers, add, day, tint);
     else this.placeFromOsm(route, index, osm, o, blockers, add, day, tint);
 
+    if (this.drifting.length) {
+      this.add(leafFall(this.drifting));
+      this.drifting = [];
+    }
     const biome = o.biome ?? ALPINE;
     // Alpine: spruce + beech; Mediterranean: Aleppo pine + holm oak / wild olive
     // Park: the conifer slots carry plane (F) and elm (O), the broadleaf slots two oaks
     // Sydney: Norfolk pine (F) and Moreton Bay fig (O) in the conifer slots, a tall gum (F) and a leafy street tree (O),
     // then an angophora (A) and a coastal banksia (B)
+    const park = biome.buildings === 'manhattan';
+    // The full trees now cost more. Switch distant blocks to the six baked silhouettes earlier.
+    if (biome.parkTrees) this.nearDistance = 165;
     const near4: Record<'spruceF' | 'spruceO' | 'beechF' | 'beechO', THREE.BufferGeometry> & Partial<Record<Kind, THREE.BufferGeometry>> = biome.sydneyTrees
       ? {
         spruceF: norfolkPineGeometry(3),
@@ -216,10 +241,10 @@ export class Vegetation extends WorldGroup {
       }
       : biome.parkTrees
       ? {
-        spruceF: parkTreeGeometry('plane', 7),
-        spruceO: parkTreeGeometry('elm', 11),
-        beechF: parkTreeGeometry('oak', 3),
-        beechO: parkTreeGeometry('oak', 19, 1.1),
+        spruceF: parkTreeGeometry('plane', 7, 1, true),
+        spruceO: parkTreeGeometry('elm', 11, 1, true),
+        beechF: parkTreeGeometry('oak', 3, 1, true),
+        beechO: parkTreeGeometry('oak', 19, 1.1, true),
       }
       : biome.conifer === 'pine'
         ? {
@@ -236,7 +261,11 @@ export class Vegetation extends WorldGroup {
         };
     const near: Record<Kind, THREE.BufferGeometry> = { extraA: near4.beechF, extraB: near4.beechF, ...near4 };
     // distant trees: impostor cards rendered from the near models (fallback: simple solids)
-    const cells = biome.sydneyTrees ? 6 : 4;
+    if (biome.parkTrees) {
+      near.extraA = parkTreeGeometry('elm', 29, 1, true);
+      near.extraB = parkTreeGeometry('plane', 41, 1, true);
+    }
+    const cells = biome.sydneyTrees || biome.parkTrees ? 6 : 4;
     const far: Record<Kind, THREE.BufferGeometry> = o.renderer
       ? {
         spruceF: impostorGeometry(0, cells),
@@ -250,25 +279,13 @@ export class Vegetation extends WorldGroup {
     const atlas = treeAtlas(biome.atlas);
     const nearMat = preserveCoverage(
       patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
-        key: `treecard2:${biome.id}${biome.parkTrees ? ':park' : ''}`,
+        key: `treecard2:${biome.id}${park ? ':ny' : biome.parkTrees ? ':park' : ''}`,
         wind: true,
       }),
       2048,
       biome.conifer === 'pine' ? 0.15 : 0.3,
     );
-    nearMat.alphaToCoverage = true;
-    if (biome.parkTrees) {
-      // park cards carry crown-wide smooth normals: keep them on the back face of a card too, so a
-      // crown is lit alike from every side instead of speckled by flipped normals
-      const prev = nearMat.onBeforeCompile;
-      nearMat.onBeforeCompile = (shader, renderer) => {
-        prev.call(nearMat, shader, renderer);
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <normal_fragment_begin>',
-          '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif',
-        );
-      };
-    }
+    lightFoliage(nearMat, !!biome.parkTrees);
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     blank.needsUpdate = true;
     const farMat = o.renderer
@@ -285,7 +302,7 @@ export class Vegetation extends WorldGroup {
       const renderer = o.renderer;
       void treeAtlasReady(biome.atlas).then((tex) => {
         if (this.disposed) return;
-        farMat.map = renderImpostorAtlas(renderer, biome.sydneyTrees ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
+        farMat.map = renderImpostorAtlas(renderer, cells === 6 ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
         farMat.needsUpdate = true;
         blank.dispose();
       });
@@ -321,7 +338,7 @@ export class Vegetation extends WorldGroup {
           mesh.computeBoundingSphere();
           mesh.castShadow = lod === 0;
           if (lod === 0) mesh.customDepthMaterial = depthMat;
-          mesh.receiveShadow = false;
+          mesh.receiveShadow = lod === 0;
           mesh.visible = false;
           (lod === 0 ? bucket.near : bucket.far).push(mesh);
           this.add(mesh);
@@ -355,6 +372,7 @@ export class Vegetation extends WorldGroup {
     const sydney = o.biome?.sydneyTrees ? sydneyGround(route, osm, o.heightAt, o.corridor + 100) : null;
     // Sydney: tall trees already standing, so the promenade pines added below keep their distance
     const tallAt = new Map<number, number[]>();
+    const falling: number[] = [];
     const tkey = (x: number, z: number) => Math.floor(x / 10) * 100003 + Math.floor(z / 10);
     for (let i = 0; i < t.n; i++) {
       let x = t.x[i];
@@ -432,10 +450,29 @@ export class Vegetation extends WorldGroup {
         // park models are built narrower than their instance width so far impostors keep the whole crown
         const w = Math.min(Math.max(cr / 0.3, h * lo), h * 1.25) * (0.8 + hash2(i, 41) * 0.4) * (park ? (o.biome?.avenueTrees ? 1.0 : 1.3) : 1);
         const kind: Kind = sp === 'elm' ? 'spruceO' : sp === 'plane' ? 'spruceF' : sp ? (r1 < 0.5 ? 'beechF' : 'beechO') : edge ? 'beechO' : 'beechF';
-        add(kind, x, y - 0.3, z, w, h, r2 * 6.283, tint);
+        const ny = o.biome?.buildings === 'manhattan';
+        const alt = park && hash2(i, 107) < 0.5;
+        const model = alt && sp === 'elm' ? 'extraA' : alt && sp === 'plane' ? 'extraB' : kind;
+        if (!ny) {
+          this.leafEdge(route, o, near.index, x, y, z, h);
+          if (park) tint.multiplyScalar(1.19);
+        }
+        if (ny) {
+          // A mix of still-green trees and earlier scarlet maples among the amber canopy.
+          if (day >= 280 && near.dist < 17 && h > 6 && hash2(i, 157) < 0.65) {
+            falling.push(x, y, z, Math.min(11, h * 0.55));
+          }
+          const phase = hash2(i, 133);
+          const autumn = THREE.MathUtils.smoothstep(day, 286, 322);
+          if (phase < 0.23) tint.lerp(new THREE.Color(0.37, 0.53, 0.155), autumn * 0.79);
+          else if (phase > 0.8) tint.lerp(new THREE.Color(1.49, 0.215, 0.065), autumn * 0.84);
+          else tint.multiplyScalar(1.27);
+        }
+        add(model, x, y - 0.3, z, w * (ny ? 1.17 : 1), h, r2 * 6.283, tint);
       }
     }
 
+    if (falling.length) this.add(leafFall(falling));
     if (sydney) this.promenadePines(route, index, osm, o, sydney, mask, W, H, x0, z0, cell, tallAt, tkey, add, tint);
   }
 
@@ -549,7 +586,7 @@ export class Vegetation extends WorldGroup {
           if (!Number.isFinite(y)) continue;
           const pick = hash2(gx + 101, gz - 33);
           const lowland = route.category === 'city' || route.category === 'flat' ? 0.4 : 1;
-          const coniferShare = kind === 1 ? 1 : kind === 2 ? 0 : (y > 1100 ? 0.85 : y > 700 ? 0.6 : 0.4) * (y > 700 ? 1 : lowland);
+          const coniferShare = kind === 1 ? 1 : kind === 2 || route.category === 'flat' ? 0 : (y > 1100 ? 0.85 : y > 700 ? 0.6 : 0.4) * (y > 700 ? 1 : lowland);
           const conifer = pick < coniferShare;
           const altitudeShrink = Math.min(1, Math.max(0.45, 1 - (y - 1500) / 1400));
           const h = (conifer ? 17 + keep * 15 : 11 + keep * 11) * altitudeShrink;
@@ -558,6 +595,7 @@ export class Vegetation extends WorldGroup {
             coniferTint(day, y, keep, pick < 0.04 && y > 800, tint);
             add(edge ? 'spruceO' : 'spruceF', x, y - 0.6, z, h * 0.62, h, pick * 6.283, tint);
           } else {
+            this.leafEdge(route, o, near.index, x, y, z, h);
             broadleafTint(day, y, keep, tint);
             add(edge ? 'beechO' : 'beechF', x, y - 0.6, z, h * 0.8, h, pick * 6.283, tint);
           }
@@ -572,6 +610,7 @@ export class Vegetation extends WorldGroup {
       const y = o.heightAt(x, z);
       if (!Number.isFinite(y)) continue;
       const h = 12 + hash2(i, 3) * 8;
+      this.leafEdge(route, o, near.index, x, y, z, h);
       broadleafTint(day, y, hash2(i, 7), tint);
       add('beechO', x, y - 0.3, z, h * 0.9, h, hash2(i, 5) * 6.283, tint);
     }
@@ -588,7 +627,7 @@ export class Vegetation extends WorldGroup {
   }
 
   update(cam: THREE.Vector3, range = 1) {
-    const nearD = NEAR * range;
+    const nearD = this.nearDistance * range;
     const farD = FAR * range;
     for (const b of this.buckets) {
       const d = Math.hypot(b.cx - cam.x, b.cz - cam.z) - BUCKET * 0.7;

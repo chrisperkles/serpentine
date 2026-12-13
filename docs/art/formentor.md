@@ -131,3 +131,6 @@ drops away at the cliff edge, so a flat model at the viewpoint node sat at 45 m)
 ground 2, vegetation 2, road 4, built 2, light 3, life 2, rider 3, place 2. Its lighthouse blocker was framing
 (`r2-19290-drone` shows tower and buildings). Next: limestone cut texture, the baked shadow smear on the 5.1 km cliff,
 umbrella pines with varied heights, the parapet at 2.5–3.5 km, warmer golden light.
+
+**2026-12-13** · Midday limestone, pine shade and the horizon.
+Chase comparison at 4.46 km (noon). Independent visual review pending.

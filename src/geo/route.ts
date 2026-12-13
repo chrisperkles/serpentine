@@ -113,22 +113,22 @@ export interface Underpass {
   model?: string;
 }
 
-function smooth(src: Float32Array, radius: number, passes = 1): Float32Array {
+// A closed road stores the start twice, once at each end of the asphalt strip.
+function wrapIndex(i: number, period: number) {
+  return ((i % period) + period) % period;
+}
+
+function smooth(src: Float32Array, radius: number, passes = 1, closed = false): Float32Array {
   let a = src;
+  const last = a.length - 1;
   for (let p = 0; p < passes; p++) {
     const out = new Float32Array(a.length);
-    let sum = 0;
-    let count = 0;
-    // running window, edges shrink symmetrically so endpoints stay put
-    for (let i = 0; i < a.length; i++) {
-      const r = Math.min(radius, i, a.length - 1 - i);
-      sum = 0;
-      count = 0;
-      for (let j = i - r; j <= i + r; j++) {
-        sum += a[j];
-        count++;
-      }
-      out[i] = sum / count;
+    for (let i = 0; i <= last; i++) {
+      // Only open roads have endpoints that need to stay fixed.
+      const r = closed ? radius : Math.min(radius, i, last - i);
+      let sum = 0;
+      for (let j = i - r; j <= i + r; j++) sum += a[closed ? wrapIndex(j, last) : j];
+      out[i] = sum / (2 * r + 1);
     }
     a = out;
   }
@@ -164,13 +164,17 @@ export async function buildRoute(data: RouteData): Promise<Route> {
   const step = ROUTE_STEP;
   const n = Math.max(2, Math.floor(length / step) + 1);
 
+  // Keep the existing lap clock and segment distances. Spread the fractional final
+  // step over the loop so the last sample reaches the line without a jump.
+  const closed = !!data.loop && n > 3 && Math.hypot(px[0] - px[px.length - 1], pz[0] - pz[pz.length - 1]) < 0.5;
+  const sampleStep = closed ? length / (n - 1) : step;
   // resample evenly
   let x: Float32Array = new Float32Array(n);
   let z: Float32Array = new Float32Array(n);
   const gpxEle = new Float32Array(n);
   let seg = 0;
   for (let i = 0; i < n; i++) {
-    const s = Math.min(i * step, length);
+    const s = Math.min(i * sampleStep, length);
     while (seg < cum.length - 2 && cum[seg + 1] < s) seg++;
     const span = cum[seg + 1] - cum[seg] || 1;
     const t = (s - cum[seg]) / span;
@@ -179,8 +183,8 @@ export async function buildRoute(data: RouteData): Promise<Route> {
     gpxEle[i] = pe[seg] + (pe[seg + 1] - pe[seg]) * t;
   }
   // light planar smoothing removes GPS zig-zag but keeps hairpins
-  x = smooth(x, 2, 2);
-  z = smooth(z, 2, 2);
+  x = smooth(x, 2, 2, closed);
+  z = smooth(z, 2, 2, closed);
 
   const lon = new Float64Array(n);
   const lat = new Float64Array(n);
@@ -220,7 +224,7 @@ export async function buildRoute(data: RouteData): Promise<Route> {
   const tunnels = (data.tunnels ?? []).map(([a, b]) => [Math.min(a, b), Math.max(a, b)] as [number, number]);
   for (const [a, b] of [...tunnels, ...(data.cuts ?? [])]) lowerHull(ele, step, a, b);
   // DEM on steep hillsides is noisy where the road is cut in; smooth over ~±60 m
-  ele = smooth(ele, Math.round(30 / step), 3);
+  ele = smooth(ele, Math.round(30 / step), 3, closed);
   // the DEM puts both passes of a self-crossing at one height: the lower one drops under the bridge
   // over the 160 m before it, and the loop climbs from there to the bridge deck
   const underpasses = findUnderpasses(data, frame, x, z, step);
@@ -235,29 +239,29 @@ export async function buildRoute(data: RouteData): Promise<Route> {
     }
   }
 
+  // Centre the slope and tangent windows across the finish, including the duplicate vertex.
+  const sample = (i: number) => closed ? wrapIndex(i, n - 1) : Math.max(0, Math.min(n - 1, i));
   const grade = new Float32Array(n);
   const gw = Math.round(20 / step);
   for (let i = 0; i < n; i++) {
-    const a = Math.max(0, i - gw);
-    const b = Math.min(n - 1, i + gw);
-    const g = ((ele[b] - ele[a]) / ((b - a) * step || 1)) * 100;
+    const a = sample(i - gw), b = sample(i + gw);
+    const span = closed ? 2 * gw : b - a;
+    const g = ((ele[b] - ele[a]) / (span * step)) * 100;
     grade[i] = Math.max(-25, Math.min(25, g));
   }
 
   const heading = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const a = Math.max(0, i - 1);
-    const b = Math.min(n - 1, i + 1);
+    const a = sample(i - 1), b = sample(i + 1);
     heading[i] = Math.atan2(x[b] - x[a], -(z[b] - z[a]));
   }
   const radius = new Float32Array(n);
   const rw = Math.round(8 / step);
   for (let i = 0; i < n; i++) {
-    const a = Math.max(0, i - rw);
-    const b = Math.min(n - 1, i + rw);
+    const a = sample(i - rw), b = sample(i + rw);
     let d = heading[b] - heading[a];
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    const arc = (b - a) * step;
+    const arc = (closed ? 2 * rw : b - a) * step;
     radius[i] = Math.abs(d) < 1e-4 ? 1e4 : Math.min(1e4, arc / Math.abs(d));
   }
 

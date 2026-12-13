@@ -1,7 +1,8 @@
 // The ride clock and the ride session with a fake trainer: same ride whatever the frame rate.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { DeviceHub } from '../src/devices/types.ts';
-import { buildRoute } from '../src/geo/route.ts';
+import { buildRoute, pointAt, type RouteData } from '../src/geo/route.ts';
 import { SimClock } from '../src/sim/clock.ts';
 import { RideSession, type RiderSettings } from '../src/sim/session.ts';
 
@@ -28,10 +29,21 @@ const settings: RiderSettings = {
   customDrivetrain: { chainrings: [50, 34], cassette: [11, 12, 13, 14, 15, 17, 19, 21, 24, 28], wheelCircumference: 2.105 },
 };
 
-// 5 km due north, climbing 4 %; no DEM in node, so the coordinates' heights are the profile
+// Use the supplied heights. No network or browser image decoder is needed for these fixtures.
+async function offlineRoute(data: RouteData) {
+  const fetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => { throw new Error('Offline route fixture'); };
+    return await buildRoute(data);
+  } finally {
+    globalThis.fetch = fetch;
+  }
+}
+
+// 5 km due north, climbing 4 %.
 const coords: number[][] = [];
 for (let i = 0; i <= 50; i++) coords.push([13.1, 47.8 + (i * 100) / 111_320, 500 + i * 4]);
-const route = await buildRoute({ id: 'test', name: 'Test climb', source: 'gpx', coords });
+const route = await offlineRoute({ id: 'test', name: 'Test climb', source: 'gpx', coords });
 
 /** Ride `seconds` of wall-clock time with frames every `frame` seconds; returns the distance ridden. */
 function rideAt(frame: number, seconds: number) {
@@ -47,6 +59,21 @@ function rideAt(frame: number, seconds: number) {
   }
   return session.state;
 }
+
+await t('closed presets carry the rider and the road continuously across the lap line', async () => {
+  for (const id of ['central-park', 'sydney', 'vienna-ring']) {
+    const data = JSON.parse(readFileSync(new URL(`../public/routes/${id}.json`, import.meta.url), 'utf8'));
+    const loop = await offlineRoute({ ...data, source: 'brouter' });
+    if (id === 'central-park') assert.equal(loop.length, 9796, 'preserve existing lap times and segment distances');
+    for (const key of ['x', 'z', 'ele', 'heading', 'grade', 'radius'] as const) {
+      assert.equal(loop[key][0], loop[key][loop.n - 1], `${id} mismatched ${key}`);
+    }
+    const a = pointAt(loop, loop.length - 0.1), b = pointAt(loop, 0.1);
+    const jump = Math.hypot(a.x - b.x, a.z - b.z, a.ele - b.ele);
+    assert.ok(jump > 0.1 && jump < 0.23, `${id} moved ${jump} m in 20 cm`);
+    assert.ok(Math.cos(a.heading - b.heading) > 0.9998, `${id} snapped across the line`);
+  }
+});
 
 await t('the clock makes up a long gap in short steps', () => {
   const steps: number[] = [];

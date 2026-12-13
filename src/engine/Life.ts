@@ -11,6 +11,7 @@ import { loadModel } from './Landmarks.ts';
 import type { Biome } from './biome.ts';
 import { type LookKind, accessoryMaterial, dogGeometry, leashGeometry, pedicabGeometry, Person, PersonKit, strollerGeometry, surfboardGeometry, taxiSignGeometry, towelGeometry } from './People.ts';
 import { parkBenches, type BenchSpot } from './Props.ts';
+import { ASPHALT_LIFT } from './Road.ts';
 import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
@@ -456,7 +457,7 @@ export class Life extends WorldGroup {
    */
   private async buildStreet(route: Route, index: RouteIndex, osm: OsmWorld, r: () => number) {
     const [kit, hatch, van, moto, bus] = await Promise.all([
-      PersonKit.load(), loadModel('car-hatchback.glb'), loadModel('car-van.glb'), loadModel('motorbike.glb'), loadModel('bus.glb'),
+      PersonKit.forPark(), loadModel('car-hatchback.glb'), loadModel('car-van.glb'), loadModel('motorbike.glb'), loadModel('bus.glb'),
     ]);
     const acc = accessoryMaterial();
     const clear = this.halfWidth + 2.2;
@@ -811,7 +812,7 @@ export class Life extends WorldGroup {
    * Who stands where is dealt out from the rider's position (jog, gather, sit), so no two starts show the same scene.
    */
   private async buildPark(route: Route, index: RouteIndex, osm: OsmWorld, r: () => number) {
-    const kit = await PersonKit.load();
+    const kit = PersonKit.forPark();
     const acc = accessoryMaterial();
     const person = (run: boolean, sc = 0.93 + r() * 0.12) => kit.rigged(kit.look(run ? 'run' : 'walk', r), sc, run ? 'run' : 'walk');
     const DOGS: [string, string][] = [['#b8864b', '#5a3b1c'], ['#1c1b1b', '#0d0d0d'], ['#e6dfd0', '#a89b84'], ['#6b4a2f', '#2d1d10'], ['#9a9a96', '#4d4d4a']];
@@ -945,7 +946,7 @@ export class Life extends WorldGroup {
   private async buildSuburb(index: RouteIndex, osm: OsmWorld, r: () => number) {
     const route = this.route!;
     const [hatch, van, moto, bus, kit] = await Promise.all([
-      loadModel('car-hatchback.glb'), loadModel('car-van.glb'), loadModel('motorbike.glb'), loadModel('bus.glb'), PersonKit.load(),
+      loadModel('car-hatchback.glb'), loadModel('car-van.glb'), loadModel('motorbike.glb'), loadModel('bus.glb'), PersonKit.forPark(),
     ]);
     const acc = accessoryMaterial();
     for (let i = 0; i < 6; i++) this.cars.push(tinted(hatch, ['car-hatchback_body'], SYD_CARS[i % SYD_CARS.length]));
@@ -1457,7 +1458,7 @@ export class Life extends WorldGroup {
       const side = -j.lateral * riderDir;
       j.phase += dt * j.speed * (j.run ? 3.0 : 4.2);
       j.obj.position.set(
-        p.x + Math.cos(p.heading) * side, p.ele + 0.02 + Math.abs(Math.sin(j.phase)) * (j.run ? 0.05 : 0.025),
+        p.x + Math.cos(p.heading) * side, p.ele + ASPHALT_LIFT + Math.abs(Math.sin(j.phase)) * (j.run ? 0.05 : 0.025),
         p.z + Math.sin(p.heading) * side,
       );
       const fx = Math.sin(p.heading) * j.dir, fz = -Math.cos(p.heading) * j.dir;
@@ -1566,7 +1567,7 @@ export class Life extends WorldGroup {
       c.phase += dt * c.speed * 2.2;
       // keeps to the right of its own direction, like the cyclists
       const h = p.heading + (riderDir < 0 ? Math.PI : 0);
-      c.obj.position.set(p.x + Math.cos(h) * c.lateral, p.ele + 0.02, p.z + Math.sin(h) * c.lateral);
+      c.obj.position.set(p.x + Math.cos(h) * c.lateral, p.ele + ASPHALT_LIFT, p.z + Math.sin(h) * c.lateral);
       c.obj.rotation.set(0, -h, 0);
       c.obj.visible = true;
       c.rider.pedal(c.phase);
@@ -1795,7 +1796,7 @@ export class Life extends WorldGroup {
         continue;
       }
       const h = p.heading + (c.dir < 0 ? Math.PI : 0);
-      c.obj.position.set(p.x + Math.cos(h) * c.lateral * this.keep, p.ele + 0.02, p.z + Math.sin(h) * c.lateral * this.keep);
+      c.obj.position.set(p.x + Math.cos(h) * c.lateral * this.keep, p.ele + ASPHALT_LIFT, p.z + Math.sin(h) * c.lateral * this.keep);
       c.obj.rotation.set(-Math.atan(g / 100), Math.PI - h, 0, 'YXZ');
       c.obj.update(dt, v, c.climbing ? 82 : 0, c.climbing ? 0.7 : 0.15, g);
     }
@@ -1857,7 +1858,7 @@ export class Life extends WorldGroup {
         continue;
       }
       const h = p.heading + (c.dir < 0 ? Math.PI : 0);
-      c.obj.position.set(p.x + Math.cos(h) * c.lateral, p.ele + 0.02, p.z + Math.sin(h) * c.lateral);
+      c.obj.position.set(p.x + Math.cos(h) * c.lateral, p.ele + ASPHALT_LIFT, p.z + Math.sin(h) * c.lateral);
       c.obj.rotation.set(-Math.atan(g / 100), Math.PI - h, 0, 'YXZ');
       c.obj.update(dt, v, 80, c.climbing ? 0.4 : 0.7, g);
     }

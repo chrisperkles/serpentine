@@ -547,3 +547,62 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   hardly any detail. Fix: it carries the bank texture's clumps and a little straw, and a patchy gravel seam (verge mask,
   noise threshold, 0.4 weight) breaks the edge. The mask is 4.5 m wide and blurred, so a real narrow ditch line needs
   geometry or a distance field, not this mask. Not done.
+
+## Central Park, 2026-12-13
+
+- **Grass briefly covered the drive at launch.** A parent tile waits for all four children. Its distant
+  children can fall outside the nearby request count. Check visible mesh resolution within 85 m before
+  starting the park ride, keeping the existing 30 s timeout (`Terrain.visit`, `Engine.loadWorld`).
+- **Midtown disappeared above the frame.** At 8.2 km the drone aimed down into the canopy. Look farther
+  up, move back and widen the view for this route's drone only. Reset zoom on the next shot (`CameraRig`).
+- **The trees looked alike from above.** Fork heights and the lighting normal followed one envelope.
+  Stagger the forks, introduce hanging and upright shoots, blend normals by cluster and render the two
+  extra variations into the distant atlas too (`treeModels`, `Vegetation`). Reduce the full geometry range.
+- **The verge looked like a rough meadow with soil discs.** Lower the grass and break up the canopy mask.
+  Put the leaves and bicycle stencil in road UVs to follow the kerb without depth fighting
+  (`GroundCover`, `terrainMaterial`, `Road`, `parkDrive`).
+- **Small park buildings read as warehouses.** Give the low park walls their own surface flag for
+  arched windows and add a fascia. Use larger-scale shading for distant apartment bays (`Buildings`).
+- **Walkers had square shoulders and heads.** Build a park body from tapered elliptical rings with the
+  existing rig pivots and keep rings exactly at elbows and knees for the pose cuts (`People`, `Life`).
+- **Wheels sank into the asphalt.** The route line is below the mesh surface. The road, cyclists
+  and people on the drive now use the same `ASPHALT_LIFT`. Check the side view with both tyres
+  visible, including the contact shadows. The chase camera can hide a 4 cm mismatch.
+- **The skyline had twin towers on the wrong blocks.** Carry the OSM ID through parsing, including
+  building parts and multipolygons. Check each paired crown against the actual avenue frontage.
+  The longest footprint edge sometimes belongs to the courtyard.
+- **Windows crossed corners.** Measure each wall from one end and fit a whole number of bays.
+  A projection from the world origin alone cannot account for where a wall stops.
+
+## Ride collection, December 2026
+
+- **Chase shots on steep roads aimed below the bend.** The look target used the rider's elevation.
+  Take the next road sample's position and elevation, and restore normal lens zoom on leaving
+  the city drone view (`CameraRig`).
+- **The distant valley briefly appeared walled off.** A coarse terrain parent waits for all four
+  children. Give the siblings the parent's queue distance and count them together while the
+  parent overlaps the near area (`Terrain`). Compare again after streaming settles.
+- **Entrances floated over hillside foundations.** Check ground at the wall midpoint before drawing
+  an entrance. Give timber upper storeys window bays as well (`Buildings`).
+- **Village streets had meadow tufts and rural posts between front doors.** Derive yards from mapped
+  footprints, then use the same built-up mask for paving, ground cover and post placement
+  (`Engine`, `terrainMaterial`, `GroundCover`, `Roadside`).
+- **Uniform yellow masses stood out at bicycle height.** Use layers of leaf cards over trellises
+  with independently tinted bark. Check planted rows from both the road and the air. Parcel edges
+  determine the rows, while a second distance test protects bends (`bake-fields.py`, `Plantings`,
+  `treeModels`).
+- **One sun position and palette flattened differences between regions.** Choose haze and skylight
+  by region and put the Sydney midday sun in the north. Keep the rider's selected time, including
+  dusk and inversion (`atmosphere`).
+
+## Closed circuits, December 2026
+
+- **The cyclist lurched on every Central Park lap.** The source trace closed, but resampling
+  every 4 m left the last vertex 3.95 m short and the end heading about 15° off. Distribute
+  the remainder across closed traces. Smooth across the join and use wrapped neighbours for
+  grade, heading and bend radius. Keep the existing 9,796 m lap distance. Check both ends of
+  the asphalt and sample 10 cm each side of the line (`geo/route.ts`, `scripts/test-session.ts`).
+- **Check displacement alongside frame times.** At 9 m/s the original rider moved 4.62 m in
+  a single 24.6 ms frame. The chase camera sampled the same gap again 5.15 m later. A replay
+  after the fix showed continuous motion at the line. Splitting park furniture into smaller
+  groups saved triangles without improving measured frame times, so keep the original grouping.

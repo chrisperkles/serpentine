@@ -103,3 +103,8 @@ Baseline 2026-10-12: houses whose footprint reached the asphalt removed in St. W
 First review 2026-10-12 (`research/wolfgangsee/review-2026-10-12.md`): REJECT, mean 2.88, no blockers. Worst findings: blotchy blue-grey ground under the turnaround, pale verge smears, slab-like old-town blocks, church not legible (it got its tower the same day), near-white lake, no autumn colour, no boats.
 
 Round 3, 2026-10-12: the lake reflects the far shore at low angles (was a pale white sheet); tufts lit like the turf; shade less teal. The blue-grey ground under the end loop is the town in the aerial photo (no OSM water there).
+
+See the [Austrian field source and bake notes](../../public/fields/README.md) for map coverage and estimates.
+
+**2026-12-13** · Lakeshore haze, grass tint and mapped hedges and tree rows.
+Chase comparison at 16.20 km (morning). Independent visual review pending.

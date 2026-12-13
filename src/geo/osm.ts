@@ -15,6 +15,7 @@ export interface Polygon {
 export type RoofShape = 'flat' | 'gabled' | 'hipped' | 'half-hipped' | 'skillion' | 'pyramidal';
 
 export interface Building {
+  osmId?: number;
   ring: Float32Array;
   height: number;
   roof: RoofShape;
@@ -473,6 +474,7 @@ export function parseOsm(route: Route, elements: OsmElement[]): OsmWorld {
       const roofHeight = parseFloat(t['roof:height'] ?? '');
       for (const poly of polygonsFrom(route, el)) {
         buildings.push({
+          osmId: el.id,
           ring: poly.outer, height: buildingHeight(t), roof: rs === 'pyramidal' || rs === 'dome' || rs === 'onion' ? 'pyramidal' : 'flat',
           kind: t['building:part'], part: true, minHeight: Number.isFinite(minHeight) && minHeight > 0 ? minHeight : undefined,
           roofHeight: Number.isFinite(roofHeight) ? roofHeight : undefined, material: t['building:material'],
@@ -484,6 +486,7 @@ export function parseOsm(route: Route, elements: OsmElement[]): OsmWorld {
       // multipolygon buildings (courtyard blocks, museums): the outer rings
       for (const poly of polygonsFrom(route, el)) {
         buildings.push({
+          osmId: el.id,
           ring: poly.outer, height: buildingHeight(t), roof: 'flat', kind: t.building, material: t['building:material'],
           wallColour: t['building:colour'], roofColour: t['roof:colour'], name: t.name,
           roofTag: t['roof:shape'], roofMaterial: t['roof:material'], heightTagged: Number.isFinite(parseFloat(t.height ?? '')),
@@ -510,6 +513,7 @@ export function parseOsm(route: Route, elements: OsmElement[]): OsmWorld {
       const tiny = !t.height && !Number.isFinite(levels) && ringArea(ring) < 40;
       const shed = tiny && t.building === 'yes' && !t.name;
       buildings.push({
+        osmId: el.id,
         ring, height: tiny ? 3.2 : buildingHeight(t), roof, kind: shed ? 'shed' : t.building,
         levels: Number.isFinite(levels) ? levels : undefined,
         wallColour: t['building:colour'], roofColour: t['roof:colour'], name: t.name, explicitRoof: !!roofTag,

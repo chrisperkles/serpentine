@@ -9,6 +9,7 @@ import { patchMaterial } from './atmosphere.ts';
 import { broadleafGeometry, preserveCoverage, REGIONS, treeAtlas } from './treeModels.ts';
 import { loadModel } from './Landmarks.ts';
 import { ALPINE, type Biome } from './biome.ts';
+import { Plantings, type Fields } from './Plantings.ts';
 import { STREET_LEDGE } from './Road.ts';
 import { PAVING_GLSL } from './groundTextures.ts';
 
@@ -193,6 +194,7 @@ export interface GroundCoverOptions {
   halfWidth: number;
   groundHeight: (x: number, z: number) => number;
   roads?: Line[];
+  fields?: Fields;
   isWater?: (x: number, z: number) => boolean;
   density?: number;
   /** Land cover at a point: 0 none, 1 meadow, 2 built-up, 3 water. */
@@ -206,6 +208,7 @@ export interface GroundCoverOptions {
 
 export class GroundCover extends THREE.Group {
   private o: GroundCoverOptions;
+  private plantings?: Plantings;
   private chunks = new Map<number, Chunk>();
   private grassMat: THREE.MeshLambertMaterial;
   private flowerMat: THREE.MeshLambertMaterial;
@@ -236,6 +239,7 @@ export class GroundCover extends THREE.Group {
   constructor(o: GroundCoverOptions) {
     super();
     this.o = { density: 1, ...o };
+    if (o.fields) this.plantings = new Plantings(o.fields, o.route, o.index, CHUNK, o.halfWidth);
     this.biome = o.biome ?? ALPINE;
     const B0 = this.biome;
     this.bankLife = !!B0.banks && !B0.lawn && !B0.streets && !B0.suburb && !B0.karst;
@@ -467,7 +471,10 @@ export class GroundCover extends THREE.Group {
           // above a bare top only a few plants hold between the stones
           const bare = B.bareAbove === undefined ? 0 : Math.min(1, Math.max(0, (groundHeight(x, z) - B.bareAbove + 60) / 140)) * 0.9;
           if (((this.o.screeAt?.(x, z) ?? 0) > 0.5 || r() < bare) && d > halfWidth + 1.2) {
-            if (r() < 0.012 * B.rockDensity) {
+            if (r() < 0.065 * B.rockDensity) {
+              const sy = groundHeight(x, z);
+              if (Number.isFinite(sy)) stones.push(x, sy - 0.05, z, 0.13 + r() ** 2 * 0.39, r() * 6.28, 0);
+            } else if (r() < 0.014 * B.rockDensity) {
               const by = groundHeight(x, z);
               if (Number.isFinite(by)) rocks.push(x, by - 0.12, z, 0.3 + r() * 0.8, r() * 6.28, 0);
             }
@@ -512,6 +519,7 @@ export class GroundCover extends THREE.Group {
           // city street: pavement and cobbles; grass only on the lawns of parks (and the odd verge strip)
           if (B.streets && (cover !== 1 || r() < 0.4)) continue;
           // built-up: pavements and lawns rather than long grass
+          if (cover === 2 && (B.buildings === 'danube' || B.buildings === 'seewinkel')) continue;
           if (cover === 2 && (d > halfWidth + 2.2 ? r() < 0.75 : r() < 0.45)) continue;
           const y = groundHeight(x, z);
           if (!Number.isFinite(y)) continue;
@@ -573,6 +581,10 @@ export class GroundCover extends THREE.Group {
             grass.push(x, y - 0.03, z, v, r() * 6.28, 0);
             continue;
           }
+          if (alpine > 0.18 && r() < alpine * 0.095) {
+            stones.push(x, y - 0.055, z, 0.16 + r() ** 2 * 0.53, r() * 6.28, 0);
+            continue;
+          }
           if (alpine > 0.4 && r() < alpine * 0.008) rocks.push(x, y - 0.1, z, 0.3 + r() * 0.9, r() * 6.28, 0);
           // patchy meadow mask
           const patch = Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2.0) * Math.cos(z * 0.09 + x * 0.03);
@@ -587,7 +599,7 @@ export class GroundCover extends THREE.Group {
           const sc = (verge ? 0.3 + r() * 0.22 : short ? 0.5 + r() * 0.35 : 0.7 + r() * 0.6) - alpine * 0.2;
           // October: only a few late flowers left
           const target = r() < 0.025 + (1 - alpine) * 0.015 ? flowers : grass;
-          target.push(x, y, z, sc, r() * 6.28, alpine);
+          target.push(x, y, z, B.carFree ? sc * 0.31 : sc, r() * 6.28, alpine);
         }
       }
     }
@@ -627,11 +639,11 @@ export class GroundCover extends THREE.Group {
         // flag -1: a bank tuft, a shade darker than the meadow tufts it grows among
         const alpine = Math.max(flag, 0);
         q.setFromAxisAngle(up, rot);
-        if (turf && cityLawn) {
-          // no two clumps alike: width, height and lean vary, some are mirrored; a stamped row of one tuft reads as fake
+        if (turf) {
+          // Vary blade height and lean independently of the size of the clump.
           const h1 = (rot * 7.31) % 1, h2 = (rot * 13.17 + 0.37) % 1, h3 = (rot * 29.9 + 0.71) % 1;
           q.multiply(tiltQ.setFromAxisAngle(tiltAxis.set(Math.cos(rot * 5.0), 0, Math.sin(rot * 5.0)), (h3 - 0.5) * 0.5));
-          m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sc * (0.6 + 0.9 * h1) * (h2 < 0.5 ? -1 : 1), sc * tall * (0.45 + 0.85 * h2), sc * (0.6 + 0.9 * h3)));
+          m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sc * (0.6 + 0.9 * h1), sc * tall * (0.45 + 0.85 * h2), sc * (0.6 + 0.9 * h3)));
         } else m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sc, sc * tall, sc));
         mesh.setMatrixAt(k, m);
         if (tint && alpine === 1 && this.biome.shrubTint) {
@@ -659,6 +671,13 @@ export class GroundCover extends THREE.Group {
     add(this.rock, this.rockMat, rocks, 1, true, false);
     add(this.stone, this.stoneMat, stones, 1, true, false);
     if (this.fern && this.fernMat) add(this.fern, this.fernMat, ferns, 1, false, false);
+    if (this.plantings) {
+      const field = this.plantings.build(ci, groundHeight, (x, z) => !this.onOtherRoad(x, z) && !isWater?.(x, z));
+      for (const mesh of field) {
+        this.add(mesh);
+        meshes.push(mesh);
+      }
+    }
     this.chunks.set(ci, { index: ci, meshes, paths: this.buildPaths(ci) });
   }
 
@@ -777,6 +796,7 @@ export class GroundCover extends THREE.Group {
       chunk.paths?.geometry.dispose();
     }
     this.chunks.clear();
+    this.plantings?.dispose();
     this.pathMat?.dispose();
     this.tuft.dispose();
     this.flowerTuft.dispose();

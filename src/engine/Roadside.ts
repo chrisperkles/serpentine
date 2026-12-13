@@ -38,6 +38,7 @@ export class Roadside extends WorldGroup {
     osmBarriers: Barrier[] = [],
     /** Stretches [from, to] (m) where road cuts are faced with masonry (scenes/<id>.json "cutWalls"). */
     cutWallSpans: [number, number][] = [],
+    builtUp?: (x: number, z: number) => boolean,
   ) {
     super();
     const runs = this.findRailRuns(route, halfWidth, groundAt, biome, osmBarriers, cutWallSpans);
@@ -59,7 +60,7 @@ export class Roadside extends WorldGroup {
     // masonry cut walls where the road's walls are stone (the Mallorcan roads, not the Alpine ones)
     const cutWalls = this.cutRuns.filter((r) => typeAt(Math.round((r.a + r.b) / 2)) === 'stonewall');
     if (cutWalls.length) this.add(this.cutWalls(route, halfWidth, cutWalls, groundAt));
-    if (biome.posts === 'at') this.add(this.posts(route, halfWidth, runs, groundAt));
+    if (biome.posts === 'at') this.add(this.posts(route, halfWidth, runs, groundAt, builtUp));
     const chevrons = this.chevrons(route, halfWidth, groundAt);
     if (chevrons) this.add(chevrons);
   }
@@ -383,7 +384,7 @@ export class Roadside extends WorldGroup {
   }
 
   /** Leitpflöcke every 50 m (25 m in bends) where there is no guard rail. */
-  private posts(route: Route, hw: number, runs: Run[], groundAt: (x: number, z: number) => number): THREE.InstancedMesh {
+  private posts(route: Route, hw: number, runs: Run[], groundAt: (x: number, z: number) => number, builtUp?: (x: number, z: number) => boolean): THREE.InstancedMesh {
     const white = new THREE.Color(0.93, 0.93, 0.91);
     const black = new THREE.Color(0.03, 0.03, 0.03);
     // reflector colours are HDR-ish so they catch the light like retroreflectors
@@ -413,6 +414,7 @@ export class Roadside extends WorldGroup {
         const off = hw + 0.75;
         const x = route.x[i] + Math.cos(h) * off * side;
         const z = route.z[i] + Math.sin(h) * off * side;
+        if (builtUp?.(x, z)) continue;
         const g = groundAt(x, z);
         const y = Number.isFinite(g) ? Math.min(g, route.ele[i]) : route.ele[i];
         // right-side posts show red to us; left-side posts are turned around (white to us, red to oncoming)

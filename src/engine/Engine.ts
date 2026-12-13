@@ -14,11 +14,13 @@ import { lonLatToWorld } from '../geo/mercator.ts';
 import { ESRI, sourcesFor } from '../geo/imagery.ts';
 import { loadOsmElements, parseOsm, type OsmWorld, type Polygon } from '../geo/osm.ts';
 import { pointAt, RouteIndex, type Route, type RoutePoint } from '../geo/route.ts';
-import { applyTime, atmo, clearTunnels, TIMES } from './atmosphere.ts';
+import { rideLight, applyTime, atmo, clearTunnels, TIMES } from './atmosphere.ts';
 import { Buildings } from './Buildings.ts';
 import { CameraRig, type CameraMode } from './CameraRig.ts';
 import { Rider, type RiderStyle } from './Rider.ts';
-import { Road } from './Road.ts';
+import { dayOfYear } from './season.ts';
+import { fieldCover, loadFields, type Fields } from './Plantings.ts';
+import { ASPHALT_LIFT, Road } from './Road.ts';
 import { Sky } from './Sky.ts';
 import { Terrain } from './Terrain.ts';
 import { TerrainShadow } from './TerrainShadow.ts';
@@ -302,7 +304,8 @@ export class Engine {
 
   setTime(id: string) {
     this.timeId = id;
-    const t = TIMES.find((x) => x.id === id) ?? TIMES[0];
+    const preset = TIMES.find((x) => x.id === id) ?? TIMES[0];
+    const t = rideLight(preset, this.world?.route.id);
     applyTime(t);
     this.updateEnvironment();
     // valley-fog inversions sit a fixed height above the valley floor of the route
@@ -360,7 +363,7 @@ export class Engine {
       roadSink: biome.lawn || biome.streets || biome.suburb ? 1.1 : 0.45,
     });
     const road = new Road(route, halfWidth, biome);
-    const rider = new Rider(style);
+    const rider = new Rider({ ...style, player: true });
     const ghost = new Rider({ ...style, ghost: true });
     ghost.visible = false;
     this.scene.add(terrain, road, rider, ghost);
@@ -405,9 +408,10 @@ export class Engine {
       }
       // the rendered ground (road cuts and fills included): trees and houses must stand on it
       const heightAt = (x: number, z: number) => terrain.groundHeight(x, z);
-      const [elements, baked] = await Promise.all([
+      const [elements, baked, fields] = await Promise.all([
         loadOsmElements(route, CORRIDOR, (done, total) => (decorStage = `OpenStreetMap ${done + 1} of ${total}`)),
         loadBakedTrees(route.id, frame),
+        loadFields(route.id),
         Promise.all(jobs),
       ]);
       if (this.world !== world) return;
@@ -419,26 +423,31 @@ export class Engine {
       const fixes = (sceneDef?.osmTags ?? {}) as Record<string, Record<string, string>>;
       for (const e of elements) if (fixes[e.id]) e.tags = { ...e.tags, ...fixes[e.id] };
       const osm: OsmWorld = parseOsm(route, elements);
+      if (fields) fieldCover(route, osm, fields);
+      this.buildWaterMask(route, osm, baked);
       if (route.category !== 'city') {
         world.roadside = new Roadside(
           route, halfWidth, (x, z) => terrain.groundHeight(x, z), biome,
           (sceneDef?.barriers as BarrierSpan[] | undefined) ?? [], osm.barriers,
           (sceneDef?.cutWalls as [number, number][] | undefined) ?? [],
+          (x, z) => this.coverAt(x, z) === 2,
         );
         this.scene.add(world.roadside);
         world.signs = new Signs(route, halfWidth, (x, z) => terrain.groundHeight(x, z), biome);
         this.scene.add(world.signs);
       }
-      this.buildWaterMask(route, osm, baked);
       if (this.world !== world) return;
-      this.addCover(world, osm);
+      this.addCover(world, osm, fields);
       decorStage = 'Growing forests';
       await new Promise((r) => setTimeout(r, 0));
+      const leafEdges = !biome.evergreen && !biome.carFree && dayOfYear() >= 270 ? new Float32Array(route.n * 2) : undefined;
       const trees = new Vegetation(route, index, osm, {
+        leafEdges,
         corridor: baked ? 550 : CORRIDOR, spacing: 6.5, roadHalfWidth: halfWidth, heightAt, baked, renderer: this.renderer, biome,
         rawHeightAt: (x, z) => terrain.heightAt(x, z),
       });
       if (this.world !== world) return;
+      if (leafEdges) road.setLeafEdges(leafEdges);
       world.trees = trees;
       this.scene.add(trees);
       void world.props
@@ -474,7 +483,8 @@ export class Engine {
           detail: decorStage === 'done' ? `${terrain.visibleTiles} tiles` : decorStage,
           fraction: Math.min(0.97, 0.1 + waited / 20),
         });
-        const terrainReady = (pending === 0 && terrain.visibleTiles > 8 && waited > 1) || waited > 30;
+        const driveReady = !terrain.coarseAtCamera;
+        const terrainReady = (driveReady && pending === 0 && terrain.visibleTiles > 8 && waited > 1) || waited > 30;
         if (terrainReady) resolve();
         else setTimeout(check, 200);
       };
@@ -487,9 +497,10 @@ export class Engine {
 
   private waterMask: { data: Uint8ClampedArray; x0: number; z0: number; res: number; w: number; h: number } | null = null;
 
-  private addCover(world: World, osm: OsmWorld | null) {
+  private addCover(world: World, osm: OsmWorld | null, fields?: Fields) {
     const mask = this.waterMask;
     const cover = new GroundCover({
+      fields,
       biome: this.biome,
       route: world.route,
       index: world.index,
@@ -530,7 +541,7 @@ export class Engine {
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, cw, ch);
-    const pathOf = (polys: Polygon[]) => {
+    const pathOf = (polys: Pick<Polygon, 'outer' | 'holes'>[]) => {
       const path = new Path2D();
       const ring = (r: Float32Array) => {
         for (let i = 0; i < r.length; i += 2) {
@@ -556,6 +567,15 @@ export class Engine {
     if (this.biome.streets) ctx.fill(pathOf(osm.parks), 'evenodd');
     ctx.fillStyle = '#0000ff';
     ctx.fill(pathOf(osm.cover.filter((c) => c.cls === 'built').map((c) => c.poly)), 'evenodd');
+    if (this.biome.buildings === 'danube' || this.biome.buildings === 'seewinkel') {
+      // Small village yards often fall outside the mapped residential area.
+      const yards = pathOf(osm.buildings.map(({ ring }) => ({ outer: ring, holes: [] })));
+      ctx.lineWidth = 14 / res;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0000ff';
+      ctx.stroke(yards);
+      ctx.fill(yards, 'evenodd');
+    }
     ctx.globalCompositeOperation = 'source-over';
     // water wins over everything
     ctx.fillStyle = '#ff0000';
@@ -905,7 +925,7 @@ export class Engine {
   private placeRider(r: Rider, s: number, dir: 1 | -1, route: Route, lateral = this.lateral) {
     const p = pointAt(route, s, tmp);
     const h = p.heading + (dir < 0 ? Math.PI : 0);
-    r.position.set(p.x + Math.cos(h) * lateral, p.ele + 0.02, p.z + Math.sin(h) * lateral);
+    r.position.set(p.x + Math.cos(h) * lateral, p.ele + ASPHALT_LIFT, p.z + Math.sin(h) * lateral);
     r.rotation.set(-Math.atan((p.grade * dir) / 100), Math.PI - h, 0, 'YXZ');
   }
 
@@ -942,6 +962,8 @@ export class Engine {
     if (w) {
       const { route } = w;
       this.placeRider(w.rider, this.riderS, this.riderDir, route);
+      const yaw = w.rider.rotation.y;
+      w.road.bikeContact.set(w.rider.position.x, w.rider.position.z, Math.sin(yaw), Math.cos(yaw));
       w.rider.update(dt, this.riderSpeed, this.riderCadence, this.riderEffort, pointAt(route, this.riderS, tmp).grade * this.riderDir);
       if (this.ghostS !== null) {
         w.ghost.visible = true;

@@ -36,7 +36,9 @@ export function broadleafTint(day: number, elevation: number, rand: number, out:
   // about one tree in seven is a maple, cherry or rowan: those turn red instead of gold
   const red = (rand * 7.31) % 1 < 0.15;
   if (red && p > 0.4) out.lerp(RED, Math.min(1, (p - 0.4) * 1.6));
-  return out.multiplyScalar(0.86 + rand * 0.24);
+  // Later crowns retain some gold even after the first trees have gone russet.
+  if (p > 0.6 && !red) out.lerp(YELLOW, Math.sin(rand * 91) ** 4 * Math.min(0.78, (p - 0.6) * 1.4));
+  return out.multiplyScalar(0.95 + rand * 0.32);
 }
 
 /** Spruce stays dark green; larch (some of the conifers) turns gold in October. */

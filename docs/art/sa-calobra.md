@@ -109,3 +109,6 @@ moved the ground by more than 1.5 m (the floating conifer at 9.6 km, crowns over
 mean 2.75 (ground 2→3, nothing dropped). Open: sea in the H5/H6 frames (a framing question: the sea lies north,
 the shots look south), vegetation density on 0.3–4.5 km (canopy survey data), the oversize chevrons in the loop,
 an overhead knot shot (the drone camera stays low there).
+
+**2026-12-13** · Morning limestone, pine foliage and terrain streaming across the valley.
+Chase comparison at 5.42 km (morning). Independent visual review pending.

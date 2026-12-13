@@ -108,3 +108,6 @@ Second pass 2026-11-21 (`r3-sydney`), not reviewed yet:
 | Coogee beachfront | 7.0 to 7.2 | chase at 7.05 |
 | Centennial Park (figs, gums, picnics) | 10.5 to 13.0 | chase at 11.0 and 13.5 |
 | Oxford Street, Bondi Junction | 13.3 to 15.0 | chase at 14.8 shows terraces and a bus; the shop strip itself was not checked |
+
+**2026-12-13** · Northern midday sun, street life and suburban shading.
+Chase comparison at 11.20 km (noon). Independent visual review pending.

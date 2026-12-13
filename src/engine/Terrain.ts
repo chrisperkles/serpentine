@@ -148,6 +148,8 @@ export class Terrain extends THREE.Group {
   /** Number of tiles currently loading or queued near the camera. */
   pendingNear = 0;
   visibleTiles = 0;
+  /** A parent can still cover the drive while waiting on a distant sibling outside pendingNear. */
+  coarseAtCamera = false;
 
   constructor(opts: TerrainOptions) {
     super();
@@ -189,6 +191,7 @@ export class Terrain extends THREE.Group {
     this.queue.length = 0;
     this.pendingNear = 0;
     this.visibleTiles = 0;
+    this.coarseAtCamera = false;
     const p = camera.position;
     for (const r of this.roots) this.visit(r, p);
     this.queue.sort((a, b) => a.d - b.d);
@@ -225,14 +228,17 @@ export class Terrain extends THREE.Group {
         return;
       }
       for (const c of node.children) {
-        if (c.state === EMPTY) this.queue.push({ node: c, d: c.distanceTo(cam) });
-        if (c.state !== READY && c.distanceTo(cam) < 3000) this.pendingNear++;
+        // The entire sibling set blocks this parent. A far sibling can leave a coarse
+        // skirt across a nearby valley even after all the individually near tiles load.
+        if (c.state === EMPTY) this.queue.push({ node: c, d });
+        if (d < 3000 && c.state !== READY && c.state !== FAILED) this.pendingNear++;
       }
     } else if (node.children) {
       for (const c of node.children) this.disposeNode(c);
       node.children = null;
     }
     if (node.mesh) {
+      if (node.z < MAX_Z && d < 85) this.coarseAtCamera = true;
       node.mesh.visible = true;
       this.visibleTiles++;
     }

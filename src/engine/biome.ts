@@ -50,7 +50,7 @@ export interface Biome {
   /** false: no centre line at all (narrow mountain roads painted only at the edges). */
   centreLine?: boolean;
   /** House style (Buildings.ts): Salzburg Flachgau, Mallorca, French ski resort, Provence, Manhattan. */
-  buildings: 'flachgau' | 'mallorca' | 'savoie' | 'provence' | 'manhattan' | 'sydney' | 'vienna';
+  buildings: 'flachgau' | 'danube' | 'seewinkel' | 'mallorca' | 'savoie' | 'provence' | 'manhattan' | 'sydney' | 'vienna';
   /** A park drive closed to cars (Central Park): no traffic; people on foot and more cyclists instead. */
   carFree?: boolean;
   /** City routes: low cast-iron park lamp posts instead of street lights. */

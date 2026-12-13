@@ -22,6 +22,55 @@ export interface TimeOfDay {
   fogAbove?: number;
 }
 
+/** Low raking sunlight on the drives, with a cooler sky to separate distant masonry from the trees. */
+export function parkLight(t: TimeOfDay): TimeOfDay {
+  if (t.id === 'morning') return {
+    ...t, sunElevation: 19, sunAzimuth: 108, sunIntensity: 4.1, sun: [1, 0.79, 0.54],
+    zenith: [0.034, 0.16, 0.37], horizon: [1, 0.81, 0.63],
+    ambientSky: [0.65, 0.76, 0.94], ambientGround: [0.46, 0.35, 0.24], haze: 0.000145, cloudCover: 0.38,
+  };
+  if (t.id === 'golden') return {
+    ...t, sunIntensity: 4.4, sunElevation: 13, sun: [1, 0.64, 0.34],
+    horizon: [1, 0.61, 0.37], zenith: [0.065, 0.17, 0.34], haze: 0.00018,
+    ambientSky: [0.57, 0.63, 0.82], ambientGround: [0.45, 0.32, 0.22],
+  };
+  if (t.id === 'noon') return { ...t, sunIntensity: 3.8, haze: 0.000096, cloudCover: 0.35 };
+  return t;
+}
+
+/** Keep the selected time of day. Warm the low sun separately from the skylight in shade. */
+export function rideLight(t: TimeOfDay, route?: string): TimeOfDay {
+  if (route === 'central-park') return parkLight(t);
+  if (!route || t.id === 'inversion' || t.id === 'dusk') return t;
+  const morning = t.id === 'morning', noon = t.id === 'noon';
+  const base: TimeOfDay = {
+    ...t, sunIntensity: noon ? 3.65 : morning ? 3.95 : 4.12,
+    sun: noon ? [1, 0.95, 0.84] : morning ? [1, 0.79, 0.57] : [1, 0.64, 0.36],
+    zenith: noon ? [0.024, 0.155, 0.43] : [0.037, 0.156, 0.36],
+    horizon: noon ? [0.65, 0.77, 0.9] : morning ? [0.96, 0.81, 0.67] : [1, 0.62, 0.39],
+    ambientSky: [0.65, 0.75, 0.93], ambientGround: [0.43, 0.345, 0.25],
+  };
+  switch (route) {
+    case 'sydney':
+      return { ...base, sunElevation: noon ? 61 : morning ? 25 : 13, sunAzimuth: noon ? 355 : morning ? 102 : 251,
+        haze: 0.000071, cloudCover: 0.27, ambientGround: [0.5, 0.41, 0.31] };
+    case 'vienna-ring':
+      return { ...base, haze: 0.000108, sunElevation: morning ? 23 : t.sunElevation, ambientIntensity: 1.48 };
+    case 'formentor': case 'sa-calobra':
+      return { ...base, haze: noon ? 0.000037 : 0.000056, sunElevation: noon ? 46 : morning ? 23 : 12,
+        ambientGround: [0.54, 0.445, 0.33], cloudCover: 0.24 };
+    case 'wolfgangsee': case 'wachau': case 'neusiedler-see':
+      return { ...base, haze: (morning ? 0.000089 : 0.000063) * (route === 'wolfgangsee' ? 1.12 : 1),
+        sunElevation: noon ? 36 : morning ? 20 : 13, ambientIntensity: 1.37 };
+    case 'gaisberg': case 'kitzbueheler-horn':
+      return { ...base, sunElevation: morning ? 23 : t.sunElevation, haze: 0.000059, ambientIntensity: 1.45 };
+    case 'ventoux': case 'alpe-dhuez': case 'grossglockner': case 'stelvio':
+      return { ...base, sunElevation: morning ? 25 : t.sunElevation, haze: 0.000048,
+        ambientGround: [0.395, 0.356, 0.32], cloudCover: 0.31 };
+    default: return t;
+  }
+}
+
 export const TIMES: TimeOfDay[] = [
   {
     id: 'morning', label: 'Morning', sunElevation: 16, sunAzimuth: 115,

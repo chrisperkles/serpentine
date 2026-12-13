@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { patchMaterial } from './atmosphere.ts';
+import { playerFinish } from './riderFinish.ts';
 import { loadModel } from './Landmarks.ts';
 
 const WHEEL_R = 0.34;
@@ -18,6 +19,7 @@ export interface RiderStyle {
   accent: string;
   bike: string;
   ghost?: boolean;
+  player?: boolean;
 }
 
 function std(color: THREE.ColorRepresentation, rough = 0.6, metal = 0) {
@@ -46,7 +48,11 @@ class Limb {
     this.mesh.position.copy(a).add(b).multiplyScalar(0.5);
     const d = b.clone().sub(a);
     this.mesh.scale.set(1, d.length() / this.len, 1);
-    this.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    // Keep the outside of the knee facing out as the leg passes through vertical.
+    const y = d.normalize();
+    const z = new THREE.Vector3(1, 0, 0).cross(y).normalize();
+    const x = y.clone().cross(z);
+    this.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
   }
 }
 
@@ -68,6 +74,7 @@ export class Rider extends THREE.Group {
   private torso: THREE.Group;
   private arms: { upper: Limb; fore: Limb; side: number }[] = [];
   private crankAngle = 0;
+  private breath = 0;
   private wheelAngle = 0;
   private body = new THREE.Group();
   private bike!: THREE.Group;
@@ -229,20 +236,21 @@ export class Rider extends THREE.Group {
     if (!p) return;
     const ghostMat = ghost ? new THREE.MeshBasicMaterial({ color: 0x7ff5ff, transparent: true, opacity: 0.28, depthWrite: false }) : null;
     const tints: Record<string, string> = { jersey: p.style.kit, accent: p.style.accent, bike_frame: p.style.bike };
-    const matCache = new Map<THREE.Material, THREE.Material>();
-    const mat = (m: THREE.Material): THREE.Material => {
+    const matCache = new Map<string, THREE.Material>();
+    const mat = (m: THREE.Material, part: string): THREE.Material => {
       if (ghostMat) return ghostMat;
-      let out = matCache.get(m);
+      const key = m.uuid + (part === 'torso' ? ':torso' : '');
+      let out = matCache.get(key);
       if (!out) {
-        out = m;
+        out = p.style.player ? playerFinish(m as THREE.MeshStandardMaterial, part, p.style) ?? m : m;
         const tint = tints[m.name];
-        if (tint) {
+        if (tint && out === m) {
           const c = m.clone() as THREE.MeshStandardMaterial;
-          c.color.set(tint).convertSRGBToLinear();
+          c.color.set(tint);
           patchMaterial(c, { key: `rider:${m.name}` });
           out = c;
         }
-        matCache.set(m, out);
+        matCache.set(key, out);
       }
       return out;
     };
@@ -258,7 +266,7 @@ export class Rider extends THREE.Group {
       o.traverse((c) => {
         const m = c as THREE.Mesh;
         if (!m.isMesh) return;
-        m.material = Array.isArray(m.material) ? m.material.map(mat) : mat(m.material);
+        m.material = Array.isArray(m.material) ? m.material.map(v => mat(v, name)) : mat(m.material, name);
         m.castShadow = !ghost;
         m.receiveShadow = !ghost;
       });
@@ -304,9 +312,25 @@ export class Rider extends THREE.Group {
       holder.add(g);
       g.scale.set(side, 1, 1);
     };
+    // The limb lofts end in open rings. Round the inside of each joint through deep flexion.
+    let skinMaterial: THREE.Material | undefined;
+    part('thigh').traverse(o => {
+      const material = (o as THREE.Mesh).material;
+      if (!Array.isArray(material) && material?.name === 'skin') skinMaterial = material;
+    });
+    const joint = (limb: Limb, radius: number) => {
+      if (!p.style.player) return;
+      const mat = skinMaterial;
+      if (!mat) return;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 10), mat);
+      cap.position.y = limb.len / 2;
+      cap.castShadow = cap.receiveShadow = true;
+      limb.mesh.add(cap);
+    };
     for (const l of this.legs) {
       swapLimb(l.thigh, 'thigh', l.side);
       swapLimb(l.shin, 'shin', l.side);
+      joint(l.thigh, 0.053);
       l.foot.geometry.dispose();
       l.foot.geometry = new THREE.BufferGeometry();
       const shoe = cloneOf('shoe');
@@ -316,6 +340,7 @@ export class Rider extends THREE.Group {
     for (const a of this.arms) {
       swapLimb(a.upper, 'upperarm', a.side);
       swapLimb(a.fore, 'forearm', a.side);
+      joint(a.upper, 0.038);
     }
   }
 
@@ -365,7 +390,9 @@ export class Rider extends THREE.Group {
       THREE.MathUtils.lerp(HIP_Y, 1.065, st) - st * 0.022 * Math.abs(push),
       THREE.MathUtils.lerp(HIP_Z, -0.11, st),
     );
-    const shoulder = new THREE.Vector3(st * 0.02 * push, THREE.MathUtils.lerp(1.36, 1.34, st), THREE.MathUtils.lerp(0.14, 0.29, st));
+    this.breath += dt * (1.6 + Math.min(effort, 2) * 1.8);
+    const lift = Math.sin(this.breath) * 0.006 * Math.min(1.5, effort + 0.25);
+    const shoulder = new THREE.Vector3(st * 0.02 * push, THREE.MathUtils.lerp(1.345, 1.34, st) + lift, THREE.MathUtils.lerp(0.14, 0.29, st));
     // torso group: authored for the seated pose; rotate about the seated hip into the current pose
     const hip0 = new THREE.Vector3(0, HIP_Y, HIP_Z);
     const sh0 = new THREE.Vector3(0, 1.36, 0.14);
@@ -375,22 +402,25 @@ export class Rider extends THREE.Group {
     this.torso.quaternion.copy(q);
     this.torso.position.copy(hip).sub(hip0.clone().applyQuaternion(q));
 
+    // The head stays steadier than the shoulders, with a small dip under load.
+    if (this.parts) this.parts.head.rotation.set(-0.055 + lift * 2, 0, -seatedRock * 0.75);
     for (const leg of this.legs) {
       const a = this.crankAngle + (leg.side > 0 ? 0 : Math.PI);
       const pedalB = new THREE.Vector3(0.12 * leg.side, BB.y + Math.cos(a) * CRANK, BB.z + Math.sin(a) * CRANK);
       const pedal = pedalB.clone().applyMatrix4(bikeM);
       const legHip = new THREE.Vector3(0.1 * leg.side, -0.03, 0.02).applyQuaternion(q).add(hip);
-      const ankle = pedal.clone().add(new THREE.Vector3(0, 0.07, -0.03));
+      // The cleat sits on the pedal. Rotate the ankle about it, then solve the knee.
+      leg.foot.rotation.set(0.12 - Math.sin(a) * 0.15 + st * 0.12, 0, this.bike.rotation.z, 'ZXY');
+      leg.foot.position.copy(pedal).add(new THREE.Vector3(0, 0.029, -0.022).applyQuaternion(leg.foot.quaternion));
+      const ankle = leg.foot.position.clone().add(new THREE.Vector3(0, 0.055, -0.04).applyQuaternion(leg.foot.quaternion));
       const knee = twoBone(legHip, ankle, THIGH, SHIN, new THREE.Vector3(0.04 * leg.side, 0.3, 1));
       leg.thigh.set(legHip, knee);
       leg.shin.set(knee, ankle);
-      leg.foot.position.copy(pedal).add(new THREE.Vector3(0, 0.035, 0.02));
-      leg.foot.rotation.set(-0.15 + Math.sin(a) * 0.2 - st * 0.12, 0, this.bike.rotation.z);
     }
     for (const arm of this.arms) {
       const sh = new THREE.Vector3(0.19 * arm.side, 1.34, 0.12).sub(hip0).applyQuaternion(q).add(hip);
       // seated: tops/hoods; standing: hands forward on the hoods, gripping the rocking bike
-      const handB = new THREE.Vector3(0.2 * arm.side, THREE.MathUtils.lerp(0.99, 0.97, st), THREE.MathUtils.lerp(0.53, 0.545, st));
+      const handB = new THREE.Vector3(0.2 * arm.side, 0.962, 0.548);
       const hand = handB.applyMatrix4(bikeM);
       const elbow = twoBone(sh, hand, 0.29, 0.29, new THREE.Vector3(0.6 * arm.side, -0.3 - st * 0.2, -0.6));
       arm.upper.set(sh, elbow);

@@ -81,3 +81,6 @@ needed before any score counts as final. No photos, Street View or Maps were use
 ## Status
 
 First pass 2026-11-21 on branch `city-vienna`, not reviewed yet (no `serpentine-reviewer` run, no board).
+
+**2026-12-13** · Street trees, walkers, masonry and the skyline camera.
+Chase comparison at 2.82 km (morning). Independent visual review pending.

@@ -145,3 +145,6 @@ and rounded field stones up to 60 degrees, lifted shade, a patchy gravel seam on
 foot of banks, saplings read as mossy blobs, no wire mesh or retaining walls on the freshest cuts, banks repeat their
 tuft pattern; the lidar and the 10 m global tiles differ by 0.3 to 1 m where the baked area ends (skirts hide it, no crack seen).
 
+
+**2026-12-13** · Morning shade, forest edges and leaves along the verge.
+Chase comparison at 6.02 km (morning). Independent visual review pending.

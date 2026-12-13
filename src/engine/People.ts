@@ -326,7 +326,64 @@ export class Person extends THREE.Group {
   }
 }
 
+// The same pivots as the walking rig, with elliptical sections for shoulders, waist, calves and shoes.
+// Keep a ring at each hinge so the existing sleeve, shorts and knee cuts meet cleanly.
+function parkBody(): Raw {
+  const shape = (x: number, rings: [number, number, number, number?][], sides = 8) => {
+    const pos: number[] = [], idx: number[] = [];
+    for (const [j, [y, w, d, z = 0]] of rings.entries()) {
+      for (let k = 0; k < sides; k++) {
+        const a = k * 2 * Math.PI / sides;
+        pos.push(x + w * Math.cos(a), y, z + d * Math.sin(a));
+        if (j === 0) continue;
+        const i = j * sides + k, next = j * sides + (k + 1) % sides;
+        idx.push(i - sides, i, next, i - sides, next, next - sides);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g.toNonIndexed();
+  };
+  const leg = (s: number) => shape(s * 0.1, [
+    [0.05, 0.04, 0.04], [0.14, 0.038, 0.045], [0.34, 0.061, 0.073, 0.013], [KNEE, 0.058, 0.064],
+    [0.64, 0.078, 0.087], [0.83, 0.1, 0.119], [0.94, 0.104, 0.125], [1.035, 0.087, 0.093],
+  ]);
+  const shoe = (s: number) => shape(s * 0.1, [
+    [0, 0, 0, -0.05], [0.013, 0.061, 0.148, -0.061], [0.065, 0.06, 0.141, -0.06],
+    [0.112, 0.05, 0.074, -0.008], [0.115, 0, 0],
+  ]);
+  const arm = (s: number) => shape(s * SHOULDER_X, [
+    [0.92, 0.031, 0.031], [1.09, 0.048, 0.054], [ELBOW, 0.045, 0.051],
+    [1.29, 0.057, 0.062], [1.395, 0.068, 0.082], [1.45, 0.05, 0.051], [1.471, 0, 0],
+  ]);
+  const hand = (s: number) => new THREE.SphereGeometry(1, 7, 5).scale(0.038, 0.066, 0.044).translate(s * SHOULDER_X, 0.882, 0);
+  return {
+    torso: shape(0, [
+      [0.93, 0, 0], [0.947, 0.194, 0.136], [1.05, 0.18, 0.123], [1.14, 0.161, 0.107],
+      [1.32, 0.2, 0.131, -0.012], [1.416, 0.239, 0.109], [1.46, 0.188, 0.096], [1.495, 0.052, 0.048],
+    ], 12),
+    head: shape(0, [
+      [1.45, 0.066, 0.065], [1.555, 0.063, 0.06], [1.57, 0.066, 0.09, -0.039],
+      [1.65, 0.095, 0.108, -0.021], [1.725, 0.093, 0.107, -0.012], [1.777, 0.068, 0.072], [1.79, 0, 0],
+    ], 10),
+    hair: shape(0, [[1.612, 0.078, 0.056, 0.048], [1.703, 0.103, 0.123, -0.009], [1.774, 0.091, 0.098], [1.81, 0, 0]], 10),
+    pack: new THREE.SphereGeometry(1, 8, 6).scale(0.148, 0.21, 0.084).translate(0, 1.26, 0.15),
+    armL: arm(-1), armR: arm(1), handL: hand(-1), handR: hand(1),
+    pantsL: leg(-1), pantsR: leg(1), bootL: shoe(-1), bootR: shoe(1),
+  };
+}
+
 export class PersonKit {
+  private park = false;
+
+  static forPark() {
+    const kit = new PersonKit(parkBody());
+    kit.park = true;
+    return kit;
+  }
+
   private raw: Raw;
   private looks: Look[] = [];
   private byKind: Record<LookKind, number[]> = { run: [], walk: [], city: [], beach: [] };
@@ -392,7 +449,14 @@ export class PersonKit {
       const hair = (g: THREE.BufferGeometry) => parts.push(paint(g, lk.hair));
       const hat = (g: THREE.BufferGeometry) => parts.push(paint(g, lk.hat));
       if (lk.style !== 'bald') parts.push(paint(r.hair, lk.hair));
-      if (lk.style === 'long') {
+      if (this.park && lk.style === 'long') {
+        hair(new THREE.SphereGeometry(1, 9, 6).scale(0.112, 0.164, 0.079).translate(0, 1.611, 0.071));
+      } else if (this.park && lk.style === 'pony') {
+        hair(new THREE.SphereGeometry(1, 7, 5).scale(0.041, 0.122, 0.039).rotateX(-0.4).translate(0, 1.63, 0.14));
+      } else if (this.park && lk.style === 'cap') {
+        hat(new THREE.SphereGeometry(1, 10, 5).scale(0.112, 0.084, 0.132).translate(0, 1.745, -0.011));
+        hat(new THREE.SphereGeometry(1, 9, 4).scale(0.092, 0.012, 0.084).translate(0, 1.724, -0.127));
+      } else if (lk.style === 'long') {
         hair(box(0.215, 0.32, 0.05, 0, 1.6, 0.095));
         hair(box(0.03, 0.2, 0.12, 0.1, 1.63, 0.01));
         hair(box(0.03, 0.2, 0.12, -0.1, 1.63, 0.01));
@@ -433,7 +497,7 @@ export class PersonKit {
       const long = lk.sleeve === 'long';
       const lower = [paint(fore, long ? lk.top : lk.skin), paint(side < 0 ? r.handL : r.handR, lk.skin)];
       const lowerBent = bendAt(mergeGeometries(lower)!, ELBOW, bend);
-      const joint = paint(new THREE.SphereGeometry(0.05, 6, 4).translate(side * 0.24, ELBOW, 0), long ? lk.top : lk.skin);
+      const joint = paint(new THREE.SphereGeometry(0.05, 6, 4).translate(side * (this.park ? SHOULDER_X : 0.24), ELBOW, 0), long ? lk.top : lk.skin);
       return mergeGeometries([...up, lowerBent, joint])!.translate(-side * SHOULDER_X, -SHOULDER_Y, 0);
     });
   }

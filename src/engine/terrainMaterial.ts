@@ -52,6 +52,7 @@ export const terrainUniforms = {
   /** Vegetated cut banks (biome.banks, Alpine lowland): earth, moss and root detail for steep ground near the road. */
   uBankTex: { value: blank as THREE.Texture },
   uBanks: { value: 0 },
+  uVillage: { value: 0 },
   uGrLawn: { value: new THREE.Vector3(0.16, 0.25, 0.07) },
   uGrLeaf: { value: new THREE.Vector3(0.36, 0.17, 0.04) },
   uGrPave: { value: new THREE.Vector3(0.26, 0.255, 0.24) },
@@ -92,6 +93,7 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uStreet.value = b.streets ? 1 : 0;
   const city = !!(b.lawn || b.streets || b.suburb);
   terrainUniforms.uCity.value = city ? 1 : 0;
+  terrainUniforms.uVillage.value = b.buildings === 'danube' || b.buildings === 'seewinkel' ? 1 : 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
   terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney
@@ -99,11 +101,11 @@ export function setTerrainBiome(b: Biome) {
     ? { lawn: [0.2, 0.235, 0.07], leaf: [0.3, 0.21, 0.08], pave: [0.4, 0.385, 0.35] }
     : b.streets
       ? { lawn: [0.12, 0.18, 0.06], leaf: [0.38, 0.19, 0.05], pave: [0.33, 0.29, 0.23] }
-      : { lawn: [0.125, 0.18, 0.058], leaf: [0.38, 0.17, 0.04], pave: [0.2, 0.2, 0.19] };
+      : { lawn: [0.094, 0.152, 0.052], leaf: [0.38, 0.17, 0.04], pave: [0.2, 0.2, 0.19] };
   terrainUniforms.uGrLawn.value.set(...(gr.lawn as [number, number, number]));
   terrainUniforms.uGrLeaf.value.set(...(gr.leaf as [number, number, number]));
   terrainUniforms.uGrPave.value.set(...(gr.pave as [number, number, number]));
-  if (b.karst > 0 && !cliffTex) {
+  if ((b.karst > 0 || !city) && !cliffTex) {
     const load = (f: string, srgb: boolean) => {
       const t = new THREE.TextureLoader().load(f);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -113,7 +115,7 @@ export function setTerrainBiome(b: Biome) {
     };
     cliffTex = { c: markShared(load('/textures/med/cliff.jpg', true)), n: markShared(load('/textures/med/cliff_nor.jpg', false)) };
   }
-  terrainUniforms.uCliffTex.value = b.karst > 0 && cliffTex ? cliffTex.c : blank;
+  terrainUniforms.uCliffTex.value = !city && cliffTex ? cliffTex.c : blank;
   terrainUniforms.uCliffNor.value = b.karst > 0 && cliffTex ? cliffTex.n : blank;
 }
 
@@ -178,6 +180,7 @@ uniform float uCityKind;
 uniform sampler2D uLawnTex;
 uniform sampler2D uBankTex;
 uniform float uBanks;
+uniform float uVillage;
 uniform vec3 uGrLawn;
 uniform vec3 uGrLeaf;
 uniform vec3 uGrPave;
@@ -393,13 +396,19 @@ float tBump = 0.0;
   // rock faces and cuts near the road: photographed fractured limestone, ochre to grey
   float cliffNear = 1.0 - smoothstep(35.0, 110.0, camD);
   // rock only on steep faces; ~50° banks above road cuts stay garrigue
-  float cliffW = uKarst * smoothstep(uCliffSlope.x, uCliffSlope.y, slope) * (1.0 - smoothstep(900.0, 1600.0, camD)) * mix(0.75, 1.0, cliffNear);
+  // Reserve the inland scan for exposed stone and steep high cuts. Snow and turf keep their colour.
+  float high = uBanks * smoothstep(1430.0, 1960.0, q.y);
+  float exposed = max(scree, high * smoothstep(0.13, 0.39, slope)) * uBanks * (1.0 - wSnow);
+  float cliffW = max(exposed * 0.67, uKarst * smoothstep(uCliffSlope.x * 0.65, uCliffSlope.y * 0.87, slope)) * (1.0 - smoothstep(900.0, 1600.0, camD)) * mix(0.75, 1.0, cliffNear);
   if (cliffW > 0.001) {
     vec3 cw = pow(abs(wn), vec3(5.0));
     cw /= cw.x + cw.y + cw.z;
     // near: rock detail at 5.5 m per repeat; far: the same scan as cliff banding at 40 m
-    float sc = mix(1.0 / 40.0, 1.0 / 5.5, cliffNear);
+    float sc = 1.0 / 6.5;
     vec3 cc = texture2D(uCliffTex, q.zy * sc).rgb * cw.x + texture2D(uCliffTex, q.xz * sc).rgb * cw.y + texture2D(uCliffTex, q.xy * sc).rgb * cw.z;
+    // Crossfade two fixed scales. Varying UV scale with camera distance made rock swim during a ride.
+    vec3 outcrop = texture2D(uCliffTex, q.zy / 38.0).rgb * cw.x + texture2D(uCliffTex, q.xz / 38.0).rgb * cw.y + texture2D(uCliffTex, q.xy / 38.0).rgb * cw.z;
+    cc = mix(outcrop, cc, cliffNear * 0.81);
     float cl = dot(cc, vec3(0.3, 0.55, 0.15));
     // mostly grey limestone; ochre where the noise says the face is freshly broken. Grey Tramuntana
     // rock (low uRockOchre) is paler and calmer than the scan: lift it and flatten its streaks
@@ -408,6 +417,8 @@ float tBump = 0.0;
     // fresh road cuts: warm ochre limestone in horizontal beds
     float bed = 0.86 + 0.14 * sin(q.y * 4.2 + tNoise(q.xz * 0.3) * 3.0) + 0.06 * sin(q.y * 11.0);
     vec3 rockC = mix(greyRock, cc * 1.12, 0.15 + (0.4 + 0.4 * ochre) * uRockOchre) * bed;
+    vec3 slate = mix(vec3(0.19, 0.195, 0.205), vec3(0.42, 0.39, 0.35), tNoise(p * 0.08 + q.y * 0.09));
+    rockC = mix(rockC, slate * (0.53 + 1.22 * cl) * bed, uBanks);
     base = mix(base, rockC, cliffW);
     tBump = mix(tBump, (cl - 0.45) * 4.0 * cliffNear, cliffW);
     tDetail = mix(tDetail, 1.0, cliffW); // the scan carries its own detail
@@ -448,6 +459,19 @@ float tBump = 0.0;
     vec3 stone = base * min(1.0, uStoneLum / max(sL, 1e-3)) * uStoneTint;
     stone *= 0.78 + 0.3 * tNoise(p * 0.09) + 0.14 * (tNoise(p * 0.7) - 0.5);
     base = mix(base, stone, scree * (1.0 - uKarst));
+  }
+  // Exposed passes: fine fans of scree breaking up the bleached summer aerial imagery.
+  if (high > 0.0 || exposed > 0.0) {
+    float ledges = tNoise(q.xz * 0.084 + vec2(q.y * 0.17, -q.y * 0.03));
+    float highW = high * (1.0 - wSnow) * (1.0 - canopy);
+    float ochre = smoothstep(0.31, 0.72, ledges) * wGrass;
+    vec3 turf = mix(vec3(0.26, 0.231, 0.171), vec3(0.34, 0.31, 0.167), ochre);
+    float lum = dot(base, vec3(0.3, 0.55, 0.15));
+    vec3 talus = mix(turf, vec3(0.28, 0.267, 0.246), max(scree, wRock));
+    base = mix(base, talus * clamp(lum * 3.2, 0.24, 1.28), highW * 0.63);
+    float gravelW = max(exposed, highW * 0.45) * near;
+    base *= 1.0 + gravelW * (0.31 * (gv - 1.0) + 0.32 * (ledges - 0.5));
+    tBump += (gv - 1.0) * 0.26 * gravelW;
   }
   // suburbs: the photo of built-up land is a patchwork of roofs, shadows and tarmac in odd pastels; calm it to
   // a warm olive-grey that reads as nature strip and garden from the road
@@ -512,6 +536,13 @@ float tBump = 0.0;
       vec3 lit = mix(vec3(0.15, 0.105, 0.06), vec3(0.23, 0.15, 0.07), tNoise(pr * 1.3)) * (0.75 + 0.5 * tNoise(pr * 4.1));
       float lf = smoothstep(0.62, 0.72, tNoise(pr * 11.0 + 2.0)) * (1.0 - smoothstep(8.0, 40.0, camD));
       lit = mix(lit, uGrLeaf * (0.8 + 0.4 * tNoise(pr * 23.0)), lf * 0.5);
+      if (uCityKind < 0.5) {
+        // Thin, uneven turf beneath open-grown trees, without a solid disc of dirt at each trunk.
+        float breaks = smoothstep(0.26, 0.8, 0.48 * m2 + 0.32 * m1 + 0.2 * gt2);
+        soilW *= 0.12 + 0.57 * breaks;
+        lc *= (0.79 + 0.42 * m3) * (1.0 - 0.22 * canopy);
+        lc = mix(lc, vec3(0.56, 0.21, 0.023), lf * canopy * breaks * 0.7);
+      }
       lc = mix(lc, lit, soilW);
       // paved: dark asphalt where the photo is dark; slabs (Vienna) or pale concrete and pavers elsewhere
       vec2 sid = vec2(0.0);
@@ -556,6 +587,16 @@ float tBump = 0.0;
         tDetail = mix(tDetail, 1.0, sstW * cws);
       }
     }
+  }
+  if (uVillage > 0.5) {
+    // Pale stone aprons along the village street, fading back into the garden.
+    float yard = smoothstep(0.35, 0.85, land.b) * verge * (1.0 - smoothstep(70.0, 170.0, camD));
+    vec2 block;
+    float seam = gJoint(p, vec2(0.48, 0.32), 0.013, gPix(p), block);
+    float grain = texture2D(uGravelTex, p * 1.3).r * 2.0;
+    vec3 stone = vec3(0.33, 0.30, 0.25) * (0.73 + 0.2 * grain + 0.14 * gHash(block)) * (1.0 - 0.38 * seam);
+    base = mix(base, stone, yard);
+    tDetail = mix(tDetail, 1.0, yard);
   }
   tc = base * tDetail;
 
@@ -634,6 +675,11 @@ float tBump = 0.0;
   vec3 shore = mix(vec3(0.045, 0.075, 0.07), atmoSky(normalize(vec3(r.x, 0.03, r.z))), 0.3);
   refl = mix(mix(shore, refl, smoothstep(0.1, 0.5, r.y)), refl, uPhotoSea);
   float glint = pow(max(dot(r, uSunDir), 0.0), 380.0) * mix(18.0, 9.0, uPhotoSea) + pow(max(dot(r, uSunDir), 0.0), 40.0) * mix(0.4, 0.15, uPhotoSea);
+  // A soft broken sun path on sheltered water. Long low ripples run across the wind.
+  float ripple = tNoise(wp * vec2(0.36, 2.4) + vec2(t * 0.08, t * 0.29));
+  float sheltered = 1.0 - uPhotoSea;
+  deep += vec3(0.007, 0.05, 0.056) * sheltered * (0.7 + 0.5 * ripple);
+  glint += sheltered * a2 * smoothstep(0.57, 0.83, ripple) * pow(max(dot(r, uSunDir), 0.0), 72.) * 1.2;
   vec3 water = mix(deep, refl, fres) + uSunColor * glint;
   if (uPhotoSea > 0.5) {
     // far out: converge to the open-sea plane's shading (Ocean.ts) so the hand-over is invisible

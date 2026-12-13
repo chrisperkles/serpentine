@@ -89,6 +89,37 @@ if (uv.y > 0.25 && uv.y < 0.5 && uv.x < 0.5) vColor.xyz /= max(instanceColor.xyz
   return mat;
 }
 
+// Apply after patchMaterial and preserveCoverage. Foliage and bark share one atlas.
+export function lightFoliage(mat: THREE.MeshLambertMaterial, smoothCrown: boolean) {
+  mat.alphaToCoverage = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    prev.call(mat, shader, renderer);
+    // Keep the crown-wide normals on both sides of each card.
+    if (smoothCrown) shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif',
+    );
+    // Transmitted sunlight shows through leaves facing away from the sun, never through wood.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      if (vMapUv.x < 0.5 && vMapUv.y < 0.5) {
+        // Fine bark fissures running up the branch, fading before the grooves alias.
+        vec2 v = vMapUv * vec2(154., 27.);
+        float close = 1.0 - smoothstep(0.18, 0.63, fwidth(v.x));
+        float ridge = atmoNoise(v + vec2(atmoNoise(v * 0.3) * 2., 0.));
+        outgoingLight *= mix(1.0, 0.49 + 0.92 * ridge, close);
+      }
+      if (vMapUv.y > 0.5) {
+        float through = max(0.0, dot(normalize(vAtmoWorld - cameraPosition), uSunDir));
+        float rim = through * through * through;
+        float foliage = vMapUv.x > 0.5 ? 1.0 : 0.45;
+        outgoingLight += diffuseColor.rgb * uSunColor * foliage * (0.13 + 1.18 * rim)
+          * smoothstep(0.0, 0.22, uSunDir.y);
+      }
+      #include <opaque_fragment>`);
+  };
+}
+
 class Builder {
   pos: number[] = [];
   nor: number[] = [];
@@ -199,6 +230,35 @@ class Builder {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** One repeat of a planted row, along local X. The stake and vine arms keep their own bark tint. */
+export function rowGeometry(kind: 'vine' | 'reeds' | 'hedge', length: number) {
+  const b = new Builder(), r = rng(414);
+  const vine = kind === 'vine', reed = kind === 'reeds';
+  const point = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
+  if (vine) {
+    b.limb(point(0, -0.22), point(0, 1.81), 0.044, 0.039, 5, REGIONS.barkLight, 0.44, 1.1);
+    b.limb(point(-0.2, -0.18), point(-0.06, 0.86), 0.051, 0.028, 4, REGIONS.barkDark, 0.56, 1);
+    for (const sign of [-1, 1]) {
+      b.limb(point(-0.06, 0.86), point(sign * length * 0.5, 0.92), 0.025, 0.011, 3, REGIONS.barkDark, 0.72, 0.9);
+    }
+  }
+  const count = reed ? 12 : 26;
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.4, w = 0.31 + r() * 0.18;
+    const h = reed ? 0.58 + r() * 0.46 : vine ? 0.42 : 0.59;
+    const x = (i / count - 0.5) * length * 0.97;
+    const y = reed ? h - 0.08 : (vine ? 1.09 : 0.73) + (r() - 0.5) * (vine ? 0.55 : 0.86);
+    const c = point(x, y, Math.sin(a) * (reed ? 1.3 : vine ? 0.18 : 0.34));
+    const dx = point(w * Math.cos(a), 0, w * Math.sin(a));
+    const dy = point(r() * 0.22, h, (r() - 0.5) * 0.4);
+    const n = dx.clone().cross(dy).normalize().addScaledVector(UP, 0.64).normalize();
+    const light = 0.76 + 0.4 * r();
+    b.quad([c.clone().sub(dx).sub(dy), c.clone().add(dx).sub(dy), c.clone().add(dx).add(dy), c.clone().sub(dx).add(dy)],
+      [n, n, n, n], reed ? REGIONS.grass : REGIONS.leaves, [0.39, 0.52, light, light], i % 2 === 0);
+  }
+  return b.build();
+}
 
 /** Norway spruce, height 1, crown radius ~0.24 at the crown base. */
 export function spruceGeometry(seed = 1, crownBase = 0.35): THREE.BufferGeometry {
@@ -429,7 +489,12 @@ export function broadleafGeometry(seed = 2, crownBase = 0.4, width = 1): THREE.B
     const reach = 0.4 + r() * 0.5;
     const from = new THREE.Vector3(0, crownBase + ry * (0.15 + r() * 0.45), 0);
     const to = new THREE.Vector3(Math.cos(a) * rx * reach, cy + ry * (-0.1 + r() * 0.75), Math.sin(a) * rx * reach);
-    b.limb(from, to, 0.009, 0.004, 5, REGIONS.barkLight, 0.4, 0.55);
+    const elbow = from.clone().lerp(to, 0.52);
+    elbow.y -= 0.035;
+    b.limb(from, elbow, 0.011, 0.007, 5, REGIONS.barkLight, 0.4, 0.51);
+    b.limb(elbow, to, 0.007, 0.003, 4, REGIONS.barkLight, 0.51, 0.6);
+    const fork = to.clone().add(new THREE.Vector3(-0.09 * Math.sin(a), -0.07, 0.09 * Math.cos(a)));
+    b.limb(elbow, fork, 0.0045, 0.001, 3, REGIONS.barkLight, 0.52, 0.6);
     clumps.push({ c: to, r: rx * (0.32 + r() * 0.22) });
   }
   clumps.push({ c: new THREE.Vector3((r() - 0.5) * rx * 0.3, top - ry * 0.3, (r() - 0.5) * rx * 0.3), r: rx * 0.4 });
@@ -503,10 +568,12 @@ const PARK: Record<ParkSpecies, ParkShape> = {
  * pointing out of the crown), shaded with smooth crown-wide normals; trunks flare at the base.
  * Plane bark is mottled cream and olive, elm and oak bark dark grey-brown.
  */
-export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1): THREE.BufferGeometry {
+export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1, openPark = false): THREE.BufferGeometry {
   const P = PARK[species];
   const b = new Builder();
   const r = rng(seed);
+  // Separate stream so bark and crown variation stay stable when a twig is added.
+  const detail = rng(seed * 71);
   const reg = species === 'plane' ? REGIONS.barkLight : REGIONS.barkDark;
   // bark colour per ring and segment; the texture alone is too saturated (dark) or too plain
   const patch = (i: number, k: number) => {
@@ -520,14 +587,15 @@ export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1): THR
       const c: RGB = n > 0.55 ? [4.0, 3.5, 2.6] : n > 0.25 ? [2.3, 2.15, 1.5] : [1.3, 1.25, 0.95];
       return [c[0] * shade, c[1] * shade, c[2] * shade];
     }
-    const v = (0.85 + n * 0.3) * shade;
+    const v = (0.85 + n * 0.3) * shade * (openPark ? 1.35 : 1);
     return species === 'elm' ? [0.62 * v, 0.55 * v, 0.5 * v] : [0.55 * v, 0.5 * v, 0.46 * v];
   };
-  const seg = 8;
+  const seg = openPark ? 11 : 8;
   const flare = [2.0, 1.45, 1.15, 1.0, 0.97, 0.95, 0.93, 0.92];
   const nT = flare.length;
   const trunkPts: THREE.Vector3[] = [];
-  const lean = new THREE.Vector3((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.03);
+  const drift = openPark ? 0.115 : 0.03;
+  const lean = new THREE.Vector3((r() - 0.5) * drift, 0, (r() - 0.5) * drift);
   const trunkRad: number[] = [];
   for (let i = 0; i < nT; i++) {
     const t = i / (nT - 1);
@@ -537,6 +605,15 @@ export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1): THR
   }
   b.tube(trunkPts, trunkRad, seg, reg, barkTint(species === 'plane' ? 0.9 : 0.8));
   const top0 = trunkPts[nT - 1].clone();
+  if (openPark) {
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.257 + detail() * 0.65;
+      const foot = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      const root = foot.clone().multiplyScalar(0.029).setY(0.019);
+      const toe = foot.multiplyScalar(0.06 + detail() * 0.04).setY(-0.006);
+      b.tube([trunkPts[3], root, toe], [0.012, 0.014, 0.002], 4, reg, barkTint(0.72));
+    }
+  }
 
   // shading: ellipsoid normals round the whole crown, lit alike from either face of a card
   const rxc = P.reach + P.clusterR;
@@ -550,8 +627,9 @@ export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1): THR
     const ao = (0.45 + 0.55 * Math.min(1, len)) * (0.72 + 0.28 * Math.min(1, Math.max(0, 0.5 + 0.5 * e.y)));
     return { n, ao };
   };
-  const cluster = (c: THREE.Vector3, R: number) => {
-    for (let q = 0; q < P.cards; q++) {
+  const cluster = (c: THREE.Vector3, R: number, cards = P.cards) => {
+    const warmth = openPark ? (detail() - 0.5) * 0.55 : 0;
+    for (let q = 0; q < cards; q++) {
       const u = r() * 2 - 1;
       const a = r() * Math.PI * 2;
       const sq = Math.sqrt(1 - u * u);
@@ -567,7 +645,12 @@ export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1): THR
       const e2 = t1.clone().multiplyScalar(-Math.sin(spin)).addScaledVector(t2, Math.cos(spin)).multiplyScalar(s);
       const p = [ctr.clone().sub(e1).sub(e2), ctr.clone().add(e1).sub(e2), ctr.clone().add(e1).add(e2), ctr.clone().sub(e1).add(e2)];
       const sh = p.map(shadeAt);
-      b.quadC(p, sh.map((x) => x.n), REGIONS.leaves, sh.map((x) => [x.ao, x.ao, x.ao] as RGB), q % 2 === 0);
+      // Give each spray its own light and colour as well as the crown's overall shading.
+      if (openPark) sh.forEach((x, i) => {
+        x.n.lerp(p[i].clone().sub(c).normalize(), 0.42).normalize();
+        x.ao *= 1.04 + 0.32 * x.n.y;
+      });
+      b.quadC(p, sh.map((x) => x.n), REGIONS.leaves, sh.map(({ ao }) => [ao * (1 + warmth), ao * (1 - 0.55 * warmth), ao] as RGB), q % 2 === 0);
     }
   };
 
@@ -578,13 +661,34 @@ export function parkTreeGeometry(species: ParkSpecies, seed = 1, width = 1): THR
     const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     const side = new THREE.Vector3(-out.z, 0, out.x);
     const reach = P.reach * (0.8 + r() * 0.3);
-    const rise = 0.9 + r() * 0.2;
-    const pts = P.path.map(([f, dy]) => top0.clone().addScaledVector(out, f * reach).add(new THREE.Vector3(0, dy * rise, 0)));
+    const rise = openPark ? 0.67 + r() * 0.6 : 0.9 + r() * 0.2;
+    const fork = openPark ? top0.clone().lerp(trunkPts[nT - 3], detail() * 0.72) : top0;
+    const pts = P.path.map(([f, dy]) => fork.clone().addScaledVector(out, f * reach).add(new THREE.Vector3(0, dy * rise, 0)));
     // slight sideways meander so limbs are not planar arcs
     pts[2].addScaledVector(side, (r() - 0.5) * 0.06);
+    if (openPark) {
+      pts[1].addScaledVector(side, (detail() - 0.5) * 0.046);
+      pts[1].y *= 0.92 + detail() * 0.15;
+      pts[3].addScaledVector(side, (detail() - 0.5) * 0.085);
+    }
     const lr = P.limbR * (0.85 + r() * 0.3);
     b.tube(pts, [lr * 1.25, lr, lr * 0.62, lr * 0.3], 5, reg, limbTint);
     const end = pts[3];
+    if (openPark) {
+      // A low hanging spray and an upright, forked leader break the umbrella silhouette.
+      const tip = end.clone().addScaledVector(out, 0.035).addScaledVector(side, detail() * 0.1 - 0.05);
+      tip.y -= (species === 'elm' ? 0.09 : 0.04) + detail() * 0.07;
+      const high = pts[2].clone().lerp(end, 0.32).addScaledVector(side, detail() * 0.16 - 0.08);
+      high.y = Math.min(0.9, end.y + 0.09 + detail() * 0.16);
+      b.tube([end, tip], [lr * 0.32, 0.001], 3, reg, limbTint);
+      const joint = pts[2].clone().lerp(high, 0.43).addScaledVector(side, 0.026);
+      b.tube([pts[2], joint, high], [lr * 0.55, lr * 0.37, 0.002], 4, reg, limbTint);
+      const twig = joint.clone().addScaledVector(side, -0.089).addScaledVector(UP, 0.046);
+      b.tube([joint, twig], [lr * 0.27, 0.001], 3, reg, limbTint);
+      cluster(twig, P.clusterR * 0.53, 4);
+      cluster(tip, P.clusterR * 0.58, 5);
+      cluster(high, P.clusterR * 0.85, 6);
+    }
     cluster(end.clone().add(new THREE.Vector3(0, 0.02, 0)), P.clusterR * (0.95 + r() * 0.2));
     cluster(pts[2].clone().add(new THREE.Vector3(side.x * 0.03, 0.05, side.z * 0.03)), P.clusterR * 0.9);
     // two side branches off the outer limb, each ending in a smaller clump

@@ -5,8 +5,12 @@ import type { Route } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { ALPINE, type Biome } from './biome.ts';
 import { markShared, WorldGroup } from './dispose.ts';
+import { dayOfYear } from './season.ts';
+import { parkDriveAtlas, PARK_DRIVE_GLSL } from './parkDrive.ts';
 import { PAVING_GLSL } from './groundTextures.ts';
 
+/** Height of the asphalt surface above the route sample, shared by every rider. */
+export const ASPHALT_LIFT = 0.06;
 const SHOULDER = 0.55;
 
 const TILE = 2.6; // metres per asphalt texture repeat
@@ -45,7 +49,7 @@ function asphaltTextures() {
   return asphalt;
 }
 
-function roadMaterial(halfWidth: number, biome: Biome, turn = false) {
+function roadMaterial(halfWidth: number, biome: Biome, contact: THREE.Vector4, turn = false) {
   // CC0 Poly Haven asphalt_02 scan for colour, cracks and micro relief; markings are procedural
   const tex = asphaltTextures();
   const mat = new THREE.MeshStandardMaterial({
@@ -58,7 +62,13 @@ function roadMaterial(halfWidth: number, biome: Biome, turn = false) {
     // asphalt only picks up a little sky
     envMapIntensity: 0.35,
   });
+  const autumn = !biome.evergreen && !biome.carFree && !turn && dayOfYear() >= 270;
   mat.onBeforeCompile = (shader) => {
+    if (biome.carFree || autumn) {
+      shader.uniforms.uParkDrive = { value: parkDriveAtlas() };
+      shader.uniforms.uLeafFall = { value: THREE.MathUtils.smoothstep(dayOfYear(), 270, 313) };
+    }
+    shader.uniforms.uBikeContact = { value: contact };
     shader.uniforms.uHalf = { value: halfWidth };
     // a zero dash length turns the centre line off (roads without one: scene biomeTweaks "centreLine": false)
     const dash = biome.centreLine === false ? 0 : biome.dash[0];
@@ -77,16 +87,19 @@ function roadMaterial(halfWidth: number, biome: Biome, turn = false) {
     shader.uniforms.uKerbCol = { value: new THREE.Vector3(...(biome.suburb ? [0.42, 0.4, 0.36] : biome.streets ? [0.34, 0.33, 0.31] : [0.36, 0.35, 0.33])) };
     shader.uniforms.uPaveCol = { value: new THREE.Vector3(0.32, 0.29, 0.245) };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nvarying vec2 vRoad;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nattribute float vergeLeaves;\nvarying float vLeaves;\nvarying vec2 vRoad;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv; vLeaves = vergeLeaves;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
+uniform vec4 uBikeContact;
 uniform float uHalf;
 uniform vec2 uDash;
 uniform float uMed;
 uniform float uLane;
+varying float vLeaves;
+${biome.carFree || autumn ? 'uniform sampler2D uParkDrive; uniform float uLeafFall;' : ''}
 uniform float uStreet;
 uniform float uKerb;
 uniform float uOuter;
@@ -177,12 +190,33 @@ float rn(vec2 p) {
     }
     kc *= 1.0 - 0.4 * seam;
     col = mix(col, kc, smoothstep(-0.005, 0.02, d));
+    ${biome.carFree ? PARK_DRIVE_GLSL : ''}
     diffuseColor.rgb = col;
     diffuseColor.a = 1.0 - smoothstep(uOuter - 0.005, uOuter + 0.005, d);
   } else {
   diffuseColor.rgb = col;
   // a narrow strip of gravel then the verge (wide soft fades read as a grey smear)
   diffuseColor.a = 1.0 - smoothstep(uHalf + 0.04, uHalf + 0.22, a);
+  }
+  ${autumn ? `
+  // Leaf drift only at an edge with a corresponding deciduous crown above it.
+  vec2 leafUV = vec2(0.963 + (a - uHalf) * 0.25, along * 0.25 + sign(across) * 0.31);
+  vec2 ldx = dFdx(leafUV), ldy = dFdy(leafUV);
+  if (vLeaves > 0.01 && leafUV.x > 0.52 && leafUV.x < 0.995) {
+    vec4 leaf = textureGrad(uParkDrive, leafUV, ldx, ldy);
+    float drift = smoothstep(0.23, 0.66, rn(vec2(along * 0.45, sign(across) * 4.0)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, leaf.rgb, leaf.a * vLeaves * drift * uLeafFall);
+  }` : ''}
+  // Diffuse contact under the rider and two short patches where the tyres meet the road.
+  // Project in world space so the falloff follows the bike across the lap seam.
+  vec2 rel = vAtmoWorld.xz - uBikeContact.xy;
+  if (dot(rel, rel) < 2.25) {
+    vec2 dir = uBikeContact.zw;
+    vec2 local = vec2(dot(rel, vec2(-dir.y, dir.x)), abs(dot(rel, dir)));
+    vec2 body = local * vec2(2.5, 0.85);
+    vec2 tyre = (local - vec2(0.0, 0.5)) * vec2(10.0, 4.0);
+    diffuseColor.rgb *= 1.0 - 0.28 * (1.0 - smoothstep(0.0, 1.0, dot(body, body)))
+                            - 0.53 * (1.0 - smoothstep(0.0, 1.0, dot(tyre, tyre)));
   }
 }`,
       )
@@ -195,7 +229,7 @@ roughnessFactor = mix(clamp(roughnessFactor * 0.95, 0.55, 1.0), 0.5, gPaint);`,
   mat.transparent = true;
   mat.depthWrite = true;
   // turnarounds overlap the route's end: a little more bias so they always draw on top of it
-  return patchMaterial(mat, { key: `road${turn ? '-turn' : ''}:${biome.id}`, depthBias: turn ? 0.018 : 0.012 });
+  return patchMaterial(mat, { key: `road${turn ? '-turn' : ''}:${biome.id}${biome.carFree ? ':park' : autumn ? ':fall' : ''}`, depthBias: turn ? 0.018 : 0.012 });
 }
 
 interface Strip {
@@ -209,17 +243,32 @@ interface Strip {
 }
 
 export class Road extends WorldGroup {
+  readonly bikeContact = new THREE.Vector4();
+  private leaves?: THREE.BufferAttribute;
+  private columns = 0;
+  private first = 0;
+
+  setLeafEdges(edges: Float32Array) {
+    if (!this.leaves) return;
+    for (let j = 0; j < edges.length / 2; j++) {
+      for (let c = 0; c < this.columns; c++) {
+        const half = c - (this.columns - 1) / 2;
+        this.leaves.setX((j + this.first) * this.columns + c, half === 0 ? 0 : edges[j * 2 + (half > 0 ? 1 : 0)]);
+      }
+    }
+    this.leaves.needsUpdate = true;
+  }
   private profile: [number, number][] | null;
 
   constructor(route: Route, halfWidth: number, biome: Biome = ALPINE) {
     super();
     this.profile = cityProfile(biome)?.pts ?? null;
-    const mat = roadMaterial(halfWidth, biome);
+    const mat = roadMaterial(halfWidth, biome, this.bikeContact);
     // point-to-point routes run on one sample (4 m) under their turnarounds: a loop leaves the end
     // point at an angle, and the wedge between the square end of the asphalt and the loop showed the ground
     this.strip(route, halfWidth, mat, 0, !route.loop);
     // turnarounds at both ends of point-to-point routes (the loop part; the rejoin leg is road)
-    const turnMat = roadMaterial(halfWidth, biome, true);
+    const turnMat = roadMaterial(halfWidth, biome, this.bikeContact, true);
     for (const t of [route.turnEnd, route.turnStart]) {
       if (!t) continue;
       const step = t.length / (t.n - 1);
@@ -252,7 +301,7 @@ export class Road extends WorldGroup {
       for (let c = 0; c < cols.length; c++) {
         const v = i * cols.length + c;
         pos[v * 3] = r.x[i] + rx * cols[c] - origin.x;
-        pos[v * 3 + 1] = r.ele[i] + 0.06 + drop[c] - origin.y;
+        pos[v * 3 + 1] = r.ele[i] + ASPHALT_LIFT + drop[c] - origin.y;
         pos[v * 3 + 2] = r.z[i] + rz * cols[c] - origin.z;
         uv[v * 2] = cols[c];
         uv[v * 2 + 1] = along0 + i * r.step;
@@ -264,6 +313,12 @@ export class Road extends WorldGroup {
     const tuv = new Float32Array(uv.length);
     for (let k = 0; k < uv.length; k++) tuv[k] = uv[k] / TILE;
     const uvTex = new THREE.BufferAttribute(tuv, 2);
+    const vergeLeaves = new THREE.BufferAttribute(new Float32Array(n * cols.length), 1);
+    if (!this.leaves) {
+      this.leaves = vergeLeaves;
+      this.columns = cols.length;
+      this.first = extend ? 1 : 0;
+    }
     const CHUNK = 250;
     for (let start = 0; start < n - 1; start += CHUNK) {
       const end = Math.min(n - 1, start + CHUNK);
@@ -280,6 +335,7 @@ export class Road extends WorldGroup {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('vergeLeaves', vergeLeaves);
       geo.setAttribute('roadUv', new THREE.BufferAttribute(uv, 2));
       geo.setAttribute('uv', uvTex);
       geo.setIndex(idx);

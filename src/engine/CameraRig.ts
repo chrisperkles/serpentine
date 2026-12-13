@@ -75,16 +75,22 @@ export class CameraRig {
     let lookK = 6;
     switch (shot) {
       case 'chase': {
-        const b = at(-6.5);
-        wantPos.set(b.x, b.y + 2.25, b.z);
-        wantLook.set(r.x + r.fx * 4, r.y + 1.05, r.z + r.fz * 4);
+        // Keep the rider framed on a climb, and leave room to see through the next switchback.
+        const climb = route.category === 'climb';
+        const b = at(climb ? -5.55 : -5.15);
+        const ahead = at(4);
+        wantPos.set(b.x, b.y + (climb ? 2.04 : 1.92), b.z);
+        if (route.id === 'central-park') wantLook.set(r.x + r.fx * 4, r.y + 1.05, r.z + r.fz * 4);
+        else wantLook.set(ahead.x, ahead.y + 1.05, ahead.z);
         break;
       }
       case 'drone': {
-        const b = at(-42, lateral + 6);
-        wantPos.set(b.x, b.y + 30, b.z);
+        // Leave room above the canopy for Midtown while keeping the bike in the lower third.
+        const skyline = route.category === 'city';
+        const b = at(skyline ? -56 : -42, lateral + (skyline ? 3 : 6));
+        wantPos.set(b.x, b.y + (skyline ? 28 : 30), b.z);
         const f = at(22);
-        wantLook.set(f.x, f.y, f.z);
+        wantLook.set(f.x, f.y + (skyline ? 13 : 0), f.z);
         posK = 1.4;
         lookK = 2.5;
         break;
@@ -128,6 +134,11 @@ export class CameraRig {
     } else {
       this.pos.lerp(wantPos, 1 - Math.exp(-dt * posK));
       this.look.lerp(wantLook, 1 - Math.exp(-dt * lookK));
+    }
+    const zoom = shot === 'drone' && route.category === 'city' ? 0.76 : 1;
+    if (cam.zoom !== zoom) {
+      cam.zoom = zoom;
+      cam.updateProjectionMatrix();
     }
     cam.position.copy(this.pos);
     cam.lookAt(this.look);

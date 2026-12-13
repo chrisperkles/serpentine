@@ -77,6 +77,16 @@ const STYLES: Record<Biome['buildings'], Style> = {
     med: false, flatTowns: false, walls: WALLS, roofs: ROOFS, woodTop: 0.55, balcony: 'geranium', pitch: [24, 30],
     shutters: [V(0.13, 0.27, 0.16), V(0.3, 0.19, 0.11)],
   },
+  danube: {
+    med: false, flatTowns: false, walls: [WALLS[0], WALLS[2], srgb(0.9, 0.76, 0.52), srgb(0.87, 0.82, 0.7)],
+    roofs: [ROOFS[0], ROOFS[3], srgb(0.58, 0.32, 0.21)], woodTop: 0, balcony: 'none', pitch: [34, 41],
+    shutters: [V(0.085, 0.16, 0.095), V(0.24, 0.115, 0.066)],
+  },
+  seewinkel: {
+    med: false, flatTowns: false, walls: [WALLS[1], WALLS[4], srgb(0.96, 0.88, 0.7), srgb(0.88, 0.72, 0.57)],
+    roofs: [ROOFS[3], srgb(0.62, 0.31, 0.19), srgb(0.49, 0.31, 0.25)], woodTop: 0, balcony: 'none', pitch: [28, 37],
+    shutters: [V(0.11, 0.2, 0.15), V(0.17, 0.24, 0.29)],
+  },
   mallorca: {
     med: true, flatTowns: true, walls: MED_WALLS, roofs: MED_ROOFS, woodTop: 0, balcony: 'none', pitch: [17, 23],
     shutters: [V(0.16, 0.33, 0.24), V(0.16, 0.33, 0.24)],
@@ -126,6 +136,21 @@ export class Builder {
   top: number[] = [];
   /** Per-vertex extra the facade shader reads (`aux`): Manhattan masonry: height of the stone base (negative: an upper block with no street floor); Vienna: top of the mezzanine; curtain walls: the tower's character. */
   aux: number[] = [];
+  /** First vertex of each rectangular facade quad. Other surfaces keep their world-space projection. */
+  wallStarts: number[] = [];
+  wallSpans() {
+    const span = new Float32Array(this.surf.length * 2);
+    for (const i of this.wallStarts) {
+      // The first two corners are at opposite ends of the wall even when tri flips its winding.
+      const k = i * 3, x = this.pos[k], z = this.pos[k + 2];
+      const width = Math.hypot(this.pos[k + 3] - x, this.pos[k + 5] - z);
+      for (let j = i; j < i + 6; j++) {
+        span[j * 2] = this.pos[j * 3] === x && this.pos[j * 3 + 2] === z ? 0 : width;
+        span[j * 2 + 1] = width;
+      }
+    }
+    return span;
+  }
   private y0 = 0;
   private y1 = 0;
   private a = 0;
@@ -162,6 +187,10 @@ export class Builder {
     }
   }
   quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, color: THREE.Color, s: number, centre: THREE.Vector3) {
+    if ((s === PLASTER || s === GLASSWALL || s === MALLORCA || s === MARES || s === MASONRY
+      || s === 11 || s === 12 || s >= SYD_BRICK) && a.x === d.x && a.z === d.z && b.x === c.x && b.z === c.z) {
+      this.wallStarts.push(this.surf.length);
+    }
     this.tri(a, b, c, color, s, centre);
     this.tri(a, c, d, color, s, centre);
   }
@@ -204,6 +233,7 @@ function addBuilding(
   if (style.city) return addManhattanBlock(bld, b, heightAt, seed, ox, oz);
   if (style.sydney) return addSydneyBuilding(bld, b, heightAt, seed, ox, oz);
   const med = style.med;
+  const village = style === STYLES.danube || style === STYLES.seewinkel;
   const ring = simplify(bld.ring);
   if (ring.length < 3) return;
   let gmin = Infinity;
@@ -215,7 +245,6 @@ function addBuilding(
     gmax = Math.max(gmax, h);
   }
   const base = gmin - 0.6;
-  b.setBase(gmax);
   // Mallorca: small rural houses have low hipped/gabled tile roofs, town blocks are flat with terraces
   let roofShape = bld.roof;
   if (style.flatTowns && !bld.explicitRoof) {
@@ -233,6 +262,7 @@ function addBuilding(
   const pitched = roofShape !== 'flat';
   const levels = bld.levels ?? Math.max(1, Math.round((bld.height - (pitched ? 2.5 : 0)) / 3));
   const wallTop = gmax + Math.max(2.8, levels * 2.9 + 0.4);
+  b.setBase(gmax, wallTop);
   const local = ring.map((p) => new THREE.Vector2(p.x - ox, p.y - oz));
   const cx = local.reduce((s, p) => s + p.x, 0) / local.length;
   const cz = local.reduce((s, p) => s + p.y, 0) / local.length;
@@ -267,11 +297,15 @@ function addBuilding(
   for (let i = 0; i < local.length; i++) {
     const p = local[i];
     const q = local[(i + 1) % local.length];
+    // The foundation follows the highest corner. Only draw an entrance on a side near grade.
+    if (wallSurf === PLASTER) b.setAux(gmax - heightAt(ox + (p.x + q.x) / 2, oz + (p.y + q.y) / 2));
     b.quad(new THREE.Vector3(p.x, base, p.y), new THREE.Vector3(q.x, base, q.y), new THREE.Vector3(q.x, split, q.y), new THREE.Vector3(p.x, split, p.y), wall, wallSurf, centre);
     if (woodTop) {
-      b.quad(new THREE.Vector3(p.x, split, p.y), new THREE.Vector3(q.x, split, q.y), new THREE.Vector3(q.x, wallTop, q.y), new THREE.Vector3(p.x, wallTop, p.y), wood, WOOD, centre);
+      b.quad(new THREE.Vector3(p.x, split, p.y), new THREE.Vector3(q.x, split, q.y), new THREE.Vector3(q.x, wallTop, q.y), new THREE.Vector3(p.x, wallTop, p.y), wood, PLASTER, centre);
     }
   }
+
+  b.setAux(0);
 
   // oriented bounding rectangle along the longest edge
   let best = 0;
@@ -323,8 +357,8 @@ function addBuilding(
       church ? 44 : barn && !med ? 30 : style.pitch[0] + rnd(seed + 11) * (style.pitch[1] - style.pitch[0]),
     );
     const rise = Math.min(half * Math.tan(pitch), 7);
-    const ovE = med ? 0.35 : Math.min(1.4, 0.6 + half * 0.12); // eaves
-    const ovG = med ? 0.25 : Math.min(1.6, 0.8 + half * 0.12); // gable ends
+    const ovE = med || village ? 0.35 : Math.min(1.4, 0.6 + half * 0.12); // eaves
+    const ovG = med || village ? 0.25 : Math.min(1.6, 0.8 + half * 0.12); // gable ends
     const eave = wallTop - ovE * (rise / half);
     const roofCentre = new THREE.Vector3(centre.x, wallTop - 50, centre.z);
     const thick = 0.22;
@@ -364,11 +398,22 @@ function addBuilding(
       b.tri(hA0, hA1, rA, roofCol, ROOF, roofCentre);
       b.tri(hB0, hB1, rB, roofCol, ROOF, roofCentre);
     }
+    // The ridge and flue break up a row of identical roof silhouettes. Keep sheds simple.
+    if (!church && !barn && !plant && area > 56 && half > 2.4 && u1 - u0 > 6 && rise > 0.9) {
+      const flue = P((u0 + u1) / 2 + (rnd(seed + 85) - 0.5) * (u1 - u0) * 0.36, vm + half * 0.24, ridgeY);
+      const top = ridgeY + 0.45 + 0.48 * rnd(seed + 79);
+      b.box(flue.x, flue.z, dir, 0.31, 0.28, wallTop, top, wall, TRIM);
+      b.box(flue.x, flue.z, dir, 0.4, 0.35, top, top + 0.14, roofCol, TRIM);
+      if (rA.distanceTo(rB) > 0.8) {
+        const ridge = rA.clone().lerp(rB, 0.5);
+        b.box(ridge.x, ridge.z, dir, rA.distanceTo(rB) / 2, 0.13, ridgeY - 0.1, ridgeY + 0.07, roofCol, TRIM);
+      }
+    }
     // gable walls (wood on farmhouses), clipped at the hip line
     for (const u of [u0, u1]) {
       // apartment and commercial blocks have plastered gables
-      const gw = !church && (woodTop || barn || (!big && rnd(seed + 13) > 0.5)) ? wood : wall;
-      const gs = gw === wood ? WOOD : PLASTER;
+      const gw = !church && (woodTop || barn || (!big && !village && !med && rnd(seed + 13) > 0.5)) ? wood : wall;
+      const gs = gw === wood ? WOOD : TRIM;
       if (hip >= half) continue;
       if (hip > 0) {
         b.quad(P(u, v0, wallTop), P(u, v1, wallTop), P(u, vm + hipV, hipY), P(u, vm - hipV, hipY), gw, gs, centre);
@@ -688,7 +733,9 @@ function addManhattanBlock(bld: Building, b: Builder, heightAt: (x: number, z: n
     gmin = Math.min(gmin, h);
     gmax = Math.max(gmax, h);
   }
-  const height = Math.max(bld.height, 3.5);
+  const house = westHouses.get(bld.osmId ?? 0);
+  const finish = midtownFinish(bld.osmId ?? 0);
+  const height = house ? westProfiles[house][0] : Math.max(bld.height, 3.5);
   const top = gmax + height;
   const bottom = bld.minHeight !== undefined ? gmax + Math.min(bld.minHeight, height - 1) : gmin - 0.6;
   const local = ring.map((p) => new THREE.Vector2(p.x - ox, p.y - oz));
@@ -703,7 +750,7 @@ function addManhattanBlock(bld: Building, b: Builder, heightAt: (x: number, z: n
   const cen = ringCentroid(local);
   const mat = bld.material;
   const tallRule = height > 125 || ((bld.kind === 'office' || bld.kind === 'commercial') && height > 48 && rnd(seed + 2) > 0.45);
-  const glass = mat === 'glass' || mat === 'metal' || mat === 'steel' || (!mat && !bld.wallColour && tallRule);
+  const glass = finish ? finish !== 'limestone' : !house && (mat === 'glass' || mat === 'metal' || mat === 'steel' || (!mat && !bld.wallColour && tallRule));
   const row = !bld.part && height < 21 && area < 420;
   const set = glass ? NYC_GLASS : row ? NYC_ROWHOUSE : NYC_MASONRY;
   const wall = parseColour(bld.wallColour, set[Math.floor(rnd(seed) * set.length)]).clone();
@@ -721,6 +768,8 @@ function addManhattanBlock(bld: Building, b: Builder, heightAt: (x: number, z: n
     } else if (height > 200 && area < 1600) char = r < 0.34 ? T_CONCRETE : r < 0.67 ? T_DARK : T_SILVER;
     else char = r < 0.26 ? T_SILVER : r < 0.5 ? T_DARK : r < 0.68 ? T_BOX : T_CURTAIN;
   }
+  if (finish === 'parkAve') char = T_CONCRETE;
+  if (finish === 'one57' || finish === 'centralParkTower' || finish === 'steinway') char = T_SILVER;
   if (glass || !bld.wallColour) {
     // tagged colours are often pure black or white: keep them inside what stone, brick and glass can be
     wall.getHSL(hsl);
@@ -735,6 +784,10 @@ function addManhattanBlock(bld: Building, b: Builder, heightAt: (x: number, z: n
     const h = 0.07 + Math.max(-0.05, Math.min(0.05, dh * 0.4));
     wall.setHSL(h, Math.min(hsl.s * 0.8, 0.3), Math.min(Math.max(hsl.l, 0.3), 0.72), THREE.SRGBColorSpace);
   }
+  if (house) wall.copy(westProfiles[house][4]);
+  if (finish === 'limestone') wall.copy(srgb(0.85, 0.79, 0.68));
+  if (finish === 'centralParkTower') wall.copy(srgb(0.46, 0.64, 0.74));
+  if (finish === 'steinway') wall.copy(srgb(0.63, 0.7, 0.73));
   const surf = glass ? CURTAIN : MASONRY;
   const pyramid = bld.roof === 'pyramidal';
   const rise = pyramid ? Math.min(bld.roofHeight ?? Math.min(Math.sqrt(area) * 0.6, 9), height - 1) : 0;
@@ -744,7 +797,7 @@ function addManhattanBlock(bld: Building, b: Builder, heightAt: (x: number, z: n
 
   // --- setbacks: a plan of tiers (fraction of the height where the tier ends, inset of the next one)
   const plan: [number, number][] = [];
-  if (!bld.part && !pyramid && bld.minHeight === undefined) {
+  if (!house && !bld.part && !pyramid && bld.minHeight === undefined) {
     if (!glass && height > 52 && area > 480 && rnd(seed + 50) < 0.55) {
       const s = Math.min(6, Math.max(2.6, span * 0.075));
       if (height > 110) plan.push([0.6, s], [0.8, s * 1.1]);
@@ -830,6 +883,16 @@ function addManhattanBlock(bld: Building, b: Builder, heightAt: (x: number, z: n
   // the walls stand a parapet's height above the roof deck
   const deck = wallTop - (height > 8 && ringArea(last.ring) > 60 ? 0.9 : 0.15);
 
+  if (house) {
+    deckOver(b, local, deck, roofCol);
+    westTowers(b, local, gmax, house);
+    return;
+  }
+  if (finish) {
+    deckOver(b, local, deck, roofCol);
+    return;
+  }
+
   // a few copper mansards on plain pre-war blocks: a green roof is what the eye finds at 300 m
   let mansard = false;
   if (!glass && !bld.part && !multi && height > 28 && height < 115 && area > 220 && rnd(seed + 65) < 0.16) {
@@ -867,7 +930,6 @@ function addManhattanBlock(bld: Building, b: Builder, heightAt: (x: number, z: n
       } else roofEquipment(b, last.ring, deck, seed, height, wall, true);
     } else if (!bld.part && !glass) {
       roofEquipment(b, last.ring, deck, seed, height, wall, true);
-      twinTowers(b, local, sgn, deck, gmax, height, area, seed, wall, bld.kind);
     } else if (!glass) roofEquipment(b, last.ring, deck, seed, height, wall, false);
   }
 }
@@ -926,7 +988,7 @@ function crown(
     // stepped top: the last tier carries a lit cap and an antenna mast
     b.box(c.x, c.y, dir, span * 0.14, span * 0.14, deck, deck + 3.5, dark, TRIM);
   }
-  if (height > 190 && (!part || rnd(seed + 72) < 0.5)) {
+  if (height > 190 && height < 420 && (!part || rnd(seed + 72) < 0.5)) {
     // an antenna mast: a thin spike that shows against the sky from kilometres away
     const m = Math.min(22, height * 0.07);
     const w = 0.5;
@@ -937,48 +999,83 @@ function crown(
   void wallTop; void sgn;
 }
 
-/**
- * The twin towers of the big pre-war houses on Central Park West and Fifth Avenue (San Remo, Eldorado, Majestic,
- * Century): two stepped towers with copper or slate caps rising from the roof, near the ends of the long axis.
- */
-function twinTowers(
-  b: Builder, ring: THREE.Vector2[], sgn: number, deck: number, gmax: number, height: number, area: number, seed: number, wall: THREE.Color, kind: string,
-) {
-  if (height < 62 || height > 160 || area < 650) return;
-  if (!['apartments', 'yes', 'residential', 'hotel', 'house'].includes(kind) || rnd(seed + 70) > 0.6) return;
-  const { dir, perp, u0, u1, v0, v1 } = orientedBox(ring);
-  const L = u1 - u0, W = v1 - v0;
-  if (W < 14 || L < 30) return;
-  const side = Math.min(13, Math.max(7, W * 0.38));
-  const extra = Math.min(26, Math.max(13, height * 0.2));
-  const vm = (v0 + v1) / 2;
-  const cap = NYC_COPPER[Math.floor(rnd(seed + 73) * 3)];
-  const stone = wall.clone().lerp(srgb(0.86, 0.83, 0.76), 0.35);
-  for (const u of [u0 + side / 2 + L * 0.14, u1 - side / 2 - L * 0.14]) {
-    const P = (uu: number, vv: number) => new THREE.Vector2(dir.x * uu + perp.x * vv, dir.y * uu + perp.y * vv);
-    let ok = true;
-    for (const [a, c] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const q = P(u + a * side / 2, vm + c * side / 2);
-      if (!pointInRing(ring, q.x, q.y)) ok = false;
+// Named overrides use OSM identifiers in the Central Park bake. Keep the mapped parts of a
+// skyscraper together instead of rolling a new curtain-wall finish and rooftop for every sliver.
+type WestHouse = 'century' | 'majestic' | 'sanRemo' | 'eldorado';
+const westHouses = new Map<number, WestHouse>([
+  [265343858, 'century'], [269247841, 'majestic'], [269293207, 'sanRemo'], [270879564, 'eldorado'],
+]);
+
+function midtownFinish(id: number) {
+  if (id === 463593207) return 'parkAve';
+  if (id === 14745243 || (id >= 1107961656 && id <= 1107961667)) return 'centralParkTower';
+  if (id >= 1158813428 && id <= 1158813440) return 'steinway';
+  if (id >= 1477878520 && id <= 1477878531) return 'limestone';
+  if (id === 292145961 || id === 292145962 || id === 292145968) return 'one57';
+}
+
+const westProfiles = {
+  // podium, top of occupied tower, tip, tower width along the avenue, masonry
+  century: [57, 86, 91, 17, srgb(0.77, 0.65, 0.5)],
+  majestic: [62, 99, 105, 18, srgb(0.78, 0.67, 0.56)],
+  sanRemo: [56, 95, 122, 16, srgb(0.81, 0.75, 0.64)],
+  eldorado: [58, 99, 119, 16, srgb(0.76, 0.61, 0.46)],
+} as const;
+
+function westTowers(b: Builder, ring: THREE.Vector2[], ground: number, name: WestHouse) {
+  const [base, shoulder, tip, width, stone] = westProfiles[name];
+  // Project onto the avenue rather than the longest edge (often a courtyard wall).
+  const avenue = new THREE.Vector2(0.488, -0.873).normalize();
+  const east = new THREE.Vector2(-avenue.y, avenue.x);
+  const us = ring.map(p => p.dot(avenue));
+  const front = Math.max(...ring.map(p => p.dot(east)));
+  const trim = stone.clone().lerp(srgb(0.98, 0.93, 0.82), 0.4);
+  const bronze = srgb(0.29, 0.25, 0.19);
+  const copper = srgb(0.29, 0.46, 0.4);
+  const half = width / 2;
+  for (const u of [Math.min(...us) + half + 2.2, Math.max(...us) - half - 2.2]) {
+    const center = avenue.clone().multiplyScalar(u).addScaledVector(east, front - 9.5);
+    const pt = (a: number, d: number) => center.clone().addScaledVector(avenue, a).addScaledVector(east, d);
+    const tier = (w: number, d: number, lo: number, hi: number, color: THREE.Color) => {
+      const corners = [pt(-w, -d), pt(w, -d), pt(w, d), pt(-w, d)];
+      b.setBase(ground + lo, ground + hi);
+      b.setAux(-1);
+      wallsAround(b, corners, 1, ground + lo - 1, ground + hi, color, MASONRY);
+      b.setAux(0);
+      deckOver(b, corners, ground + hi, NYC_ROOFS[0]);
+      cornice(b, corners, 1, ground + hi, color, 0.82);
+    };
+    const box = (a: number, d: number, w: number, depth: number, lo: number, hi: number, col: THREE.Color) => {
+      const c = pt(a, d);
+      b.box(c.x, c.y, avenue, w, depth, ground + lo, ground + hi, col, TRIM);
+    };
+    tier(half, 7.6, base, shoulder, stone);
+    for (const a of [-half + 0.36, half - 0.36]) box(a, 7.62, 0.36, 0.21, base, shoulder, trim);
+    if (name === 'sanRemo') {
+      tier(6.5, 6.5, shoulder, 102, trim);
+      b.tank(center.x, center.y, 3.2, ground + 102, ground + 112, 0.5, bronze, TRIM);
+      for (let k = 0; k < 12; k++) {
+        const a = k * Math.PI / 6;
+        box(4.5 * Math.cos(a), 4.5 * Math.sin(a), 0.39, 0.39, 102, 112, trim);
+      }
+      b.tank(center.x, center.y, 5.4, ground + 112, ground + 114, 1, trim, TRIM);
+      b.tank(center.x, center.y, 4.7, ground + 114.8, ground + 116, 5, copper, TRIM);
+      box(0, 0, 0.36, 0.36, 120, tip, bronze);
+    } else if (name === 'eldorado') {
+      tier(6.2, 5.9, shoulder, 106, stone);
+      box(0, 0, 4.8, 4.8, 106, 111, bronze);
+      box(0, 0, 3, 3, 111, 115, trim);
+      box(0, 0, 1.1, 1.1, 115, tip, bronze);
+      for (const a of [-4.6, 4.6]) for (const d of [-4.6, 4.6]) box(a, d, 0.63, 0.63, 106, 114, trim);
+    } else {
+      box(0, 0, half - 1.2, 6.4, shoulder, tip - 1.5, stone);
+      box(0, 0, half - 2.3, 5, tip - 1.5, tip, trim);
+      if (name === 'majestic') {
+        for (let i = -3; i <= 3; i++) box(i * 1.35, 7.73, 0.2, 0.37, shoulder - 13, tip - 0.7, trim);
+      } else {
+        for (let i = 1; i <= 6; i++) box(0, 7.65, half, 0.28, shoulder - 3.2 * i, shoulder - 3.2 * i + 0.38, trim);
+      }
     }
-    if (!ok) continue;
-    const rect = (hs: number) => [P(u - hs, vm - hs), P(u + hs, vm - hs), P(u + hs, vm + hs), P(u - hs, vm + hs)];
-    const r0 = rect(side / 2), r1 = rect(side * 0.36);
-    const yA = deck - 0.9, yB = deck + extra * 0.62, yC = yB + extra * 0.2;
-    b.setBase(deck, yB);
-    b.setAux(-1);
-    wallsAround(b, r0, 1, yA, yB, wall, MASONRY);
-    b.setBase(deck, yC);
-    wallsAround(b, r1, 1, yB - 0.9, yC, wall, MASONRY);
-    b.setAux(0);
-    cornice(b, r0, 1, yB, wall, 1.2);
-    deckOver(b, r0, yB - 0.9, NYC_ROOFS[0]);
-    cornice(b, r1, 1, yC, wall, 1.0);
-    b.setBase(deck, yC + extra * 0.4);
-    pyramidOver(b, r1, yC, extra * 0.34, cap);
-    // a lantern of stone under the finial
-    wallsAround(b, rect(0.45), 1, yC + extra * 0.34 - 0.2, yC + extra * 0.34 + 1.2, stone, TRIM);
-    void gmax; void sgn;
   }
 }
 
@@ -1074,6 +1171,37 @@ function lowParkBuilding(bld: Building): boolean {
   return !bld.part && bld.minHeight === undefined && bld.height < 14 && !!parkIndex && parkIndex.nearest(bld.ring[0], bld.ring[1], 170).index >= 0;
 }
 
+// Gables built from the footprint axes, with projecting bargeboards and a ridge cap.
+function parkGable(b: Builder, center: THREE.Vector2, axis: THREE.Vector2, length: number, width: number,
+  eave: number, rise: number, wall: THREE.Color, roof: THREE.Color, timber: boolean) {
+  const perp = new THREE.Vector2(-axis.y, axis.x);
+  const P = (u: number, v: number, h: number) => new THREE.Vector3(
+    center.x + u * axis.x + v * perp.x, eave + h, center.y + u * axis.y + v * perp.y);
+  const trim = srgb(0.86, 0.77, 0.59);
+  const inside = P(0, 0, -2);
+  const end = length + 0.55;
+  for (const sign of [-1, 1]) {
+    const u = sign * length, v = sign * (width + 0.5);
+    b.tri(P(u, -width, -0.05), P(u, width, -0.05), P(u, 0, rise), wall, TRIM, inside);
+    b.quad(P(-end, 0, rise), P(end, 0, rise), P(end, v, -0.2), P(-end, v, -0.2), roof, VROOF, inside);
+    for (const side of [-end, end]) {
+      b.quad(P(side, 0, rise), P(side, v, -0.2), P(side, v, -0.45), P(side, 0, rise - 0.25), trim, TRIM, inside);
+    }
+    const lip = P(0, v, 0);
+    b.box(lip.x, lip.z, axis, end, 0.095, eave - 0.45, eave - 0.17, trim, TRIM);
+    if (timber) {
+      const o = P(u, 0, 0);
+      b.box(o.x, o.z, axis, 0.1, 0.14, eave, eave + rise + 0.65, trim, TRIM);
+      for (const d of [-1.25, 1.25]) {
+        const p = P(u, d, 0);
+        b.box(p.x, p.z, axis, 0.08, 0.58, eave + 0.12, eave + 1.52, trim, TRIM);
+        b.box(p.x, p.z, axis, 0.11, 0.45, eave + 0.25, eave + 1.4, srgb(0.12, 0.18, 0.21), TRIM);
+      }
+    }
+  }
+  b.box(center.x, center.y, axis, end, 0.14, eave + rise - 0.09, eave + rise + 0.08, roof, TRIM);
+}
+
 function addParkBuilding(bld: Building, b: Builder, heightAt: (x: number, z: number) => number, seed: number, ox: number, oz: number) {
   const ring = simplify(bld.ring);
   if (ring.length < 3) return;
@@ -1093,20 +1221,54 @@ function addParkBuilding(bld: Building, b: Builder, heightAt: (x: number, z: num
   if (Math.abs(sa) < 6) return;
   const sgn = Math.sign(sa), area = Math.abs(sa) / 2;
   const cen = ringCentroid(local);
-  const brick = rnd(seed + 3) < 0.4;
-  const wall = (brick ? PARK_BRICK : PARK_STONE)[Math.floor(rnd(seed + 5) * (brick ? PARK_BRICK : PARK_STONE).length)];
-  const roofCol = PARK_ROOFS[Math.floor(rnd(seed + 7) * PARK_ROOFS.length)];
-  const eaveH = Math.min(Math.max(bld.height * 0.7, 3.2), 5.2);
+  const cottage = bld.osmId === 278363049;
+  const tavern = bld.osmId === 265347579;
+  const annex = bld.osmId === 362647331;
+  const brick = tavern || annex || rnd(seed + 3) < 0.4;
+  const wall = cottage ? srgb(0.52, 0.3, 0.14) : tavern || annex ? srgb(0.62, 0.31, 0.23) : (brick ? PARK_BRICK : PARK_STONE)[Math.floor(rnd(seed + 5) * (brick ? PARK_BRICK : PARK_STONE).length)];
+  const roofCol = tavern || annex || cottage ? srgb(0.22, 0.25, 0.28) : PARK_ROOFS[Math.floor(rnd(seed + 7) * PARK_ROOFS.length)];
+  const eaveH = cottage ? 4.1 : annex ? 3.8 : Math.min(Math.max(bld.height * 0.7, 3.2), 5.2);
   const bottom = gmin - 0.5, wallTop = gmax + eaveH;
   b.setBase(gmax, wallTop);
-  b.setAux(0);
+  b.setAux(cottage ? -3 : -2);
   // a darker plinth at the foot, then the walls (two bands, so no two coplanar faces fight)
   wallsAround(b, local, sgn, bottom, gmax + 0.7, wall.clone().multiplyScalar(0.72), TRIM);
   wallsAround(b, local, sgn, gmax + 0.7, wallTop, wall, MASONRY);
+  b.setAux(0);
+  if (cottage) {
+    const { dir, perp, u0, u1, v0, v1 } = orientedBox(local);
+    const center = dir.clone().multiplyScalar((u0 + u1) / 2).addScaledVector(perp, (v0 + v1) / 2);
+    parkGable(b, center, dir, (u1 - u0) / 2, (v1 - v0) / 2, wallTop, 4, wall, roofCol, true);
+    b.box(center.x, center.y, dir, (u1 - u0) / 2 + 0.08, (v1 - v0) / 2 + 0.08, wallTop - 0.18, wallTop + 0.06, wall, TRIM);
+    for (const point of local) b.box(point.x, point.y, dir, 0.15, 0.15, bottom, wallTop, PARK_STONE[0], TRIM);
+    const chimney = center.clone().addScaledVector(dir, 4);
+    b.box(chimney.x, chimney.y, dir, 0.45, 0.45, wallTop, wallTop + 4.9, PARK_BRICK[0], TRIM);
+    return;
+  }
+  if (tavern) {
+    // The two long narrow wings point towards the meadow. Anchor each roof to its outer wall.
+    const axis = new THREE.Vector2(0.96, 0.28);
+    const cross = new THREE.Vector2(-axis.y, axis.x);
+    const north = Math.min(...local.map(p => p.dot(cross)));
+    const south = Math.max(...local.map(p => p.dot(cross)));
+    const east = Math.max(...local.map(p => p.dot(axis)));
+    deckOver(b, local, wallTop, roofCol);
+    for (const [u, v, length] of [[east - 10.7, north + 4.4, 10.7], [east - 16.4, south - 3.65, 8.6]]) {
+      const center = axis.clone().multiplyScalar(u).addScaledVector(cross, v);
+      parkGable(b, center, axis, length, 3.65, wallTop, 3.7, wall, roofCol, false);
+      for (const offset of [-0.62, 0.62]) {
+        const c = center.clone().addScaledVector(axis, offset * length);
+        b.box(c.x, c.y, axis, 0.44, 0.56, wallTop, wallTop + 4.2, wall, TRIM);
+        b.box(c.x, c.y, axis, 0.55, 0.66, wallTop + 4.2, wallTop + 4.43, PARK_STONE[0], TRIM);
+      }
+    }
+    return;
+  }
   // the roof overhangs the walls by about 0.7 m: the footprint scaled about its middle
   const half = Math.max(2, Math.sqrt(area) / 2);
   const eaves = local.map((p) => new THREE.Vector2(cen.x + (p.x - cen.x) * (1 + 0.75 / half), cen.y + (p.y - cen.y) * (1 + 0.75 / half)));
   const roofCentre = new THREE.Vector3(cen.x, wallTop - 50, cen.y);
+  wallsAround(b, eaves, sgn, wallTop - 0.36, wallTop - 0.1, PARK_STONE[0], TRIM);
   const pitch = 0.5 + rnd(seed + 11) * 0.12;
   if (!hipRoof(b, eaves, wallTop - 0.1, pitch, roofCol, roofCentre)) deckOver(b, eaves, wallTop + 0.1, roofCol);
   const ob = orientedBox(local);
@@ -1506,6 +1668,10 @@ const SYDNEY_GLSL = /* glsl */ `
       base *= 1.0 - 0.1 * near * (1.0 - course);
     }
     float bay = sid == 14 ? 3.3 + 1.3 * bid : sid == 16 ? 5.0 + 1.6 * bid : 2.3 + 0.9 * bid;
+    if (vSpan.y > 0.0) {
+      uc = vSpan.x;
+      bay = vSpan.y / max(1.0, floor(vSpan.y / bay + 0.5));
+    }
     float fx = fract(uc / bay);
     float seg = floor(uc / bay);
     float fy = fract(hy / fh);
@@ -1594,14 +1760,14 @@ function facadeMaterial(style: Style) {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float surf;\nattribute float baseY;\nattribute float topY;\nattribute float aux;\nvarying float vSurf;\nvarying float vBaseY;\nvarying float vTopY;\nvarying float vAux;\nvarying vec3 vFNormal;',
+        'attribute vec2 wallSpan;\n#include <common>\nattribute float surf;\nattribute float baseY;\nattribute float topY;\nattribute float aux;\nvarying float vSurf;\nvarying float vBaseY;\nvarying float vTopY;\nvarying float vAux;\nvarying vec2 vSpan;\nvarying vec3 vFNormal;',
       )
       .replace(
         '#include <beginnormal_vertex>',
-        '#include <beginnormal_vertex>\nvFNormal = normalize(mat3(modelMatrix) * objectNormal);\nvSurf = surf;\nvBaseY = baseY;\nvTopY = topY;\nvAux = aux;',
+        '#include <beginnormal_vertex>\nvFNormal = normalize(mat3(modelMatrix) * objectNormal);\nvSurf = surf;\nvBaseY = baseY;\nvTopY = topY;\nvAux = aux;\nvSpan = wallSpan;',
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uShutA;\nuniform vec3 uShutB;\nvarying float vSurf;\nvarying float vBaseY;\nvarying float vTopY;\nvarying float vAux;\nvarying vec3 vFNormal;\nfloat fHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvec3 awnCol(float h) { return h < 0.2 ? vec3(0.1, 0.22, 0.15) : h < 0.4 ? vec3(0.36, 0.1, 0.11) : h < 0.6 ? vec3(0.09, 0.14, 0.27) : h < 0.8 ? vec3(0.5, 0.37, 0.14) : vec3(0.14, 0.14, 0.15); }')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uShutA;\nuniform vec3 uShutB;\nvarying float vSurf;\nvarying float vBaseY;\nvarying float vTopY;\nvarying float vAux;\nvarying vec2 vSpan;\nvarying vec3 vFNormal;\nfloat fHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvec3 awnCol(float h) { return h < 0.2 ? vec3(0.1, 0.22, 0.15) : h < 0.4 ? vec3(0.36, 0.1, 0.11) : h < 0.6 ? vec3(0.09, 0.14, 0.27) : h < 0.8 ? vec3(0.5, 0.37, 0.14) : vec3(0.14, 0.14, 0.15); }')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -1633,6 +1799,10 @@ function facadeMaterial(style: Style) {
     float socle = 1.0 - step(0.55, hy);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.7, 0.66), socle * wallF);
     float bay = sid == 5 ? 2.2 : 3.1;
+    if (vSpan.y > 0.0) {
+      u = vSpan.x;
+      bay = vSpan.y / max(1.0, floor(vSpan.y / bay + 0.5));
+    }
     float fx = fract(u / bay);
     float fy = fract((hy - 0.45) / 2.9);
     float ww = sid == 5 ? 0.42 : 0.2;
@@ -1642,17 +1812,38 @@ function facadeMaterial(style: Style) {
     // shutters beside rural windows (green or brown per house)
     float shut = (sid == 0 ? 1.0 : 0.0) * step(0.3, fy) * step(fy, 0.78) * step(0.4, hy) *
       (step(0.5 - ww - 0.13, fx) * step(fx, 0.5 - ww - 0.01) + step(0.5 + ww + 0.01, fx) * step(fx, 0.5 + ww + 0.13));
-    float house = fHash(floor(vec2(vBaseY, vBaseY * 0.37)));
+    float house = fHash(floor(vec2(vBaseY * 4.0, vTopY * 1.7 + vSpan.y)));
     vec3 shutterCol = house > 0.5 ? uShutA : uShutB;
     vec3 v = normalize(wp - cameraPosition);
     vec3 r = reflect(v, n);
     vec3 sky = atmoSky(normalize(vec3(r.x, abs(r.y) * 0.6 + 0.05, r.z)));
     float fres = 0.15 + 0.6 * pow(1.0 - abs(dot(-v, n)), 3.0);
     vec3 glass = mix(vec3(0.04, 0.05, 0.06), sky * 0.9, fres);
-    float k = wallF * detail;
+    float k = wallF * detail * step(1.45, vSpan.y);
+    // Recessed reveals, a stone sill with a shadow underneath, and curtains at different depths.
+    float ax = abs(fx - 0.5);
+    float opening = step(ax, ww + 0.035) * step(0.265, fy) * step(fy, 0.81) * step(0.45, hy);
+    float sill = step(ax, ww + 0.053) * step(0.267, fy) * step(fy, 0.302) * step(0.45, hy);
+    float shade = step(ax, ww + 0.053) * smoothstep(0.196, 0.267, fy) * step(fy, 0.267);
+    float curtain = fHash(vec2(floor(u / bay), floor((hy - 0.45) / 2.9)) + house);
+    glass *= (0.62 + 0.72 * curtain) * (1.0 - 0.46 * smoothstep(0.59, 0.75, fy));
+    glass = mix(glass, vec3(0.48, 0.39, 0.27), step(0.78, curtain) * step(1.12 - 0.65 * curtain, fy));
+    diffuseColor.rgb *= 1.0 - k * (0.45 * opening + 0.38 * shade);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.69, 0.63, 0.53), sill * k);
     diffuseColor.rgb = mix(diffuseColor.rgb, shutterCol * (0.85 + 0.15 * step(0.5, fract(fy * 9.0))), shut * k);
     diffuseColor.rgb = mix(diffuseColor.rgb, glass, win * k);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.9, 0.86), max(frame, mullion) * k);
+    float rail = win * step(abs(fy - 0.61), 0.009);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.83, 0.74), max(rail, max(frame, mullion)) * k);
+    // One doorway on a long ground-floor wall, scaled to the actual bay.
+    if (sid == 0 && abs(vAux) < 0.38 && vSpan.y > 5.2 && hy < 2.68 && floor(u / bay) == floor(vSpan.y / bay * 0.5 + 0.01)) {
+      float dx = ax * bay;
+      vec3 door = mix(vec3(0.085, 0.045, 0.023), shutterCol * 0.72, house);
+      door *= 0.76 + 0.24 * smoothstep(0.0, 0.13, fract(dx * 7.0));
+      if (hy > 1.65 && dx < 0.43) door = glass;
+      if (dx > 0.59 || hy > 2.34) door = vec3(0.55, 0.49, 0.39);
+      if (abs(hy - 1.01) < 0.045 && dx > 0.38 && dx < 0.52) door = vec3(0.8, 0.53, 0.21);
+      diffuseColor.rgb = mix(diffuseColor.rgb, door, k * step(dx, 0.75) * step(0.0, hy) * step(hy, 2.54));
+    }
   } else if (sid == 7 || sid == 8) {
     // Mallorca: lime render (7) or marès / limestone ashlar (8); tall windows with green
     // louvred shutters (persianes), many half closed; a dark stone socle on render
@@ -1668,6 +1859,7 @@ function facadeMaterial(style: Style) {
       float socle = 1.0 - step(0.6, hy);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.5, 0.44), socle * wallF);
     }
+    if (vSpan.y > 0.0) u = 3.4 * vSpan.x / vSpan.y * max(1.0, floor(vSpan.y / 3.4 + 0.5));
     float fx = fract(u / 3.4);
     float fy = fract((hy - 0.5) / 3.0);
     float ww = 0.15;
@@ -1721,6 +1913,10 @@ function facadeMaterial(style: Style) {
       float h8 = fHash(vec2(bid, 8.0)), h9 = fHash(vec2(bid, 9.0)), h10 = fHash(vec2(bid, 10.0));
       float fh = 3.0 + 0.45 * bid;
       float bay = 2.6 + 2.0 * h2;
+      if (vSpan.y > 0.0) {
+        uc = vSpan.x;
+        bay = vSpan.y / max(1.0, floor(vSpan.y / bay + 0.5));
+      }
       // aux > 0: the geometry's stone base is this tall (Buildings.ts addManhattanBlock); aux < 0: an upper tier, no street floor
       float geoB = step(0.5, vAux);
       float noBase = step(vAux, -0.5);
@@ -1770,7 +1966,12 @@ function facadeMaterial(style: Style) {
       float pierEvery = 3.0 + floor(h7 * 3.0);
       float fp = fract(uc / (bay * pierEvery));
       float pier = step(0.55, h8) * step(min(fp, 1.0 - fp) * bay * pierEvery, 0.32) * (1.0 - podium) * step(gfh, hy) * mid;
-      base = mix(base, stone * 1.04, pier * near);
+      float relief = 1.0 - smoothstep(210.0, 480.0, camD);
+      base = mix(base, stone * 1.04, pier * relief);
+      // Recess groups of bays between wider projecting masonry piers, visible across the drive.
+      float edgeDist = min(fp, 1.0 - fp) * bay * pierEvery;
+      float recessed = smoothstep(0.6, 1.5, edgeDist) * mid * (1.0 - podium) * relief;
+      base *= 1.0 - recessed * (0.12 + 0.15 * h7);
       // upper floors
       float fx = fract(uc / bay);
       float fy = fract(hy2 / fh);
@@ -1797,6 +1998,7 @@ function facadeMaterial(style: Style) {
       // street floor: shop fronts, lobby entrances, windows in the stone
       float gy = hy / gfh;
       float shopW = 3.4 + 2.6 * h3;
+      if (vSpan.y > 0.0) shopW = vSpan.y / max(1.0, floor(vSpan.y / shopW + 0.5));
       float seg = floor(uc / shopW);
       float sf = fract(uc / shopW);
       float sh = fHash(vec2(seg, bid * 13.0));
@@ -1837,6 +2039,23 @@ function facadeMaterial(style: Style) {
       col = mix(col, pane, win * fine);
       col = mix(col, vec3(0.78, 0.76, 0.72), sash * fine * near);
       col = mix(col, gcol, ground * fine);
+      // Park pavilions: arched lights in dark joinery, a pale stone sill and a deep fascia below the eaves.
+      if (total < 6.0 && vAux < -1.5) {
+        float pitch = max(2.2, vSpan.y / max(1.0, floor(vSpan.y / 2.85 + 0.5)));
+        float x = abs(fract(uc / pitch) - 0.5) * pitch;
+        float y = hy / max(total, 1.0);
+        bool timber = vAux < -2.5;
+        float arch = length(vec2(x, max(0.0, y - 0.58) * total));
+        if (timber) base *= 0.82 + 0.18 * smoothstep(0.0, 0.15, fract(uc / 0.23));
+        float surround = step(0.2, y) * step(arch, 1.04);
+        float glass = step(0.24, y) * step(arch, 0.85);
+        float bar = max(step(x, 0.045), step(abs(y - 0.58), 0.016));
+        vec3 windowCol = mix(vec3(0.035, 0.071, 0.074) + sky * 0.14, vec3(0.045, 0.031, 0.019), bar);
+        col = mix(base, vec3(0.58, 0.48, 0.33), surround);
+        col = mix(col, windowCol, glass);
+        if (vSpan.y < 2.2) col = base;
+        col *= 1.0 - 0.55 * smoothstep(0.81, 0.98, y);
+      }
       // the mean of wall and windows where the pattern is too fine to draw
       float meanDark = mix(0.86, 0.76, ground);
       col = mix(col, base * meanDark + sky * 0.03, (1.0 - fine) * wallF * 0.9);
@@ -1850,9 +2069,9 @@ function facadeMaterial(style: Style) {
       float vD = step(1.5, vAux) * step(vAux, 2.5);
       float vS = step(2.5, vAux) * step(vAux, 3.5);
       float vB = step(3.5, vAux);
-      float fh = mix(3.8 + 0.5 * bid, 3.35, vC);
+      float fh = mix(3.8 + 0.5 * bid, total > 410.0 ? 4.73 : 3.35, vC);
       fh = mix(fh, 4.1, vD); fh = mix(fh, 4.3, vS); fh = mix(fh, 3.7, vB);
-      float bay = mix(1.5 + 0.5 * fHash(vec2(bid, 9.0)), 3.35, vC);
+      float bay = mix(1.5 + 0.5 * fHash(vec2(bid, 9.0)), total > 410.0 ? 4.73 : 3.35, vC);
       bay = mix(bay, 1.55, vD); bay = mix(bay, 1.7, vS); bay = mix(bay, 2.6, vB);
       float fine = 1.0 - smoothstep(0.25, 0.7, max(fwidth(uc) / bay, fwidth(hy) / fh));
       float fy = fract(hy / fh);
@@ -1873,6 +2092,12 @@ function facadeMaterial(style: Style) {
       vec3 skyC = atmoSky(normalize(vec3(rh.x, 0.04 + 0.5 * g, rh.y)));
       vec3 cityC = atmoSky(normalize(vec3(rh.x, 0.02, rh.y))) * 0.5 + tint * 0.1;
       vec3 refl = mix(cityC, skyC, smoothstep(0.0, 0.3, g));
+      // Break the sky reflection with a stepped silhouette of neighbouring roofs. It shifts
+      // with the reflected ray, and dissolves on higher floors.
+      float block = floor((uc + r.x * 32.0 + r.z * 16.0) / 11.0);
+      float roof = 26.0 + 74.0 * fHash(vec2(block, bid));
+      float neighbour = (1.0 - smoothstep(roof - 1.0, roof + 1.0, hy)) * smoothstep(35.0, 90.0, total);
+      refl *= 1.0 - neighbour * (0.26 + 0.15 * lot);
       vec3 glassCol = mix(tint * 0.5, refl * mix(vec3(1.0), tint * 2.2, 0.35), 0.4 + 0.55 * fres);
       // walls turned to the sun are brighter, with a glint where the reflection meets it
       vec2 sxz = uSunDir.xz / max(length(uSunDir.xz), 1e-4);
@@ -1894,7 +2119,10 @@ function facadeMaterial(style: Style) {
       vec3 winC = mix(vec3(0.03, 0.035, 0.04), refl * 0.55, 0.15 + 0.5 * fres) * recess;
       float cFine = fine * inWin;
       vec3 concreteCol = mix(concrete, winC, cFine);
-      concreteCol = mix(concreteCol, concrete * 0.78, (1.0 - fine) * 0.5 + 0.0);
+      concreteCol = mix(concreteCol, concrete * 0.78, (1.0 - fine) * 0.5);
+      // The broad vents in a pencil tower still read once its square openings shrink below a pixel.
+      float vent = step(400.0, total) * step(38.0, hy) * step(mod(hy, 66.0), 7.5);
+      concreteCol *= 1.0 - 0.55 * vent;
       // vertical fins and horizontal mechanical bands: the large scale that survives at a kilometre, where a
       // window is under a pixel. Neighbours get different periods so they do not read as one pattern
       float Pf = 6.0 + 5.0 * fHash(vec2(bid, 21.0));
@@ -1936,6 +2164,10 @@ ${SYDNEY_GLSL}
     float fwU = fwidth(uc), fwY = fwidth(hy);
     float near = 1.0 - smoothstep(25.0, 90.0, camD);
     float bay = mix(2.55, 3.3, h2) * (1.0 + 0.55 * mono);
+    if (vSpan.y > 0.0) {
+      uc = vSpan.x;
+      bay = vSpan.y / max(1.0, floor(vSpan.y / bay + 0.5));
+    }
     float gfh = mix(3.9, 4.8, h3) * (1.0 + 0.12 * mono);
     // aux > 0: the block's geometry fixes the storeys (ViennaBlock.ts: stone base, moulding, balcony band follow them);
     // aux < 0: a turret or other upper block with no street floor
@@ -2078,7 +2310,7 @@ ${SYDNEY_GLSL}
 }`,
       );
   };
-  return patchMaterial(mat, { key: `facade6:${style.city ? 'city' : 'house'}` });
+  return patchMaterial(mat, { key: 'facade8' });
 }
 
 /** Whether any point along the footprint's edges (every ~1.5 m) lies within `clear` of the route. */
@@ -2152,6 +2384,7 @@ export class Buildings extends WorldGroup {
       geo.setAttribute('baseY', new THREE.Float32BufferAttribute(builder.base, 1));
       geo.setAttribute('topY', new THREE.Float32BufferAttribute(builder.top, 1));
       geo.setAttribute('aux', new THREE.Float32BufferAttribute(builder.aux, 1));
+      geo.setAttribute('wallSpan', new THREE.BufferAttribute(builder.wallSpans(), 2));
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(ox, 0, oz);

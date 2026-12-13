@@ -99,3 +99,6 @@ First review 2026-10-12 (`research/kitzbueheler-horn/review-2026-10-12.md`): REJ
 Second review 2026-10-12 (`research/kitzbueheler-horn/review-2026-10-12-r2.md`): REJECT, mean 2.88 (ground 2→3, vegetation 2→3 after the shade and grass fixes). Alpenhaus blocker unchanged.
 
 Round 3, 2026-10-12: route extended to the Alpenhaus (10.13 km), which is now dark timber with grey metal roofs from its OSM footprint, cows beside it; the km 4.7 "house" is a hay shed (24 m² in OSM); no centre line; tufts lit like the turf (no dark spikes); shade less teal. The blue patch at 1.4 km is a real OSM water polygon (316102983) and the grey bands at the old end are real asphalt side roads.
+
+**2026-12-13** · Late sun and meadow edges on the climb.
+Chase comparison at 8.95 km (golden). Independent visual review pending.
