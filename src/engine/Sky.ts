@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ATMO_GLSL, atmo } from './atmosphere.ts';
+import { cloudDome } from './CloudDome.ts';
 
 const vertex = /* glsl */ `
 varying vec3 vDir;
@@ -11,6 +12,8 @@ void main() {
 
 const fragment = /* glsl */ `
 uniform float uCloudCover;
+uniform sampler2D uCloudMap;
+uniform float uCloudMapOn;
 varying vec3 vDir;
 ${ATMO_GLSL}
 
@@ -47,7 +50,13 @@ void main() {
     vec3 cloud = mix(uHorizon * 0.55 + uZenith * 0.25, uSunColor * 1.25 + 0.15, lit);
     cloud += uSunColor * pow(max(sd, 0.0), 12.0) * 0.6 * (1.0 - dens);
     float fade = smoothstep(0.0, 0.18, rd.y);
-    col = mix(col, cloud, dens * fade * 0.92);
+    // with the baked cumulus this layer is only a high veil
+    col = mix(col, cloud, dens * fade * mix(0.92, 0.3, uCloudMapOn));
+    if (uCloudMapOn > 0.5) {
+      float az = atan(rd.z, rd.x) / 6.2831853 + uTime * 0.00004;
+      vec4 c = textureLod(uCloudMap, vec2(az, sqrt(rd.y)), 0.0);
+      col = col * c.a + c.rgb;
+    }
   }
   if (uFogTop > -1000.0) {
     float below = atmoFogTop(cameraPosition.xz) - cameraPosition.y;
@@ -72,7 +81,7 @@ export class Sky extends THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> 
       new THREE.ShaderMaterial({
         vertexShader: vertex,
         fragmentShader: fragment,
-        uniforms: atmo,
+        uniforms: { ...atmo, ...cloudDome },
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: false,

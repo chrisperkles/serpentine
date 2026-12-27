@@ -9,6 +9,7 @@ import { patchMaterial } from './atmosphere.ts';
 import { broadleafGeometry, preserveCoverage, REGIONS, treeAtlas } from './treeModels.ts';
 import { loadModel } from './Landmarks.ts';
 import { ALPINE, type Biome } from './biome.ts';
+import { HeroGround, limestoneGeometry, limestoneMaterial, type HeroGroundOptions } from './heroGround.ts';
 import { Plantings, type Fields } from './Plantings.ts';
 import { STREET_LEDGE } from './Road.ts';
 import { PAVING_GLSL } from './groundTextures.ts';
@@ -197,6 +198,8 @@ export interface GroundCoverOptions {
   fields?: Fields;
   isWater?: (x: number, z: number) => boolean;
   density?: number;
+  /** The drawn terrain mesh, for the showpiece's grass. */
+  drawn?: HeroGroundOptions['drawn'];
   /** Land cover at a point: 0 none, 1 meadow, 2 built-up, 3 water. */
   coverAt?: (x: number, z: number) => number;
   /** Tree canopy 0..1 at a point (forest floor gets ferns instead of meadow grass). */
@@ -235,6 +238,9 @@ export class GroundCover extends THREE.Group {
   private pathMat: THREE.Material | null = null;
   private pathLines: { pts: Float32Array; half: number }[] = [];
   private pathGrid = new Map<number, number[]>();
+  private hero: HeroGround | null = null;
+  private slab: THREE.BufferGeometry | null = null;
+  private slabMat: THREE.Material | null = null;
 
   constructor(o: GroundCoverOptions) {
     super();
@@ -383,6 +389,35 @@ export class GroundCover extends THREE.Group {
     }
   }
 
+  private addHero() {
+    const o = this.o;
+    this.hero = new HeroGround({
+      drawn: o.drawn!,
+      roadEdge: (x, z) => {
+        const n = o.index.nearest(x, z, o.halfWidth + 20);
+        return n.index < 0 ? Infinity : n.dist - o.halfWidth;
+      },
+      roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
+      blocked: (x, z) => {
+        if (o.isWater?.(x, z)) return true;
+        if (!this.onOtherRoad(x, z)) return false;
+        // OSM's line of our own road is wider than the asphalt and a little off: along the edge only a side road counts,
+        // one that is still there 5 m further out
+        const d = (a: number, b: number) => o.index.nearest(a, b, o.halfWidth + 20).dist;
+        const here = d(x, z) - o.halfWidth;
+        if (!(here < 3)) return true;
+        const gx = d(x + 0.5, z) - d(x - 0.5, z), gz = d(x, z + 0.5) - d(x, z - 0.5), l = Math.hypot(gx, gz) || 1;
+        const out = 5.5 - here;
+        return this.onOtherRoad(x + (gx / l) * out, z + (gz / l) * out);
+      },
+      coverAt: (x, z) => o.coverAt?.(x, z) ?? 0,
+      canopyAt: (x, z) => o.canopyAt?.(x, z) ?? 0,
+      screeAt: (x, z) => o.screeAt?.(x, z) ?? 0,
+      atlas: treeAtlas(this.biome.atlas),
+    }, Math.min(1, o.density ?? 1));
+    this.add(this.hero);
+  }
+
   private onOtherRoad(x: number, z: number): boolean {
     const l = this.roadGrid.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16));
     if (!l) return false;
@@ -395,7 +430,11 @@ export class GroundCover extends THREE.Group {
     return false;
   }
 
-  update(s: number) {
+  update(s: number, cam?: THREE.Vector3) {
+    if (this.biome.showpiece && cam && this.o.drawn) {
+      if (!this.hero) this.addHero();
+      this.hero!.update(cam);
+    }
     const { route } = this.o;
     const count = Math.floor(route.length / CHUNK) + 1;
     const wanted = new Map<number, number>(); // chunk → distance from rider
@@ -633,6 +672,29 @@ export class GroundCover extends THREE.Group {
         }
       }
     }
+    const slabs: number[] = [];
+    if (B.showpiece) {
+      // the blades of heroGround.ts replace the tuft cards and round bushes
+      grass.length = flowers.length = cushions.length = 0;
+      // limestone breaking out of the cut banks: slabs half sunk in the slope, gathered in outcrops, never strewn evenly
+      for (let i = i0; i < i1; i += Math.max(1, Math.round(1.2 / route.step))) {
+        const s = i * route.step, h = route.heading[i];
+        for (const side of [-1, 1]) {
+          if (Math.sin(s * 0.043 + side * 1.9) + Math.sin(s * 0.0171 + side) < 1.05) continue;
+          for (let k = 0; k < 3; k++) {
+            const d = halfWidth + 1.9 + r() ** 1.5 * 6;
+            const x = route.x[i] + Math.cos(h) * d * side + (r() - 0.5) * 1.2, z = route.z[i] + Math.sin(h) * d * side + (r() - 0.5) * 1.2;
+            const near = index.nearest(x, z, halfWidth + 4);
+            if ((near.index >= 0 && near.dist < halfWidth + 1.7) || this.onOtherRoad(x, z)) continue;
+            const y = groundHeight(x, z);
+            const slope = Math.hypot(groundHeight(x + 1, z) - y, groundHeight(x, z + 1) - y);
+            if (!(slope > 0.42)) continue;
+            const size = 0.35 + r() * r() * 1.05;
+            slabs.push(x, y - size * 0.25, z, size, r() * 6.28, 0);
+          }
+        }
+      }
+    }
     const meshes: THREE.InstancedMesh[] = [];
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -694,6 +756,7 @@ export class GroundCover extends THREE.Group {
       this.add(mesh);
     };
     // Alpine tufts are wider than tall (tall cards read as spiky blades); carritx tussocks stand up
+    if (slabs.length) add((this.slab ??= limestoneGeometry(5)), (this.slabMat ??= limestoneMaterial()), slabs, 0.72, true, false);
     add(this.tuft, this.grassMat, grass, this.biome.tussocks ? 1.25 : 0.82, false, true, true);
     if (cushions.length && this.shrub && this.shrubMat) add(this.shrub, this.shrubMat, cushions, 0.8, true, true);
     if (this.palm && this.palmMats) add(this.palm, this.palmMats as unknown as THREE.Material, palms, 1, true, false);
@@ -827,6 +890,9 @@ export class GroundCover extends THREE.Group {
     }
     this.chunks.clear();
     this.plantings?.dispose();
+    this.hero?.dispose();
+    this.slab?.dispose();
+    this.slabMat?.dispose();
     this.pathMat?.dispose();
     this.tuft.dispose();
     this.flowerTuft.dispose();

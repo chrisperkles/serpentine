@@ -534,6 +534,32 @@ export class Terrain extends THREE.Group {
     return heightBest(x / frame.k + frame.mx0, -z / frame.k + frame.my0);
   }
 
+  /** The tile drawn at a world position (null while none is), and the height of its mesh there: what small plants stand on. */
+  drawnTile(x: number, z: number): object | null {
+    let list: Node[] | null = this.roots;
+    while (list) {
+      const n: Node | undefined = list.find((c) => x >= c.minX && x < c.maxX && z >= c.minZ && z < c.maxZ);
+      if (!n) return null;
+      if (n.mesh?.visible) return n;
+      list = n.children;
+    }
+    return null;
+  }
+
+  drawnHeight(tile: object, x: number, z: number): number {
+    const n = tile as Node;
+    if (!n.mesh) return NaN;
+    const cell = n.size / SEG;
+    const u = Math.min(SEG - 1e-4, Math.max(0, (x - n.minX) / cell)), v = Math.min(SEG - 1e-4, Math.max(0, (z - n.minZ) / cell));
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+    const p = (n.mesh.geometry.attributes.position as THREE.BufferAttribute).array;
+    const at = (ii: number, jj: number) => p[(jj * (SEG + 1) + ii) * 3 + 1];
+    const h10 = at(i + 1, j), h01 = at(i, j + 1);
+    // the two triangles of a cell share the edge from the top right to the bottom left
+    const h = a + b < 1 ? at(i, j) * (1 - a - b) + h10 * a + h01 * b : at(i + 1, j + 1) * (a + b - 1) + h10 * (1 - b) + h01 * (1 - a);
+    return n.mesh.position.y + h;
+  }
+
   dispose() {
     for (const r of this.roots) this.disposeNode(r);
     this.fallbackTex.dispose();

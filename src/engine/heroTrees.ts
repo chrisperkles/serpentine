@@ -1,0 +1,361 @@
+// The showpiece forest (biome.showpiece): spruces and beeches built from skeletons, limb by limb, with twig-sized
+// cards (public/textures/foliage-hero.png). Full trees stand within HERO_R of the camera; the same generator with
+// fewer, larger sprays gives the middle distance, and the impostors are rendered from the full trees.
+// Model space as in treeModels.ts: height 1, base at the origin.
+
+import * as THREE from 'three';
+import { patchMaterial } from './atmosphere.ts';
+import { Builder, preserveCoverage, REGIONS, rng, UP, type Region, type RGB } from './treeModels.ts';
+
+export const HERO_R = 78;
+/** Band over which the full tree dissolves into the simpler one (m). */
+const FADE = 12;
+
+/** x, z, radius of the hero zone; radius 0 switches it off. Shared by the hero trees and the bucket trees. */
+export const heroZone = { value: new THREE.Vector3(0, 0, 0) };
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+/** Bark along a trunk or limb: the texture repeats (mirrored) every ring instead of stretching over the whole length. */
+function barkTube(b: Builder, pts: THREE.Vector3[], radii: number[], seg: number, reg: Region, tint: RGB, flare = 0) {
+  const fr: [THREE.Vector3, THREE.Vector3][] = [];
+  let x: THREE.Vector3 | undefined;
+  for (let i = 0; i < pts.length; i++) {
+    const t = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize();
+    x = x ? x.clone().addScaledVector(t, -x.dot(t)).normalize() : V().crossVectors(Math.abs(t.y) > 0.9 ? V(1, 0, 0) : UP, t).normalize();
+    fr.push([x, V().crossVectors(t, x)]);
+  }
+  const dir = (i: number, k: number) => {
+    const a = (k / seg) * Math.PI * 2;
+    return fr[i][0].clone().multiplyScalar(Math.cos(a)).addScaledVector(fr[i][1], Math.sin(a));
+  };
+  // root flare: the first rings swell into a few buttresses
+  const rad = (i: number, k: number) => radii[i] * (1 + (i < 2 ? flare * (1 - i * 0.7) * (0.6 + 0.4 * Math.cos(((k % seg) / seg) * Math.PI * 2 * 4)) : 0));
+  for (let i = 0; i + 1 < pts.length; i++) {
+    for (let k = 0; k < seg; k++) {
+      const o = [dir(i, k), dir(i, k + 1), dir(i + 1, k + 1), dir(i + 1, k)];
+      const p = [
+        pts[i].clone().addScaledVector(o[0], rad(i, k)), pts[i].clone().addScaledVector(o[1], rad(i, k + 1)),
+        pts[i + 1].clone().addScaledVector(o[2], rad(i + 1, k + 1)), pts[i + 1].clone().addScaledVector(o[3], rad(i + 1, k)),
+      ];
+      const w = reg.u1 - reg.u0;
+      b.quadC(p, o, { ...reg, u0: reg.u0 + (w * k) / seg, u1: reg.u0 + (w * (k + 1)) / seg }, [tint, tint, tint, tint], false, i % 2 ? [1, 0] : [0, 1]);
+    }
+  }
+}
+
+/**
+ * A spray of twigs: a card from `at` along `dir`, bent downwards halfway and folded along its stem, so it never
+ * shows as one flat plane. `n` is the crown normal (light wraps the whole crown, not the card).
+ */
+function spray(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, len: number, wid: number, roll: number, sag: number, reg: Region, n: THREE.Vector3, ao0: number, ao1: number, bends = 2, fold = 0.25) {
+  const side = V().crossVectors(dir, UP).normalize();
+  if (side.lengthSq() < 0.5) side.set(1, 0, 0);
+  const up = V().crossVectors(side, dir).normalize();
+  const s = side.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll));
+  const f = V().crossVectors(s, dir).normalize();
+  const P = (t: number, v: number) => {
+    const p = at.clone().addScaledVector(dir, len * t).addScaledVector(s, v * wid).addScaledVector(f, -Math.abs(v) * wid * fold);
+    p.y -= sag * len * t * t;
+    return p;
+  };
+  const vm = (reg.v0 + reg.v1) / 2, w = reg.u1 - reg.u0;
+  for (let i = 0; i < bends; i++) {
+    const t0 = i / bends, t1 = (i + 1) / bends;
+    const a0 = ao0 + (ao1 - ao0) * t0, a1 = ao0 + (ao1 - ao0) * t1;
+    const u0 = reg.u0 + w * t0, u1 = reg.u0 + w * t1;
+    b.quad([P(t0, -1), P(t1, -1), P(t1, 0), P(t0, 0)], [n, n, n, n], { u0, u1, v0: reg.v0, v1: vm }, [a0, a1, a1, a0]);
+    b.quad([P(t0, 0), P(t1, 0), P(t1, 1), P(t0, 1)], [n, n, n, n], { u0, u1, v0: vm, v1: reg.v1 }, [a0, a1, a1, a0]);
+  }
+}
+
+/** Norway spruce: whorls of boughs that droop and lift again at the tip, twigs hanging from them like combs. */
+export function heroSpruce(seed: number, crownBase: number, full: boolean): THREE.BufferGeometry {
+  const b = new Builder(), r = rng(seed);
+  const lean = V((r() - 0.5) * 0.012, 0, (r() - 0.5) * 0.012);
+  const at = (t: number) => V(lean.x * Math.sin(t * 5), t, lean.z * Math.sin(t * 4 + 1));
+  const rings = full ? 13 : 5;
+  const pts: THREE.Vector3[] = [], rad: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const t = i === 0 ? -0.03 : (i / rings) ** 1.15 * 0.985;
+    pts.push(at(t));
+    rad.push(0.0125 * (1 - Math.max(t, 0)) ** 0.85 + 0.0012);
+  }
+  barkTube(b, pts, rad, full ? 9 : 5, REGIONS.barkDark, [0.62, 0.56, 0.52], full ? 0.7 : 0);
+  // dead, bare lower branches: the scaffold you see inside a closed spruce stand
+  if (full && crownBase > 0.2) {
+    for (let k = 0; k < 26; k++) {
+      const y = 0.08 + r() * (crownBase - 0.06), a = r() * 6.283, l = 0.025 + r() * 0.05;
+      const p = at(y), q = p.clone().add(V(Math.cos(a) * l, -l * (0.1 + r() * 0.35), Math.sin(a) * l));
+      b.limb(p, q, 0.0012, 0.0004, 3, REGIONS.barkDark, 0.4, 0.5);
+    }
+  }
+  const whorls = full ? 34 : 19;
+  for (let k = 0; k < whorls; k++) {
+    const rel = (k + r() * 0.5) / whorls;
+    const y = crownBase + rel * (0.965 - crownBase);
+    // narrow cone, widest a little above the crown base, ragged outline
+    const R = 0.235 * Math.pow(1 - rel, 0.82) * (0.72 + 0.28 * Math.min(1, rel * 7)) + 0.012;
+    const count = full ? (rel < 0.75 ? 6 : 5) : rel < 0.6 ? 6 : 5;
+    const twist = r() * 6.283;
+    for (let j = 0; j < count; j++) {
+      if (r() < 0.05) continue;
+      const a = twist + (j / count) * 6.283 + (r() - 0.5) * 0.5;
+      const out = V(Math.cos(a), 0, Math.sin(a));
+      const len = R * (0.68 + r() * 0.5);
+      const drop = 0.18 + 0.42 * (1 - rel) + r() * 0.12;
+      const from = at(y + (r() - 0.5) * 0.02);
+      // boughs sag, then the tip lifts
+      const B = (t: number) => from.clone().addScaledVector(out, len * t).add(V(0, len * (0.12 * t - drop * t * t * 1.25 + 0.28 * drop * t * t * t * t), 0));
+      const nrm = (t: number) => out.clone().multiplyScalar(0.55 + 0.35 * t).setY(0.62).normalize();
+      const ao = (t: number) => (0.3 + 0.7 * Math.pow(t, 0.8)) * (0.72 + 0.28 * rel);
+      if (!full) {
+        // one big spray along the bough and one hanging under it
+        const d = B(1).sub(B(0)).normalize();
+        spray(b, B(0.04), d, len * 1.08, len * 0.52, (r() - 0.5) * 0.5, 0.1, REGIONS.branch, nrm(0.7), ao(0.15), ao(1), 2, 0.45);
+        continue;
+      }
+      if (rel < 0.8) b.limb(B(0), B(0.55), 0.0021, 0.0011, 3, REGIONS.barkDark, 0.35, 0.45);
+      // twigs alternate along the bough and hang; one spray ends it
+      const n = Math.max(1, Math.round(len / 0.027));
+      const size = Math.min(0.056, 0.026 + len * 0.2);
+      for (let q = 0; q < n; q++) {
+        const t = 0.16 + (0.74 * (q + r() * 0.7)) / n;
+        const p = B(t);
+        const fw = B(Math.min(1, t + 0.1)).sub(p).normalize();
+        for (const s of [-1, 1]) {
+          const sd = V(-out.z * s, 0, out.x * s);
+          const d = fw.clone().multiplyScalar(0.75).addScaledVector(sd, 0.72 + r() * 0.3).add(V(0, -0.22 - r() * 0.4, 0)).normalize();
+          const l = size * (1.05 - 0.35 * t) * (0.8 + r() * 0.45);
+          spray(b, p, d, l, l * 0.52, (r() - 0.5) * 1.1, 0.25, REGIONS.branch, nrm(t), ao(t * 0.75), ao(Math.min(1, t + 0.25)), 1, 0.4);
+        }
+      }
+      const d = B(1).sub(B(0.8)).normalize();
+      spray(b, B(0.72), d, Math.max(size, len * 0.36), Math.max(size, len * 0.36) * 0.5, (r() - 0.5) * 0.4, 0, REGIONS.branch, nrm(1), ao(0.8), 1, 2, 0.35);
+    }
+  }
+  // leader
+  for (let j = 0; j < 3; j++) spray(b, V(0, 0.93, 0), V(Math.cos(j * 2.1) * 0.16, 1, Math.sin(j * 2.1) * 0.16).normalize(), 0.065, 0.02, j, 0, REGIONS.branch, V(0, 1, 0), 0.8, 1, 1);
+  return b.build();
+}
+
+/** Beech: smooth grey bole, limbs that rise steeply and arch over, leaves in flat layered sprays. */
+export function heroBeech(seed: number, crownBase: number, width: number, full: boolean): THREE.BufferGeometry {
+  const b = new Builder(), r = rng(seed);
+  const wob = r() * 6;
+  const at = (t: number) => V(Math.sin(t * 4 + wob) * 0.014 - Math.sin(wob) * 0.014, t, Math.cos(t * 3.3 + wob) * 0.012 - Math.cos(wob) * 0.012);
+  const bark: RGB = [1.75, 1.7, 1.6];
+  const top = 0.82, rings = full ? 9 : 4;
+  const pts: THREE.Vector3[] = [], rad: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const t = i === 0 ? -0.03 : (i / rings) * top;
+    pts.push(at(t));
+    rad.push(0.0165 * (1 - Math.max(0, t) / 0.98) ** 0.7 + 0.001);
+  }
+  barkTube(b, pts, rad, full ? 9 : 5, REGIONS.barkLight, bark, full ? 0.8 : 0);
+
+  const cy = crownBase + (0.98 - crownBase) * 0.48, ry = (0.98 - crownBase) * 0.54, rx = 0.33 * width;
+  /** 0 in the middle of the crown, 1 at its surface. */
+  const depth = (p: THREE.Vector3) => Math.min(1, Math.hypot(p.x / rx, (p.y - cy) / ry, p.z / rx));
+  const leaf = (p: THREE.Vector3, d: THREE.Vector3, l: number, flat: number) => {
+    const k = depth(p);
+    const ao = 0.4 + 0.6 * k * k * (0.8 + 0.2 * Math.min(1, Math.max(0, (p.y - cy) / ry + 0.6)));
+    const n = V(p.x / rx, (p.y - cy) / ry + 0.45, p.z / rx).normalize();
+    spray(b, p, d, l, l * 0.5, flat, 0.18, REGIONS.leaves, n, ao * 0.85, ao, full ? 2 : 1, 0.18);
+  };
+  const limbs = full ? 26 : 15;
+  for (let k = 0; k < limbs; k++) {
+    const f = k / (limbs - 1);
+    const t0 = crownBase * 0.86 + (top - crownBase * 0.86) * Math.pow(f, 0.85);
+    const a = k * 2.399 + (r() - 0.5) * 0.7;
+    const out = V(Math.cos(a), 0, Math.sin(a));
+    // the reach follows the crown's outline; every limb a little different, so the edge is uneven
+    const yt = Math.min(0.97, t0 + (0.1 + 0.12 * r()) * (1.1 - f * 0.6));
+    const reach = rx * Math.sqrt(Math.max(0.05, 1 - ((yt - cy) / ry) ** 2)) * (0.72 + r() * 0.42);
+    const from = at(t0);
+    const L = (t: number) => from.clone().addScaledVector(out, reach * (0.25 * t + 0.75 * t ** 1.25)).add(V(0, (yt - t0) * Math.sin(t * 1.75) * 1.02, 0)).add(V(Math.sin(t * 7 + k), 0, Math.cos(t * 6 + k)).multiplyScalar(0.008 * t));
+    const w0 = 0.0072 * (1 - f * 0.55);
+    barkTube(b, [L(0), L(0.33), L(0.66), L(1)], [w0, w0 * 0.7, w0 * 0.42, w0 * 0.15], full ? 5 : 3, REGIONS.barkLight, bark.map((c) => c * 0.8) as RGB);
+    const subs = full ? 8 : 4;
+    for (let s = 0; s < subs; s++) {
+      const t = 0.3 + (0.68 * (s + r() * 0.6)) / subs;
+      const p = L(t);
+      const fw = L(Math.min(1, t + 0.1)).sub(p).setY(0.0).normalize();
+      const sd = V(-out.z, 0, out.x).multiplyScalar(s % 2 ? 1 : -1);
+      const d = fw.multiplyScalar(0.7).addScaledVector(sd, 0.9).add(V(0, -0.25 + r() * 1.25, 0)).normalize();
+      const l = reach * (0.5 - 0.22 * t) * (0.75 + r() * 0.5) + 0.02;
+      const q = p.clone().addScaledVector(d, l);
+      if (full) b.limb(p, q, w0 * 0.34, w0 * 0.08, 3, REGIONS.barkLight, 1.0, 1.0);
+      const leaves = full ? 6 : 2;
+      for (let e = 0; e < leaves; e++) {
+        const u = 0.25 + (0.75 * (e + r() * 0.5)) / leaves;
+        const c = p.clone().lerp(q, u);
+        const la = Math.atan2(d.z, d.x) + (e % 2 ? 1 : -1) * (0.35 + r() * 0.75);
+        const ld = V(Math.cos(la), (r() - 0.45) * 1.5, Math.sin(la)).normalize();
+        leaf(c, ld, full ? 0.058 + r() * 0.034 : 0.12 + r() * 0.05, (r() - 0.5) * 2.4);
+      }
+    }
+    leaf(L(0.86), L(1).sub(L(0.8)).normalize(), full ? 0.085 : 0.14, (r() - 0.5) * 0.8);
+  }
+  // the upright top shoots
+  for (let k = 0; k < (full ? 16 : 6); k++) {
+    const a = k * 2.399, s = 0.05 * Math.sqrt(k / 6);
+    leaf(at(top + r() * 0.1).add(V(Math.cos(a) * s, 0, Math.sin(a) * s)), V(Math.cos(a) * 0.7, 0.8, Math.sin(a) * 0.7).normalize(), full ? 0.08 : 0.13, r());
+  }
+  return b.build();
+}
+
+/** A young beech or hazel, about 1 unit tall: a few thin stems with leaves to the ground. */
+export function saplingGeometry(seed: number): THREE.BufferGeometry {
+  const b = new Builder(), r = rng(seed);
+  for (let k = 0; k < 5; k++) {
+    const a = k * 1.257 + r(), tip = V(Math.cos(a) * (0.2 + r() * 0.25), 0.6 + r() * 0.4, Math.sin(a) * (0.2 + r() * 0.25));
+    b.limb(V(0, -0.05, 0), tip, 0.009, 0.003, 3, REGIONS.barkLight, 0.7, 1);
+    for (let j = 0; j < 7; j++) {
+      const p = tip.clone().multiplyScalar(0.28 + 0.12 * j), la = a + (j % 2 ? 1 : -1) * (0.5 + r());
+      spray(b, p, V(Math.cos(la), 0.15 + r() * 0.4, Math.sin(la)).normalize(), 0.22 + r() * 0.1, 0.13, (r() - 0.5) * 1.2, 0.3, REGIONS.leaves, V(Math.cos(la) * 0.5, 0.85, Math.sin(la) * 0.5).normalize(), 0.5 + 0.06 * j, 0.65 + 0.05 * j, 1, 0.2);
+    }
+  }
+  return b.build();
+}
+
+/** Drop or dissolve instances at the hero zone's edge: `inside` keeps the trees within it, else those beyond. */
+function zoneCut(shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, inside: boolean) {
+  shader.uniforms.uHeroZone = heroZone;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 uHeroZone;\nvarying float vZone;')
+    .replace(/}\s*$/, `
+  float zd = length(instanceMatrix[3].xz - uHeroZone.xy);
+  vZone = uHeroZone.z < 1.0 ? ${inside ? '0.0' : '1.0'} : ${inside ? '1.0 - ' : ''}smoothstep(uHeroZone.z - ${FADE.toFixed(1)}, uHeroZone.z, zd);
+  // outside its zone the whole instance folds into a point off screen
+  if (vZone <= 0.0) gl_Position = vec4(2.0, 2.0, 0.5, 1.0);
+}`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vZone;')
+    .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+{
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (vZone < 1.0 && ${inside ? 'ign > vZone' : '1.0 - ign > vZone'}) discard;
+}`);
+}
+
+/**
+ * Leaves let light through: the sun lights a leaf from both sides, softer behind, and glows through when we look
+ * towards it. Inside the direct-light term, so shadows (terrain, crowns, clouds) dim it like everything else.
+ */
+const LEAF_LIGHT = /* glsl */ `
+void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight) {
+  float nl = dot(geometryNormal, directLight.direction);
+  if (vMapUv.y < 0.5) {
+    reflectedLight.directDiffuse += saturate(nl) * directLight.color * BRDF_Lambert(material.diffuseColor);
+    return;
+  }
+  float broad = step(0.5, vMapUv.x);
+  float front = clamp((nl + 0.35) / 1.35, 0.0, 1.0);
+  float through = pow(clamp(dot(-geometryViewDir, directLight.direction), 0.0, 1.0), 3.0);
+  // chlorophyll and carotene: transmitted light is more saturated than reflected light
+  vec3 tint = material.diffuseColor;
+  vec3 deep = tint * tint / max(max(tint.r, max(tint.g, tint.b)), 1e-3);
+  float amount = mix(0.16, 0.5, broad) + mix(0.5, 2.1, broad) * through;
+  reflectedLight.directDiffuse += directLight.color * (front * BRDF_Lambert(tint) + amount * BRDF_Lambert(mix(tint, deep, 0.6)));
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Leaf
+`;
+
+export function leafMaterial(map: THREE.Texture, zone: 'inside' | 'outside' | 'none', key: string, vertexColors = true): THREE.MeshLambertMaterial {
+  const mat = preserveCoverage(
+    patchMaterial(new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors }), { key: `${key}:${zone}`, wind: true }),
+    2048, 0.24,
+  );
+  mat.alphaToCoverage = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    prev.call(mat, shader, renderer);
+    // leaves tremble on their own, faster than the crown sways
+    shader.vertexShader = shader.vertexShader.replace('atmoWp = modelMatrix * atmoWp;', `atmoWp = modelMatrix * atmoWp;
+if (uv.y > 0.5) {
+  float fl = uTime * 2.6 + dot(atmoWp.xyz, vec3(2.1, 1.7, 2.7));
+  atmoWp.xyz += vec3(sin(fl), 0.7 * sin(fl * 1.31 + 1.0), cos(fl * 0.87)) * 0.018;
+}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${LEAF_LIGHT}`)
+      // the crown's normal on both sides of a card
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+    // MSAA extrapolates varyings at the rim of sub-pixel cards (see heroGround.ts)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.5);');
+    if (zone !== 'none') zoneCut(shader, zone === 'inside');
+  };
+  return mat;
+}
+
+export function leafDepthMaterial(map: THREE.Texture, zone: 'inside' | 'outside'): THREE.MeshDepthMaterial {
+  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.4 });
+  mat.onBeforeCompile = (shader) => zoneCut(shader, zone === 'inside');
+  mat.customProgramCacheKey = () => `herodepth:${zone}`;
+  return mat;
+}
+
+const STRIDE = 9;
+const CELL = 40;
+
+/** The full trees around the camera, picked from all trees of the route whenever it has moved a few metres. */
+export class HeroTrees {
+  readonly meshes: THREE.InstancedMesh[] = [];
+  private cells = new Map<string, { kind: number; data: number[] }[]>();
+  private at = new THREE.Vector2(1e9, 1e9);
+
+  /** `kinds`: per kind the variants of its model; `trees`: per kind x, y, z, width, height, rotation, r, g, b … */
+  constructor(kinds: THREE.BufferGeometry[][], trees: number[][][], map: THREE.Texture) {
+    const mat = leafMaterial(map, 'inside', 'hero');
+    const depth = leafDepthMaterial(map, 'inside');
+    const offset: number[] = [];
+    let n = 0;
+    for (const variants of kinds) {
+      offset.push(n);
+      n += variants.length;
+      for (const g of variants) {
+        const m = new THREE.InstancedMesh(g, mat, 700);
+        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(700 * 3), 3);
+        m.count = 0;
+        m.castShadow = m.receiveShadow = true;
+        m.customDepthMaterial = depth;
+        m.frustumCulled = false;
+        this.meshes.push(m);
+      }
+    }
+    trees.forEach((lists, kind) => {
+      for (const arr of lists) {
+        for (let k = 0; k < arr.length; k += STRIDE) {
+          const key = `${Math.floor(arr[k] / CELL)},${Math.floor(arr[k + 2] / CELL)}`;
+          let l = this.cells.get(key);
+          if (!l) this.cells.set(key, (l = []));
+          const v = Math.floor(((arr[k + 5] * 7.13) % 1) * kinds[kind].length);
+          l.push({ kind: offset[kind] + v, data: arr.slice(k, k + STRIDE) });
+        }
+      }
+    });
+  }
+
+  update(cam: THREE.Vector3) {
+    heroZone.value.set(cam.x, cam.z, HERO_R);
+    if (Math.hypot(cam.x - this.at.x, cam.z - this.at.y) < 5) return;
+    this.at.set(cam.x, cam.z);
+    for (const m of this.meshes) m.count = 0;
+    const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = V(), scl = V();
+    const R = HERO_R + 6;
+    for (let cx = Math.floor((cam.x - R) / CELL); cx <= Math.floor((cam.x + R) / CELL); cx++) {
+      for (let cz = Math.floor((cam.z - R) / CELL); cz <= Math.floor((cam.z + R) / CELL); cz++) {
+        for (const { kind, data: d } of this.cells.get(`${cx},${cz}`) ?? []) {
+          const m = this.meshes[kind];
+          if (m.count >= 700 || Math.hypot(d[0] - cam.x, d[2] - cam.z) > R) continue;
+          mat.compose(pos.set(d[0], d[1], d[2]), q.setFromAxisAngle(UP, d[5]), scl.set(d[3], d[4], d[3]));
+          mat.toArray(m.instanceMatrix.array, m.count * 16);
+          m.instanceColor!.array.set([d[6], d[7], d[8]], m.count * 3);
+          m.count++;
+        }
+      }
+    }
+    for (const m of this.meshes) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true;
+  }
+}

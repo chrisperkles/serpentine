@@ -127,6 +127,7 @@ From `research/gaisberg/qa-sweep.md` (2026-10-11). Each needs re-checking in the
 | 2026-10-11 | The rider should be more detailed and higher-res | Close camera shows the low-poly rider | Done (Blender rider, 71k tris) |
 | 2026-10-11 | "can we get for gaisberg like 5-10 min easy lead in route?" | Warm up before the climb starts | Done: 2.9 km from Gnigl on the B158, easy resistance, about 7–10 min |
 | 2026-10-11 | Get rid of the big gradient sign; numbers bigger and grouped; show VAM | It's annoying to see all the time, and the laptop is 2 m away so the small numbers can't be read | Done: sign removed, HUD in three groups sized for 2 m, VAM (30 s) in the climb group (all routes) |
+| 2026-12-27 | Two bug-fix before/afters were "only minor, what can be improved more?" | He wants a jump you see at once | Showpiece kilometre around km 6 built on branch `showpiece-gaisberg`, waiting for his verdict |
 
 ## Status
 
@@ -148,3 +149,9 @@ tuft pattern; the lidar and the 10 m global tiles differ by 0.3 to 1 m where the
 
 **2026-12-13** · Morning shade, forest edges and leaves along the verge.
 Chase comparison at 6.02 km (morning). Independent visual review pending.
+
+Showpiece 2026-12-27 (branch `showpiece-gaisberg`, not merged): new trees, wide tree shadows, sunbeams, volumetric
+cumulus, grass blades to the asphalt, fallen leaves, saplings and limestone outcrops. Judged around km 5.6 to 6.5, active on
+the whole route; foliage is fixed to 24 October. `?showpiece=0` shows the route without it.
+Review 2026-12-27 (`research/gaisberg/review-2026-12-27.md`): REJECT, mean 3.57, no blockers. Place is 3 (needs 4): limestone
+slabs with roots at the road are missing; verge blades still read spiky up close; spruce shapes repeat.

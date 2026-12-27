@@ -16,6 +16,7 @@ import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
+import { HeroTrees, heroBeech, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
 
@@ -187,6 +188,7 @@ export class Vegetation extends WorldGroup {
   private buckets: Bucket[] = [];
   private nearDistance = NEAR;
   private drifting: number[] = [];
+  private hero: HeroTrees | null = null;
 
   private leafEdge(route: Route, opts: VegetationOptions, i: number, x: number, y: number, z: number, height: number) {
     if (!opts.leafEdges || i < 0 || i >= route.n || height < 4) return;
@@ -231,6 +233,8 @@ export class Vegetation extends WorldGroup {
     // Sydney: Norfolk pine (F) and Moreton Bay fig (O) in the conifer slots, a tall gum (F) and a leafy street tree (O),
     // then an angophora (A) and a coastal banksia (B)
     const park = biome.buildings === 'manhattan';
+    const show = !!biome.showpiece;
+    if (show) this.nearDistance = 120;
     // The full trees now cost more. Switch distant blocks to the six baked silhouettes earlier.
     if (biome.parkTrees) this.nearDistance = 165;
     // Rio: coconut palm (F) and imperial palm (O), tropical almond (F) and ficus street tree (O), forest dome (A), fig (B)
@@ -270,6 +274,13 @@ export class Vegetation extends WorldGroup {
           beechF: broadleafGeometry(2, 0.34, 1.0),
           beechO: broadleafGeometry(9, 0.24, 1.2),
         }
+        : show
+        ? {
+          spruceF: heroSpruce(1, 0.36, false),
+          spruceO: heroSpruce(5, 0.07, false),
+          beechF: heroBeech(2, 0.42, 0.95, false),
+          beechO: heroBeech(9, 0.2, 1.1, false),
+        }
         : {
           spruceF: spruceGeometry(1, 0.36),
           spruceO: spruceGeometry(5, 0.07),
@@ -295,7 +306,7 @@ export class Vegetation extends WorldGroup {
       }
       : { spruceF: coniferGeometry(1), spruceO: coniferGeometry(1), beechF: broadGeometry(1), beechO: broadGeometry(1), extraA: broadGeometry(1), extraB: broadGeometry(1) };
     const atlas = treeAtlas(biome.atlas);
-    const nearMat = preserveCoverage(
+    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid') : preserveCoverage(
       patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
         key: `treecard2:${biome.id}${park ? ':ny' : biome.parkTrees ? ':park' : ''}`,
         wind: true,
@@ -303,7 +314,19 @@ export class Vegetation extends WorldGroup {
       2048,
       biome.conifer === 'pine' ? 0.15 : 0.3,
     );
-    lightFoliage(nearMat, !!biome.parkTrees);
+    if (!show) lightFoliage(nearMat, !!biome.parkTrees);
+    // the full trees near the camera; the simpler ones make room for them (heroTrees.ts)
+    const full = show
+      ? [
+        [heroSpruce(1, 0.36, true), heroSpruce(21, 0.42, true)], [heroSpruce(5, 0.07, true), heroSpruce(25, 0.12, true)],
+        [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
+      ]
+      : null;
+    if (full) {
+      const all = [...lists.values()];
+      this.hero = new HeroTrees(full, (['spruceF', 'spruceO', 'beechF', 'beechO'] as const).map((k) => all.map((l) => l[k])), atlas);
+      this.add(...this.hero.meshes);
+    } else heroZone.value.z = 0;
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     blank.needsUpdate = true;
     const farMat = o.renderer
@@ -320,12 +343,12 @@ export class Vegetation extends WorldGroup {
       const renderer = o.renderer;
       void treeAtlasReady(biome.atlas).then((tex) => {
         if (this.disposed) return;
-        farMat.map = renderImpostorAtlas(renderer, six ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
+        farMat.map = renderImpostorAtlas(renderer, six ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : full ? full.map((v) => v[0]) : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
         farMat.needsUpdate = true;
         blank.dispose();
       });
     }
-    const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
+    const depthMat = show ? leafDepthMaterial(atlas, 'outside') : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -501,8 +524,11 @@ export class Vegetation extends WorldGroup {
         if (med) pineTint(r1, tint);
         else coniferTint(day, y, r1, larch, tint);
         // pines: crowns as wide as the canopy model says (open, umbrella-like)
-        const w = med ? Math.min(Math.max(cr / 0.3, h * 0.45), h * 1.1) : Math.min(Math.max(cr / 0.24, h * 0.42), h * 0.95);
-        add(edge ? 'spruceO' : 'spruceF', x, y - 0.4, z, w, h * (larch ? 0.92 : 1), r1 * 6.283, tint);
+        let w = med ? Math.min(Math.max(cr / 0.3, h * 0.45), h * 1.1) : Math.min(Math.max(cr / 0.24, h * 0.42), h * 0.95);
+        // beside the lane a spruce is trimmed up: boughs to the ground hung across the road
+        const lane = o.biome?.showpiece === true && near.dist - hw < Math.max(3.2, w * 0.2);
+        if (lane) w = Math.min(w, h * 0.5);
+        add(edge && !lane ? 'spruceO' : 'spruceF', x, y - 0.4, z, w, h * (larch ? 0.92 : 1), r1 * 6.283, tint);
       } else {
         // park: ~35 % elm, 30 % plane, 35 % oak/maple; trees by the drive lean to elm and plane
         let sp: 'elm' | 'plane' | 'oak' | null = null;
@@ -797,6 +823,7 @@ export class Vegetation extends WorldGroup {
   }
 
   update(cam: THREE.Vector3, range = 1) {
+    this.hero?.update(cam);
     const nearD = this.nearDistance * range;
     const farD = FAR * range;
     for (const b of this.buckets) {

@@ -58,6 +58,8 @@ export const terrainUniforms = {
   uBankTex: { value: blank as THREE.Texture },
   uBanks: { value: 0 },
   uVillage: { value: 0 },
+  /** The showpiece (biome.showpiece): blades of grass carry the relief, so the ground's own grain is calmer. */
+  uCalm: { value: 0 },
   /** Height bands: lowland (vegetated banks) fades out over x..y, snow fades in over z..w (Alpine 1450,1900,1500,1950). */
   uBands: { value: new THREE.Vector4(1450, 1900, 1500, 1950) },
   /** Rockies (biome.rockies): layered limestone walls, scree, conifer slopes, glacial lakes. */
@@ -116,6 +118,7 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uRockies.value = b.rockies ? 1 : 0;
   terrainUniforms.uTill.value.w = 0;
   terrainUniforms.uVillage.value = b.buildings === 'danube' || b.buildings === 'seewinkel' ? 1 : 0;
+  terrainUniforms.uCalm.value = b.showpiece ? 1 : 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
   terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets || b.townGround ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney
@@ -212,6 +215,7 @@ uniform sampler2D uLawnTex;
 uniform sampler2D uBankTex;
 uniform float uBanks;
 uniform float uVillage;
+uniform float uCalm;
 uniform vec4 uBands;
 uniform float uRockies;
 uniform vec4 uTill;
@@ -366,6 +370,11 @@ float tBump = 0.0;
     float thinB = 0.5 + 0.5 * sin(bedY * 19.0 + tNoise(q.xz * 0.35) * 3.0);
     vec3 flysch = mix(vec3(0.2, 0.19, 0.165), vec3(0.34, 0.315, 0.265), bedA) * (0.88 + 0.2 * thinB) * (0.8 + 0.4 * tNoise(q.xz * 0.5 + q.y * 0.8));
     flysch = mix(flysch, vec3(0.1, 0.13, 0.06), 0.25 * smoothstep(0.55, 0.8, tNoise(q.xz * 0.9 + q.y * 0.12)));
+    // the showpiece's faces are pale, fractured limestone in thick uneven beds
+    float crack = texture2D(uRockTex, q.zy * vec2(0.31, 0.55)).r * bw.x + texture2D(uRockTex, q.xz * 0.31).r * bw.y + texture2D(uRockTex, q.xy * vec2(0.31, 0.55)).r * bw.z;
+    vec3 lime = mix(vec3(0.2, 0.2, 0.185), vec3(0.42, 0.41, 0.37), smoothstep(0.25, 0.75, crack)) * (0.75 + 0.5 * tNoise(q.xz * 0.3 + q.y * 0.9));
+    lime = mix(lime, vec3(0.13, 0.155, 0.07), 0.65 * smoothstep(0.45, 0.72, tNoise(q.xz * 0.6 + q.y * 0.35)));
+    flysch = mix(flysch, lime, uCalm);
     rockTint = mix(rockTint, flysch * clamp(dot(wide, vec3(0.33)) / 0.2, 0.8, 1.2), lowland * 0.85);
   }
   base = mix(base, rockTint, steep);
@@ -798,6 +807,7 @@ float tBump = 0.0;
   vec3 wn = normalize(vTWNormal);
   vec3 dpx = dFdx(vAtmoWorld);
   vec3 dpy = dFdy(vAtmoWorld);
+  tBump *= 1.0 - 0.75 * uCalm;
   float dhx = dFdx(tBump);
   float dhy = dFdy(tBump);
   vec3 r1 = cross(dpy, wn);

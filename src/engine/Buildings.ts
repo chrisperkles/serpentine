@@ -279,7 +279,7 @@ function addBuilding(
   }
   const base = gmin - 0.6;
   // Mallorca: small rural houses have low hipped/gabled tile roofs, town blocks are flat with terraces
-  let roofShape = bld.roof;
+  let roofShape = timberService && bld.kind === 'service' && !bld.explicitRoof ? 'gabled' as typeof bld.roof : bld.roof;
   if (style.flatTowns && !bld.explicitRoof) {
     let ar = 0;
     for (let i = 0; i < ring.length; i++) {
@@ -300,7 +300,7 @@ function addBuilding(
   const cx = local.reduce((s, p) => s + p.x, 0) / local.length;
   const cz = local.reduce((s, p) => s + p.y, 0) / local.length;
   const centre = new THREE.Vector3(cx, (base + wallTop) / 2, cz);
-  const barn = ['barn', 'farm_auxiliary', 'hut', 'cabin', 'shed', 'stable', 'cowshed'].includes(bld.kind);
+  const barn = (timberService && bld.kind === 'service') || ['barn', 'farm_auxiliary', 'hut', 'cabin', 'shed', 'stable', 'cowshed'].includes(bld.kind);
   const big = ['apartments', 'commercial', 'industrial', 'retail', 'office', 'school', 'public', 'hospital'].includes(bld.kind);
   // mountain huts and inns (Goasn Alm, Gersbergalm, the Alpenhaus on the Kitzbüheler Horn…): all-timber
   // chalets with shingle roofs
@@ -320,7 +320,7 @@ function addBuilding(
   const mares = med && (barn || (pitched && rnd(seed + 9) > 0.55));
   // industrial blocks (the base of the Mont Ventoux transmitter), utility buildings (substations) and
   // site containers are bare concrete or metal, never a house
-  const plant = bld.kind === 'industrial' || bld.kind === 'container' || bld.kind === 'service';
+  const plant = !barn && (bld.kind === 'industrial' || bld.kind === 'container' || bld.kind === 'service');
   const wallSurf = plant || church ? TRIM : med ? (mares ? MARES : MALLORCA) : alm ? TIMBER : barn ? WOOD : big && levels > 3 ? GLASSWALL : PLASTER;
   if (plant && !bld.wallColour) wall.copy(srgb(0.84, 0.84, 0.82));
   if (church && !bld.wallColour) wall.copy(srgb(0.94, 0.93, 0.89));
@@ -2395,6 +2395,8 @@ const ringPts = (r: Float32Array) => {
 /** The route being built around (Sydney only): houses turn their verandahs to the street it runs along. */
 let sydneyStreet: RouteIndex | null = null;
 /** The park drive being built around (Central Park only): low buildings near it are park buildings, not avenue blocks. */
+/** The showpiece: small utility buildings are timber sheds with a pitched roof, not bare boxes. */
+let timberService = false;
 let parkIndex: RouteIndex | null = null;
 /** Distance from a point to the ridden road (Banff only): the front of a building is the face nearer to it. */
 let banffStreet: ((x: number, z: number) => number) | null = null;
@@ -2421,6 +2423,7 @@ export class Buildings extends WorldGroup {
     sydneyStreet = style.sydney ? index : null;
     setRioStreet(style.rio ? index : null, style.rio ? osm : undefined);
     if (style.london) setLondonRoute(index);
+    timberService = !!biome.showpiece;
     parkIndex = biome.carFree ? index : null;
     banffStreet = style.banff ? (x, z) => { const h = index.nearest(x, z, 160); return h.index >= 0 ? h.dist : 1e9; } : null;
     const mat = facadeMaterial(style);

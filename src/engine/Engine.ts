@@ -28,6 +28,8 @@ import { buildHoodoos } from './banffRock.ts';
 import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask } from './terrainMaterial.ts';
 import { Vegetation } from './Vegetation.ts';
 import { GroundCover } from './GroundCover.ts';
+import { CloudDome } from './CloudDome.ts';
+import { SunShaftsPass } from './sunShafts.ts';
 import { Landmarks, loadRouteScene, type Placement } from './Landmarks.ts';
 import { ALPINE, biomeFor, type Biome } from './biome.ts';
 import { Roadside, type BarrierSpan } from './Roadside.ts';
@@ -104,6 +106,11 @@ export class Engine {
   readonly rig = new CameraRig();
   private composer: EffectComposer;
   private ao: N8AOPostPass;
+  /** Showpiece routes: tree shadows out to 170 m (a shadow map, not a light), sunbeams through them, cumulus. */
+  private sunFar = new THREE.DirectionalLight(0x000000, 0);
+  private farAge = 0;
+  private shafts: SunShaftsPass;
+  private clouds: CloudDome | null = null;
   private sun = new THREE.DirectionalLight(0xffffff, 2.5);
   private hemi = new THREE.HemisphereLight(0xbcd0ff, 0x4a4030, 1.2);
   private sky = new Sky();
@@ -203,6 +210,9 @@ export class Engine {
       aoRender(...args);
     };
     this.composer.addPass(this.ao);
+    this.shafts = new SunShaftsPass(this.camera, this.sunFar, this.renderer.capabilities.reversedDepthBuffer);
+    this.shafts.enabled = false;
+    this.composer.addPass(this.shafts);
     this.composer.addPass(
       new EffectPass(
         this.camera,
@@ -222,7 +232,14 @@ export class Engine {
     // shadow types do), so the sign flips here or lit walls shadow themselves
     this.sun.shadow.bias = this.renderer.capabilities.reversedDepthBuffer ? 0.0004 : -0.0004;
     this.sun.shadow.normalBias = 0.04;
-    this.scene.add(this.sun, this.sun.target, this.hemi, this.sky);
+    this.sunFar.castShadow = true;
+    this.sunFar.visible = false;
+    this.sunFar.shadow.autoUpdate = false;
+    Object.assign(this.sunFar.shadow.camera, { left: -FAR_BOX, right: FAR_BOX, bottom: -FAR_BOX, top: FAR_BOX, near: 1, far: 900 });
+    this.sunFar.shadow.bias = this.renderer.capabilities.reversedDepthBuffer ? 0.0009 : -0.0009;
+    this.sunFar.shadow.normalBias = 0.3;
+    this.sunFar.shadow.mapSize.set(2048, 2048);
+    this.scene.add(this.sun, this.sun.target, this.hemi, this.sky, this.sunFar, this.sunFar.target);
     this.setQuality(quality);
     this.setTime('golden');
 
@@ -317,6 +334,9 @@ export class Engine {
     this.updateEnvironment();
     // valley-fog inversions sit a fixed height above the valley floor of the route
     atmo.uFogTop.value = t.fogAbove !== undefined && this.world ? this.world.route.minEle + t.fogAbove : -1e4;
+    this.farAge = 0;
+    this.shafts.strength.value = t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052;
+    this.clouds?.start(Math.min(0.56, 0.32 + t.cloudCover * 0.42));
     this.sun.color.setRGB(...t.sun);
     this.sun.intensity = t.sunIntensity;
     this.hemi.color.setRGB(...t.ambientSky);
@@ -348,8 +368,19 @@ export class Engine {
     this.unloadWorld();
     const sceneDef = await loadRouteScene(route.id);
     // scenes/<id>.json "biomeTweaks" adjust the regional look for one route (Sa Calobra's grey rock)
-    const biome = biomeFor(route, sceneDef?.biome as string | undefined, sceneDef?.biomeTweaks as Partial<Biome> | undefined);
+    const biome = biomeFor(route, sceneDef?.biome as string | undefined, {
+      ...(sceneDef?.biomeTweaks as Partial<Biome> | undefined),
+      // ?showpiece=0: the route without it, for before and after frames
+      ...(new URLSearchParams(location.search).get('showpiece') === '0' ? {} : (sceneDef?.showpiece as Partial<Biome> | undefined)),
+    });
     this.biome = biome;
+    if (biome.showpiece) {
+      this.clouds ??= new CloudDome();
+      this.clouds.start(0.5);
+    } else {
+      this.clouds?.dispose();
+      this.clouds = null;
+    }
     // the rider starts in the lane of the country's traffic: left of the heading where cars keep left
     this.lateral = this.targetLateral = biome.leftHand ? -1.7 : 1.7;
     setTerrainBiome(biome);
@@ -470,7 +501,7 @@ export class Engine {
       await new Promise((r) => setTimeout(r, 0));
       const leafEdges = !biome.evergreen && !biome.carFree && dayOfYear() >= 270 ? new Float32Array(route.n * 2) : undefined;
       const trees = new Vegetation(route, index, osm, {
-        leafEdges,
+        leafEdges, day: biome.day,
         corridor: baked ? 550 : CORRIDOR, spacing: 6.5, roadHalfWidth: halfWidth, heightAt, baked, renderer: this.renderer, biome,
         rawHeightAt: (x, z) => terrain.heightAt(x, z),
       });
@@ -539,6 +570,7 @@ export class Engine {
       index: world.index,
       halfWidth: world.halfWidth,
       groundHeight: (x, z) => world.terrain.groundHeight(x, z),
+      drawn: world.terrain,
       roads: osm?.roads,
       isWater: mask
         ? (x, z) => {
@@ -1020,7 +1052,7 @@ export class Engine {
       this.cameraOverride?.(this.camera);
       w.terrain.update(this.camera);
       w.trees?.update(this.camera.position, this.preset.trees);
-      w.cover?.update(this.riderS);
+      w.cover?.update(this.riderS, this.camera.position);
       w.life.update(dt, this.riderS, this.riderDir, this.riderSpeed, atmo.uTime.value);
       w.shadow.update(this.renderer);
       // sun shadows follow the rider, or what a scripted camera looks at
@@ -1038,9 +1070,26 @@ export class Engine {
         sc.updateProjectionMatrix();
       }
     }
+    if (w) this.updateFarSun();
+    this.clouds?.step(this.renderer);
     this.sky.follow(this.camera);
     this.world?.ocean?.follow(this.camera);
     this.composer.render(dt);
+  }
+
+  /** The wide shadow map moves in steps ahead of the camera, so most frames reuse it. */
+  private updateFarSun() {
+    const on = !!this.biome?.showpiece && this.preset !== QUALITY.low;
+    this.sunFar.visible = this.shafts.enabled = on;
+    if (!on) return;
+    const ahead = this.camera.getWorldDirection(this.tmpV).setY(0).normalize().multiplyScalar(FAR_BOX * 0.62).add(this.camera.position);
+    if (this.farAge-- > 0 && ahead.distanceTo(this.sunFar.target.position) < 9) return;
+    this.farAge = 90;
+    this.sunFar.target.position.copy(ahead);
+    this.sunFar.position.copy(ahead).addScaledVector(atmo.uSunDir.value, 420);
+    this.sunFar.updateMatrixWorld();
+    this.sunFar.target.updateMatrixWorld();
+    this.sunFar.shadow.needsUpdate = true;
   }
 
   private adaptScale() {
@@ -1079,10 +1128,14 @@ export class Engine {
     cancelAnimationFrame(this.raf);
     this.resizeObs.disconnect();
     this.unloadWorld();
+    this.clouds?.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }
 }
+
+/** Half width of the wide shadow map, m. */
+const FAR_BOX = 130;
 
 /** Height of a name tag above the road, m. */
 const TAG_Y = 2.15;

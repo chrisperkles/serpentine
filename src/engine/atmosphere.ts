@@ -343,8 +343,17 @@ vec2 atmoTunnel(vec3 wp) {
 }
 `;
 
+/**
+ * A second directional light is never a light: it carries the wide tree shadows (Engine.sunFar), which take over from
+ * the sun's own sharp map where that one ends.
+ */
 const LIGHTS_WITH_SUNVIS =
-  'float atmoSunVis = atmoSunVisibility(vAtmoWorld);\n' +
+  `float atmoSunVis = atmoSunVisibility(vAtmoWorld);
+float atmoFar = 1.0;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+  if (receiveShadow) atmoFar = mix(1.0, getShadow(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize, 1.0, directionalLightShadows[1].shadowBias, directionalLightShadows[1].shadowRadius, vDirectionalShadowCoord[1]), atmoShadowFade(vDirectionalShadowCoord[1]));
+#endif
+` +
   THREE.ShaderChunk.lights_fragment_begin
     .replace(
       'getDirectionalLightInfo( directionalLight, directLight );',
@@ -354,8 +363,10 @@ const LIGHTS_WITH_SUNVIS =
     // so they never end in a straight line
     .replace(
       'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
-      'directLight.color *= ( directLight.visible && receiveShadow ) ? mix( 1.0, getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), atmoShadowFade( vDirectionalShadowCoord[ i ] ) ) : 1.0;',
-    );
+      'directLight.color *= ( directLight.visible && receiveShadow ) ? mix( atmoFar, getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), atmoShadowFade( vDirectionalShadowCoord[ i ] ) ) : 1.0;',
+    )
+    .replace('directionalLight = directionalLights[ i ];', '#if UNROLLED_LOOP_INDEX < 1\n\t\tdirectionalLight = directionalLights[ i ];')
+    .replace(/(directionalLight = directionalLights[\s\S]*?RE_Direct\( directLight[^;]*;)/, '$1\n\t\t#endif');
 
 /**
  * Inject curvature + aerial perspective into a built-in material.

@@ -80,6 +80,11 @@ export interface Biome {
   /** People on the pavements and in the parks; traffic stays. */
   streetLife?: boolean;
 
+  /** The showpiece look (heroTrees.ts, heroGround.ts, sunShafts.ts): full trees near the camera, dense grass, sunbeams. */
+  showpiece?: boolean;
+  /** Day of the year the foliage shows, instead of today's. */
+  day?: number;
+
   // Fields that only one of the three 2026-12 loops uses live in that route's block below, so that branches
   // working on the routes in parallel merge without conflicts. Keep each addition inside its own block.
   // ----- Banff & Lake Minnewanka: fields -----

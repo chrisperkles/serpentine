@@ -866,3 +866,22 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   reject occupied positions when distributing walkers.
 - Run scripts/e2e-loops.mjs with PORT set to an isolated preview. It advances the scenes and checks
   that pedestrians actually move. Menu playback alone cannot catch a disconnected scene component.
+
+## 2026-12-27 · Gaisberg showpiece (`biome.showpiece`, on in `public/scenes/gaisberg.json`)
+
+- **Trees read as stacks of giant leaves and as balls.** The atlas tile showed a whole mass of foliage, so one card was a
+  leaf-shaped blob metres long. Fix: a tile is one twig of about a metre, drawn needle by needle and leaf by leaf
+  (`scripts/bake-showpiece-atlas.py`), on trees built limb by limb (`heroTrees.ts`). Full trees (10,000 to 12,500
+  triangles) stand within 78 m of the camera; both levels read one zone uniform and dither across its edge, so none doubles.
+- **Leaves were flat and dark against the sun.** Fix: the leaf's light term adds saturated transmitted light when looking
+  towards the sun, inside `RE_Direct`, so every shadow still dims it.
+- **Tree shadows stopped 32 m from the rider.** Widening the sun's map blurs the rider's own shadow. Fix: a second
+  directional light with no intensity carries a 130 m map, redrawn only every 9 m; the light loop skips it
+  (`atmosphere.ts` `LIGHTS_WITH_SUNVIS`). The sunbeams (`sunShafts.ts`) march through the same map.
+- **Grass sank into the ground or floated.** `groundHeight` is the ideal surface, the drawn mesh is coarser. Small plants
+  use `Terrain.drawnHeight`, and a tile of plants is rebuilt when its terrain tile changes level.
+- **A bare strip along the whole road.** `onOtherRoad` counted OSM's line of our own road, wider and metres off. Fix: near
+  the edge only a road that is still there 5 m further out counts (`GroundCover.addHero`).
+- **Grass looked sparse at 390 blades per m².** Blade area decides, not number: 13 blades of 8 mm covered about 15 %.
+- **Marshmallow clouds.** Value-noise cells are round and the small octaves were too weak. Fix: warp the coverage, slower
+  octave gain, and bake at 6144 × 1024 (2048 was under 6 pixels per degree).

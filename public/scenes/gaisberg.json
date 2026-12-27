@@ -1,4 +1,9 @@
 {
+ "showpiece": {
+  "showpiece": true,
+  "atlas": "/textures/foliage-hero.png",
+  "day": 297
+ },
  "placements": [
   {
    "model": "sender-gaisberg.glb",
