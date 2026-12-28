@@ -1,4 +1,4 @@
 {
-  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 303, "openShafts": 0.12, "gardenTrees": true, "paved": [[18140, 18220]]},
+  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 303, "openShafts": 0.12, "gardenTrees": true, "spruceVariety": true, "softGrass": true, "paved": [[18140, 18220]]},
   "biomeTweaks": { "lawnTint": [0.96, 1.09, 1.08] }
 }

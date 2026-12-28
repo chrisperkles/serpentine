@@ -87,6 +87,12 @@ export interface Biome {
   openShafts?: number;
   /** Fruit and shade trees in the gardens around mapped houses, where OSM forests leave the villages bare. */
   gardenTrees?: boolean;
+  /** Four spruce habits (slender, broad, double-topped, broken) instead of one cone. */
+  spruceVariety?: boolean;
+  /** Bedded limestone ledges with roots over them in steep cut banks, instead of scattered blocks. */
+  outcrops?: boolean;
+  /** Bent, blunt, finer blades right beside the camera. */
+  softGrass?: boolean;
   /** Stretches of the route (metres) through paved squares: no blades of grass beside the road. */
   paved?: [number, number][];
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */

@@ -16,7 +16,7 @@ import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
-import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
+import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, SPRUCE_HABITS, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
 
@@ -219,7 +219,13 @@ export class Vegetation extends WorldGroup {
     ];
     const lists = new Map<string, Record<Kind, number[]>>();
     const tint = new THREE.Color();
+    const variety = !!o.biome?.spruceVariety && !!o.biome.heroTrees;
     const add = (kind: Kind, x: number, y: number, z: number, w: number, h: number, rot: number, c: THREE.Color) => {
+      if (variety && (kind === 'spruceF' || kind === 'spruceO')) {
+        // the two further habits live in the spare kinds; each tree also stands a little narrower or broader
+        if (hash2(x * 3.1, z * 2.7) < 0.45) kind = kind === 'spruceF' ? 'extraA' : 'extraB';
+        w *= 0.82 + 0.38 * hash2(x * 1.7, z * 4.3);
+      }
       const key = `${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`;
       let l = lists.get(key);
       if (!l) lists.set(key, (l = { spruceF: [], spruceO: [], beechF: [], beechO: [], extraA: [], extraB: [] }));
@@ -296,12 +302,19 @@ export class Vegetation extends WorldGroup {
           beechO: broadleafGeometry(9, 0.22, 1.2),
         };
     const near: Record<Kind, THREE.BufferGeometry> = { extraA: near4.beechF, extraB: near4.beechF, ...near4 };
+    const H = SPRUCE_HABITS;
+    if (variety) {
+      near.spruceF = heroSpruce(1, 0.36, false, H.slim);
+      near.spruceO = heroSpruce(5, 0.07, false, H.broad);
+      near.extraA = heroSpruce(31, 0.48, false, H.forked);
+      near.extraB = heroSpruce(43, 0.2, false, H.broken);
+    }
     // distant trees: impostor cards rendered from the near models (fallback: simple solids)
     if (biome.parkTrees && !biome.londonTrees && !show) {
       near.extraA = parkTreeGeometry('elm', 29, 1, true);
       near.extraB = parkTreeGeometry('plane', 41, 1, true);
     }
-    const six = biome.parkTrees || biome.rioTrees || biome.sydneyTrees || biome.banffTrees || biome.londonTrees;
+    const six = variety || biome.parkTrees || biome.rioTrees || biome.sydneyTrees || biome.banffTrees || biome.londonTrees;
     const cells = six ? 6 : 4;
     const far: Record<Kind, THREE.BufferGeometry> = o.renderer
       ? {
@@ -330,6 +343,12 @@ export class Vegetation extends WorldGroup {
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
       ]
       : null;
+    if (full && variety) {
+      for (const g of [...full[0], ...full[1]]) g.dispose();
+      full[0] = [heroSpruce(1, 0.36, true, H.slim), heroSpruce(21, 0.45, true, H.slim)];
+      full[1] = [heroSpruce(5, 0.07, true, H.broad), heroSpruce(25, 0.16, true, H.broad)];
+      full.push([heroSpruce(31, 0.48, true, H.forked)], [heroSpruce(43, 0.2, true, H.broken)]);
+    }
     if (full) {
       const all = [...lists.values()];
       this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas);
