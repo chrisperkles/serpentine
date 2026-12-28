@@ -2,6 +2,7 @@
 // glTF models put at their OpenStreetMap coordinates on the terrain.
 
 import * as THREE from 'three';
+import { carModel } from './cars.ts';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lonLatToWorld, type WorldFrame } from '../geo/mercator.ts';
 import { patchMaterial } from './atmosphere.ts';
@@ -44,6 +45,8 @@ const cache = new Map<string, Promise<THREE.Group>>();
 
 /** Load a model once; materials get the shared atmosphere patch. */
 export function loadModel(name: string): Promise<THREE.Group> {
+  // cars are built in code (cars.ts); the old GLBs' names stay as handles for callers and scene files
+  if (name === 'car-hatchback.glb' || name === 'car-van.glb') return Promise.resolve(carModel(name === 'car-van.glb' ? 'van' : 'hatch'));
   let p = cache.get(name);
   if (!p) {
     p = loader.loadAsync(`/models/${name}`).then((gltf) => {

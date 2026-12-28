@@ -9,6 +9,8 @@ import type { OsmWorld } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { mergeColored } from './Road.ts';
+import { type CarKind, Shell, carGeometry, carLod, carMaterial, carModel, contactShadow, parkingBay } from './cars.ts';
+import { markShared } from './dispose.ts';
 
 const srgb = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 
@@ -210,41 +212,17 @@ export function buildBanffWildlife(
 function box(w: number, h: number, l: number, x: number, y: number, z: number): THREE.BufferGeometry {
   return new THREE.BoxGeometry(l, h, w).translate(x, y, z);
 }
-/** A side outline (x along the car, y up), pushed out to width `w` with softened edges. */
-function side(pts: [number, number][], w: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-  return new THREE.ExtrudeGeometry(shape, { depth: w - 0.14, bevelThickness: 0.07, bevelSize: 0.06, bevelOffset: -0.06, bevelSegments: 2, curveSegments: 1 }).translate(0, 0, -(w - 0.14) / 2);
-}
 const wheel = (x: number, z: number, r = 0.37) => new THREE.CylinderGeometry(r, r, 0.26, 14).rotateX(Math.PI / 2).translate(x, r, z);
 
 const PICKUP = ['#f2f2ef', '#1f2329', '#8c1c13', '#b8bcc2', '#2d4a6b', '#4a5d3a'];
 
-/** Vehicle bodies facing +X (as the traffic code expects): a pickup, an SUV and a motorhome in a colour. */
-export function banffVehicle(kind: 'pickup' | 'suv' | 'motorhome', colour: string): THREE.Group {
-  const body = new THREE.Color(colour).convertSRGBToLinear();
-  const glass = srgb(0.07, 0.09, 0.11), black = srgb(0.06, 0.06, 0.06), trim = srgb(0.5, 0.5, 0.5);
+let motorhomeMat: THREE.MeshStandardMaterial | null = null;
+
+/** The motorhome stays a tall box; drawn facing +X, then turned to the shared cars' forward (-Z). */
+function motorhome(colour: string): THREE.Group {
+  const body = new THREE.Color(colour);
+  const glass = srgb(0.07, 0.09, 0.11), black = srgb(0.06, 0.06, 0.06);
   const parts: [THREE.BufferGeometry, THREE.Color][] = [];
-  if (kind === 'pickup') {
-    // body and cab cut from their side outlines: sloped bonnet and screen instead of stacked boxes
-    parts.push([side([[-2.7, 0.55], [2.62, 0.55], [2.72, 1.05], [2.5, 1.28], [1.45, 1.4], [0.8, 2.02], [-0.55, 2.02], [-0.68, 1.36], [-2.7, 1.36]], 1.98), body]);
-    parts.push([side([[1.28, 1.45], [0.74, 1.93], [0.22, 1.93], [0.22, 1.45]], 2.05), glass]);
-    parts.push([side([[0.1, 1.45], [0.1, 1.93], [-0.46, 1.93], [-0.52, 1.45]], 2.05), glass]);
-    parts.push([side([[1.43, 1.46], [0.83, 2.0], [0.77, 1.96], [1.33, 1.44]], 1.75), glass]);
-    // the bed: darker liner inside the walls
-    parts.push([box(1.7, 0.04, 1.9, -1.7, 1.39, 0), black]);
-    parts.push([box(2.04, 0.14, 0.12, -2.72, 0.78, 0), trim]);
-    parts.push([box(1.9, 0.2, 0.1, 2.75, 0.9, 0), black]);
-    for (const [x, z] of [[1.75, 0.94], [1.75, -0.94], [-1.7, 0.94], [-1.7, -0.94]]) parts.push([wheel(x, z, 0.44), black], [wheel(x, z * 1.02, 0.24), trim]);
-  } else if (kind === 'suv') {
-    parts.push([side([[-2.38, 0.55], [2.32, 0.55], [2.42, 1.0], [2.22, 1.24], [1.25, 1.38], [0.55, 2.04], [-2.05, 2.06], [-2.4, 1.4]], 1.92), body]);
-    parts.push([side([[1.05, 1.44], [0.48, 1.94], [-0.25, 1.94], [-0.25, 1.44]], 1.99), glass]);
-    parts.push([side([[-0.38, 1.44], [-0.38, 1.94], [-1.2, 1.95], [-1.2, 1.44]], 1.99), glass]);
-    parts.push([side([[-1.32, 1.44], [-1.32, 1.95], [-1.98, 1.95], [-2.2, 1.46]], 1.99), glass]);
-    parts.push([side([[1.22, 1.44], [0.57, 2.03], [0.5, 1.99], [1.12, 1.41]], 1.7), glass]);
-    parts.push([box(1.4, 0.05, 2.0, -0.7, 2.13, 0), black]);
-    for (const [x, z] of [[1.55, 0.9], [1.55, -0.9], [-1.5, 0.9], [-1.5, -0.9]]) parts.push([wheel(x, z, 0.41), black], [wheel(x, z * 1.02, 0.23), trim]);
-  } else {
-    // a Class C motorhome: cab-over bunk, a tall white box with a coloured swoosh
     const stripe = srgb(0.16, 0.26, 0.45);
     parts.push([box(2.3, 0.4, 7.4, 0, 0.7, 0), srgb(0.55, 0.55, 0.55)]);
     parts.push([box(2.5, 2.2, 5.9, -0.7, 1.9, 0), body]);
@@ -253,20 +231,22 @@ export function banffVehicle(kind: 'pickup' | 'suv' | 'motorhome', colour: strin
     parts.push([box(2.5, 0.5, 5.0, -0.4, 1.45, 0.02), stripe]);
     parts.push([box(2.45, 0.5, 1.6, 2.9, 1.75, 0), glass]);
     for (const [x, z] of [[2.5, 1.0], [2.5, -1.0], [-2.2, 1.05], [-2.2, -1.05]]) parts.push([wheel(x, z, 0.45), black]);
-  }
-  const geo = mergeColored(parts);
-  const mat = patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'banff-car' });
-  const m = new THREE.Mesh(geo, mat);
+  const out = new Shell();
+  for (const [g, c] of parts) out.add(g.rotateY(Math.PI / 2), c, c === glass ? [0.05, 0.65] : c === body ? [0.35, 0.1] : [0.85, 0]);
+  const m = new THREE.Mesh(out.build(), (motorhomeMat ??= markShared(carMaterial())));
   m.castShadow = true;
-  const g = new THREE.Group();
-  g.add(m);
-  return g;
+  return new THREE.Group().add(m) as THREE.Group;
 }
 
-/** The Rockies' traffic mix: pickups and SUVs mostly, a few motorhomes. */
+/** A vehicle in a colour, facing -Z as the traffic code expects. */
+export function banffVehicle(kind: CarKind | 'motorhome', colour: string): THREE.Group {
+  return kind === 'motorhome' ? motorhome(colour) : carModel(kind, colour);
+}
+
+/** The Rockies' traffic mix: pickups and SUVs mostly, some estates and vans, a few motorhomes. */
 export function banffTraffic(): THREE.Group[] {
-  const out: THREE.Group[] = [];
-  PICKUP.slice(0, 4).forEach((c, i) => out.push(banffVehicle('pickup', c), i < 3 ? banffVehicle('suv', PICKUP[(i + 2) % PICKUP.length]) : banffVehicle('suv', '#c7c9cc')));
+  const kinds: CarKind[] = ['pickup', 'suv', 'pickup', 'suv', 'pickup', 'estate', 'hatch', 'van'];
+  const out = kinds.map((k, i) => banffVehicle(k, PICKUP[(i + (i >> 2)) % PICKUP.length]));
   out.push(banffVehicle('motorhome', '#f2f2ef'), banffVehicle('motorhome', '#e8e4d8'));
   return out;
 }
@@ -274,9 +254,14 @@ export function banffTraffic(): THREE.Group[] {
 /** Cars parked along both kerbs of Banff Avenue and the streets back into town, with gaps and clear crossings. */
 export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THREE.Object3D[] {
   const r = rand(917);
-  const kinds = [...banffTraffic().slice(0, 8), banffVehicle('suv', '#6b1f24'), banffVehicle('suv', '#dfe1e3')];
-  // one mesh for all of them: a hundred parked cars are one draw call
-  const bodies: THREE.BufferGeometry[] = [];
+  const kinds: [CarKind, string][] = [
+    ['pickup', '#f2f2ef'], ['suv', '#8d9298'], ['pickup', '#1f2329'], ['suv', '#f2f2ef'], ['pickup', '#8c1c13'], ['suv', '#1f2329'],
+    ['estate', '#2d4a6b'], ['hatch', '#b8bcc2'], ['suv', '#6b1f24'], ['van', '#f2f2ef'], ['pickup', '#b8bcc2'], ['estate', '#4a5d3a'],
+  ];
+  // merged per 100 m of street, so each block switches to the far models on its own and is culled on its own
+  const blocks = new Map<number, { near: THREE.BufferGeometry[]; far: THREE.BufferGeometry[]; shade: THREE.BufferGeometry[]; mats: THREE.Matrix4[] }>();
+  const mat = carMaterial();
+  let shade: THREE.Material | undefined;
   const streets = osm.roads.filter((o) => o.kind !== 'path' && o.kind !== 'footway' && o.kind !== 'track' && o.kind !== 'cycleway');
   const n = route.x.length;
   /** A side street meets the kerb here: a road running across ours within a few metres. */
@@ -300,14 +285,36 @@ export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THR
       if (r() < 0.3) continue;
       const x = route.x[i] - tz * side * (halfWidth + 3), z = route.z[i] + tx * side * (halfWidth + 3);
       if (crossing(x, z, tx, tz)) continue;
-      const car = kinds[Math.floor(r() * kinds.length)].children[0] as THREE.Mesh;
-      bodies.push(car.geometry.clone().rotateY(Math.atan2(-tz * side, tx * side)).translate(x, route.ele[i] - 0.03, z));
+      const [kind, colour] = kinds[Math.floor(r() * kinds.length)];
+      const paint = new THREE.Color(colour);
+      let b = blocks.get(Math.floor(s / 100));
+      if (!b) blocks.set(Math.floor(s / 100), (b = { near: [], far: [], shade: [], mats: [] }));
+      // right-hand traffic: each kerb's cars face their own direction, the road on their left
+      const m4 = new THREE.Matrix4().makeRotationY(Math.atan2(-tx * side, -tz * side)).setPosition(x, route.ele[i] + 0.02, z);
+      const bay = parkingBay(-1, 3, 1.2, 6.5).geometry;
+      for (const [list, far] of [[b.near, false], [b.far, true]] as const) {
+        list.push(carGeometry(kind, far, paint).clone().applyMatrix4(m4), bay.clone().applyMatrix4(m4));
+      }
+      const sm = contactShadow(kind);
+      shade = sm.material as THREE.Material;
+      b.shade.push(sm.geometry.clone().applyMatrix4(m4));
     }
   }
-  const geo = bodies.length ? mergeGeometries(bodies) : null;
-  for (const g of bodies) g.dispose();
-  if (!geo) return [];
-  const mesh = new THREE.Mesh(geo, (kinds[0].children[0] as THREE.Mesh).material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return [mesh];
+  const out: THREE.Object3D[] = [];
+  for (const b of blocks.values()) {
+    const merged = [b.near, b.far, b.shade].map((list) => {
+      const g = mergeGeometries(list)!;
+      for (const part of list) part.dispose();
+      return g;
+    });
+    merged[0].computeBoundingBox();
+    const c = merged[0].boundingBox!.getCenter(new THREE.Vector3());
+    for (const g of merged) g.translate(-c.x, -c.y, -c.z);
+    const near = new THREE.Mesh(merged[0], mat), far = new THREE.Mesh(merged[1], mat);
+    near.castShadow = near.receiveShadow = far.castShadow = far.receiveShadow = true;
+    const lod = carLod(new THREE.Group().add(near, new THREE.Mesh(merged[2], shade)), far, 95);
+    lod.position.copy(c);
+    out.push(lod);
+  }
+  return out;
 }

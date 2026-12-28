@@ -8,6 +8,7 @@ import type { OsmWorld } from '../geo/osm.ts';
 import { pointAt, type Route, type RouteIndex, type RoutePoint } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { loadModel } from './Landmarks.ts';
+import { type CarKind, carModel, parkingBay } from './cars.ts';
 import type { Biome } from './biome.ts';
 import { type LookKind, accessoryMaterial, dogGeometry, leashGeometry, pedicabGeometry, Person, PersonKit, strollerGeometry, surfboardGeometry, taxiSignGeometry, towelGeometry } from './People.ts';
 import { parkBenches, type BenchSpot } from './Props.ts';
@@ -16,7 +17,7 @@ import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
 import { RioLife } from './rioLife.ts';
-import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
+import { LON_CARS, londonBusGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
 import { banffPavements } from './banffTown.ts';
 import { banffParked, banffTraffic, buildBanffWildlife } from './banffLife.ts';
 
@@ -44,9 +45,21 @@ function rng(seed: number) {
   };
 }
 
+const MIX: CarKind[] = ['hatch', 'estate', 'suv', 'hatch', 'estate'];
+const TAXI = ['#efe6c8', '#e8c40d'];
+let mixCount = 0;
+
+/** A parked car gets the asphalt of its bay under it: `edge` metres from its middle to the kerb. */
+function bayed(o: THREE.Group, keep: number, edge: number): THREE.Group {
+  o.add(parkingBay(-keep, edge, 1.15));
+  return o;
+}
+
 /** Clone a model and give the listed materials their own colour. */
 export function tinted(src: THREE.Group, names: string[], colour: string): THREE.Group {
-  const o = src.clone(true);
+  // a row of "hatchbacks" is a mix of bodies; taxis stay hatchbacks, their roof sign sits at that height
+  const mixed = src.userData.car === 'hatch' && !TAXI.includes(colour);
+  const o = mixed ? carModel(MIX[mixCount++ % MIX.length]) : src.clone(true);
   o.traverse((c) => {
     const m = c as THREE.Mesh;
     if (!m.isMesh) return;
@@ -534,15 +547,11 @@ export class Life extends WorldGroup {
     ]);
     const acc = accessoryMaterial();
     const clear = this.halfWidth + 2.2;
-    const cabGeo = this.london ? londonCabGeometry() : null, busGeo = this.london ? londonBusGeometry() : null, vehMat = this.london ? londonVehicleMaterial() : null;
+    const busGeo = this.london ? londonBusGeometry() : null, vehMat = this.london ? londonVehicleMaterial() : null;
     // --- traffic and parked cars: tinted bases are cloned, so the clones share geometry and materials
     const lon = this.london;
     const taxi = () => {
-      if (lon) {
-        const cab = new THREE.Mesh(cabGeo!, vehMat!);
-        cab.castShadow = true;
-        return new THREE.Group().add(cab) as THREE.Group;
-      }
+      if (lon) return carModel('cab', '#0e0f12');
       const o = tinted(hatch, ['car-hatchback_body'], '#efe6c8');
       const sign = new THREE.Mesh(taxiSignGeometry(), acc);
       sign.position.set(0, 1.48, 0);
@@ -577,7 +586,7 @@ export class Life extends WorldGroup {
     }
     const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], this.london ? '#9ea3a8' : '#fff27a'), taxi()];
     for (let i = 0; i < 18; i++) {
-      const o = bases[(i * 5) % bases.length].clone(true);
+      const o = bayed(bases[(i * 5) % bases.length].clone(true), this.keep, 1.25);
       o.visible = false;
       this.add(o);
       this.parked.push({ obj: o, placed: false, s: 0 });
@@ -1093,7 +1102,7 @@ export class Life extends WorldGroup {
       ...[SYD_CARS[0], SYD_CARS[3], SYD_CARS[2]].map((c) => tinted(van, ['car-van_body'], c)),
     ];
     for (let i = 0; i < 22; i++) {
-      const o = bases[i % bases.length].clone(true);
+      const o = bayed(bases[i % bases.length].clone(true), this.keep, 0.5);
       o.visible = false;
       this.add(o);
       this.parked.push({ obj: o, placed: false, s: 0 });
