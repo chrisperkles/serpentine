@@ -108,6 +108,7 @@ export class Engine {
   private ao: N8AOPostPass;
   /** Showpiece routes: tree shadows out to 170 m (a shadow map, not a light), sunbeams through them, cumulus. */
   private sunFar = new THREE.DirectionalLight(0x000000, 0);
+  private beamStrength = 0;
   private farAge = 0;
   private shafts: SunShaftsPass;
   private clouds: CloudDome | null = null;
@@ -335,7 +336,7 @@ export class Engine {
     // valley-fog inversions sit a fixed height above the valley floor of the route
     atmo.uFogTop.value = t.fogAbove !== undefined && this.world ? this.world.route.minEle + t.fogAbove : -1e4;
     this.farAge = 0;
-    this.shafts.strength.value = t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052;
+    this.beamStrength = t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052;
     this.clouds?.start(Math.min(0.56, 0.32 + t.cloudCover * 0.42));
     this.sun.color.setRGB(...t.sun);
     this.sun.intensity = t.sunIntensity;
@@ -1081,6 +1082,7 @@ export class Engine {
   private updateFarSun() {
     const on = !!this.biome?.film && this.preset !== QUALITY.low;
     this.sunFar.visible = this.shafts.enabled = on;
+    this.shafts.strength.value = this.beamStrength * (this.biome?.beams ?? 1);
     if (!on) return;
     const ahead = this.camera.getWorldDirection(this.tmpV).setY(0).normalize().multiplyScalar(FAR_BOX * 0.62).add(this.camera.position);
     if (this.farAge-- > 0 && ahead.distanceTo(this.sunFar.target.position) < 9) return;

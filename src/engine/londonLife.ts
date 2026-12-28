@@ -84,6 +84,8 @@ export const HOTSPOTS: [number, number][] = [
   [620, 90], [13050, 70], [13700, 80], [18700, 90], [22950, 110], [23250, 60],
   // The Mall, the Serpentine Bridge, Constitution Hill, Ludgate Hill and the Embankment: busy at any hour
   [250, 200], [3530, 90], [1100, 120], [16150, 170], [14900, 120], [21000, 120],
+  // Hyde Park's drives and the climb to Ludgate Circus
+  [2250, 320], [4600, 260], [15850, 130],
 ];
 
 export interface CrowdSpot {

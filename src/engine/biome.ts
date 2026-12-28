@@ -83,6 +83,8 @@ export interface Biome {
   // The showpiece look, in three parts; a route switches them on in its scene file's "showpiece" block.
   /** Tree shadows out to 170 m, sunbeams through them, volumetric clouds (Engine.sunFar, sunShafts.ts, CloudDome.ts). */
   film?: boolean;
+  /** Strength of the film look's sunbeam mist (default 1): open city streets and rivers whited out towards the sun. */
+  beams?: number;
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
   heroTrees?: boolean;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */

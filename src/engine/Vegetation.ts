@@ -16,6 +16,7 @@ import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
+import { londonHeroModels } from './heroLondon.ts';
 import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
@@ -265,7 +266,7 @@ export class Vegetation extends WorldGroup {
         extraB: gumGeometry('coastal', 6),
       }
       : biome.londonTrees
-      ? londonGeometries()
+      ? show ? londonHeroModels(false) : londonGeometries()
       : biome.parkTrees && show
       ? parkModels(false)
       : biome.parkTrees
@@ -325,7 +326,7 @@ export class Vegetation extends WorldGroup {
     if (!show) lightFoliage(nearMat, !!biome.parkTrees);
     // the full trees near the camera; the simpler ones make room for them (heroTrees.ts)
     const full = show
-      ? biome.parkTrees ? Object.values(parkModels(true)).map((g) => [g]) : [
+      ? biome.parkTrees ? Object.values(biome.londonTrees ? londonHeroModels(true) : parkModels(true)).map((g) => [g]) : [
         [heroSpruce(1, 0.36, true), heroSpruce(21, 0.42, true)], [heroSpruce(5, 0.07, true), heroSpruce(25, 0.12, true)],
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
       ]
@@ -621,7 +622,7 @@ export class Vegetation extends WorldGroup {
         if (Math.abs(raw - y) > 1.5) continue;
         const r1 = hash2(sp.seed, 17), r2 = hash2(sp.seed, 29), q = hash2(sp.seed, 53);
         // rows are planes; a mapped street tree is a plane, lime or chestnut
-        const kind: Kind = londonKind(sp.row || q < 0.4 ? 'plane' : q < 0.7 ? 'elm' : 'oak', hash2(sp.seed, 59));
+        const kind: Kind = sp.row && o.biome?.heroTrees ? 'spruceF' : londonKind(sp.row || q < 0.4 ? 'plane' : q < 0.7 ? 'elm' : 'oak', hash2(sp.seed, 59));
         londonTint(kind === 'spruceF' || kind === 'extraA' ? 'plane' : kind === 'spruceO' || kind === 'extraB' ? 'lime' : 'oak', day, y, r1, tint);
         const ht = sp.h * (0.84 + hash2(sp.seed, 47) * 0.32);
         add(kind, sp.x, y - 0.3, sp.z, Math.min(sp.h * (sp.row ? 0.62 : 0.72) * (0.8 + r2 * 0.4), 28), ht, r2 * 6.283, tint);

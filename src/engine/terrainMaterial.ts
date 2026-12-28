@@ -880,7 +880,22 @@ float tBump = 0.0;
     // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
     float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
     vec3 mud = mix(vec3(0.062, 0.058, 0.034), vec3(0.052, 0.062, 0.04), sw) * (0.5 + 0.9 * max(uSunDir.y, 0.12));
-    water = mix(mud, refl * 0.55, fres * 0.55) + uSunColor * glint * 0.06;
+    // ripples in three sizes, each gone before it would shimmer; long wind slicks break up the far reach
+    float a0 = 1.0 - smoothstep(700.0, 2600.0, wd);
+    vec2 q1 = wp * vec2(0.13, 0.19) + vec2(t * 0.11, t * 0.07), q2 = wp * 0.62 - vec2(t * 0.34, -t * 0.12), q3 = wp * 2.1 + vec2(t * 0.7, t * 0.45);
+    vec2 sl = (vec2(tNoise(q1), tNoise(q1 + 17.0)) - 0.5) * 0.13 * a0
+      + (vec2(tNoise(q2), tNoise(q2 + 31.0)) - 0.5) * 0.17 * a2
+      + (vec2(tNoise(q3), tNoise(q3 + 47.0)) - 0.5) * 0.13 * a3;
+    vec3 tn = normalize(vec3(sl.x, 1.0, sl.y));
+    vec3 tr = reflect(v, tn);
+    tr.y = abs(tr.y);
+    float tf = 0.03 + 0.97 * pow(1.0 - max(dot(-v, tn), 0.0), 4.0);
+    float slick = smoothstep(0.42, 0.68, tNoise(wp * vec2(0.008, 0.035) + vec2(t * 0.006, 0.0)));
+    // tipped wave faces see higher, bluer sky; the near-horizon rays see the far bank
+    vec3 sky2 = atmoSky(normalize(vec3(tr.x, tr.y * 1.6 + 0.05, tr.z)));
+    water = mix(mud, sky2 * vec3(0.6, 0.62, 0.55), clamp(tf * (0.65 + 0.5 * slick), 0.0, 0.55));
+    float sg = max(dot(tr, uSunDir), 0.0);
+    water += uSunColor * (pow(sg, 500.0) * 9.0 * a2 + pow(sg, 60.0) * 0.22);
   } else if (uRioSea > 0.5) {
     // surf: breaker lines parallel to the shore (the sea floor is a 3 % ramp, so depth is distance), a trailing wash, a lace of swash
     float sd = rDepth / 0.03;
