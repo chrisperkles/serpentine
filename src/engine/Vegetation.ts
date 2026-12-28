@@ -25,10 +25,13 @@ import { londonHeroModels, londonLeaves } from './heroLondon.ts';
 import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, SPRUCE_HABITS, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
+import { freeze } from './batch.ts';
 
 const BUCKET = 250;
 const NEAR = 230;
 const FAR = 6000;
+/** Buckets along a side of a tile: distant trees are drawn a tile at a time. */
+const TILE = 4;
 
 interface Edges {
   e: Float32Array; // x0,z0,x1,z1 …
@@ -166,6 +169,12 @@ interface Bucket {
   far: THREE.InstancedMesh[];
 }
 
+/** The distant trees of a block of buckets in one mesh per species, for while all of them are far. */
+interface Tile {
+  buckets: Bucket[];
+  far: THREE.InstancedMesh[];
+}
+
 export interface VegetationOptions {
   corridor: number;
   spacing: number;
@@ -216,6 +225,7 @@ const parkModels = (full: boolean): Record<Kind, THREE.BufferGeometry> => ({
 
 export class Vegetation extends WorldGroup {
   private buckets: Bucket[] = [];
+  private tiles: Tile[] = [];
   private nearDistance = NEAR;
   private drifting: number[] = [];
   private hero: HeroTrees | null = null;
@@ -470,11 +480,56 @@ export class Vegetation extends WorldGroup {
           mesh.receiveShadow = lod === 0;
           mesh.visible = false;
           (lod === 0 ? bucket.near : bucket.far).push(mesh);
+          freeze(mesh);
           this.add(mesh);
         }
         this.count += n;
       }
       this.buckets.push(bucket);
+    }
+    this.makeTiles();
+  }
+
+  /**
+   * One mesh per bucket and species was some thousand draw calls of a few cards each. A distant tile draws the same
+   * cards in one call per species; the buckets' own meshes take over where a tile comes near.
+   */
+  private makeTiles() {
+    const blocks = new Map<string, Bucket[]>();
+    for (const b of this.buckets) {
+      const key = `${Math.floor(b.cx / BUCKET / TILE)},${Math.floor(b.cz / BUCKET / TILE)}`;
+      const l = blocks.get(key);
+      if (l) l.push(b);
+      else blocks.set(key, [b]);
+    }
+    for (const buckets of blocks.values()) {
+      if (buckets.length < 2) continue;
+      const species = new Map<THREE.BufferGeometry, THREE.InstancedMesh[]>();
+      for (const b of buckets) {
+        for (const m of b.far) {
+          const l = species.get(m.geometry);
+          if (l) l.push(m);
+          else species.set(m.geometry, [m]);
+        }
+      }
+      const tile: Tile = { buckets, far: [] };
+      for (const [geo, meshes] of species) {
+        const n = meshes.reduce((sum, m) => sum + m.count, 0);
+        const mesh = new THREE.InstancedMesh(geo, meshes[0].material as THREE.Material, n);
+        let at = 0;
+        for (const m of meshes) {
+          mesh.instanceMatrix.array.set(m.instanceMatrix.array, at * 16);
+          mesh.instanceColor ??= new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+          mesh.instanceColor.array.set(m.instanceColor!.array, at * 3);
+          at += m.count;
+        }
+        mesh.computeBoundingSphere();
+        mesh.visible = false;
+        freeze(mesh);
+        tile.far.push(mesh);
+        this.add(mesh);
+      }
+      this.tiles.push(tile);
     }
   }
 
@@ -1031,12 +1086,21 @@ export class Vegetation extends WorldGroup {
     this.hero?.update(cam, look);
     const nearD = this.nearDistance * range;
     const farD = FAR * range;
+    const away = (b: Bucket) => Math.hypot(b.cx - cam.x, b.cz - cam.z) - BUCKET * 0.7;
     for (const b of this.buckets) {
-      const d = Math.hypot(b.cx - cam.x, b.cz - cam.z) - BUCKET * 0.7;
+      const d = away(b);
       const near = d < nearD;
       const far = !near && d < farD;
       for (const m of b.near) m.visible = near;
       for (const m of b.far) m.visible = far;
+    }
+    for (const t of this.tiles) {
+      const whole = t.buckets.every((b) => {
+        const d = away(b);
+        return d >= nearD && d < farD;
+      });
+      for (const m of t.far) m.visible = whole;
+      if (whole) for (const b of t.buckets) for (const m of b.far) m.visible = false;
     }
   }
 }
