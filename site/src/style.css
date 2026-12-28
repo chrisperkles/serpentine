@@ -149,7 +149,7 @@ footer { background: #091319; padding-block: 36px 44px; }
 .links .brand { margin-right: auto; }
 footer .fine { color: var(--mist); max-width: 78em; }
 
-.text main { max-width: 760px; padding-block: 28px 80px; }
+.text main { min-height: 60vh; max-width: 760px; padding-block: 28px 80px; }
 .text h1 { font-size: clamp(40px, 6vw, 60px); margin: 28px 0 8px; }
 .text h2 { font-size: 28px; margin: 34px 0 8px; }
 .text p + p { margin-top: 10px; }

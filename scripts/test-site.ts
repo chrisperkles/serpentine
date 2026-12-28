@@ -4,6 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dmgUrl } from '../site/api/download.js';
 // @ts-expect-error plain JavaScript, as Vercel runs it
 import { POST, signups } from '../site/api/notify.js';
+// @ts-expect-error plain JavaScript, as Vercel runs it
+import middleware from '../site/middleware.js';
 
 // 1. /download names the newest .dmg, and gives up on anything that isn't a release tag
 {
@@ -42,6 +44,22 @@ import { POST, signups } from '../site/api/notify.js';
   for (const s of json('site/scenes.json')) assert.ok(clip(s.road) && s.place && s.at + s.for <= 8, `scene ${s.road}`);
   // links in the answers are complete addresses or start at the root: the texts are also shown away from the site
   for (const f of json('site/faq.json')) for (const [, link] of f.a.matchAll(/\]\(([^)]*)\)/g)) assert.match(link, /^(https:\/\/|\/)/, f.q);
+}
+
+// 5. agents that ask for Markdown get it, browsers get the page
+{
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (at: string) => (at.endsWith('/index.md') || at.endsWith('/roads/rio.md') ? new Response(`copy of ${at}`) : new Response('', { status: 404 }))) as typeof fetch;
+  const ask = (path: string, accept: string) => middleware(new Request(`https://site.test${path}`, { headers: { accept } }));
+  for (const accept of ['text/html,application/xhtml+xml,*/*;q=0.8', '*/*', 'text/html, text/markdown;q=0.5', 'text/markdown;q=0']) assert.equal(await ask('/', accept), undefined, accept);
+  for (const path of ['/', '/roads/rio', '/roads/rio/']) {
+    const res = await ask(path, 'text/markdown, text/html;q=0.8');
+    assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('vary')], [200, 'text/markdown; charset=utf-8', 'Accept'], path);
+  }
+  const lost = await ask('/nowhere', 'text/markdown');
+  assert.equal(lost.status, 404);
+  assert.match(await lost.text(), /llms\.txt/);
+  globalThis.fetch = real;
 }
 
 console.log('site: ok');

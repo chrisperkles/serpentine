@@ -12,7 +12,8 @@ new road in the app appears here by itself, with its own page, once it has a cli
 | Opening film | `scenes.json` says which moments, `node hero.mjs` cuts them (needs ffmpeg), commit the result |
 | For search engines and agents: structured data, `sitemap.xml`, `robots.txt`, `llms.txt`, a Markdown copy of every page | written by `build.mjs` from the same data |
 | Picture for shared links | `src/share.jpg`, 1200 × 630 |
-| Imprint and privacy | `src/privacy.html`; name, address and email in `site.json` |
+| Markdown instead of a page, for agents that ask for it | `middleware.js` |
+| Contact, imprint and privacy | `src/contact.html`, `src/privacy.html`; name, address and email in `site.json` |
 | Domain | `url` in `site.json` |
 | Visits and clicks | `src/count.js` |
 | `/download`, straight to the newest `.dmg` | `api/download.js` |
