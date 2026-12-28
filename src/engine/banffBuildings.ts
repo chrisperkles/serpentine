@@ -229,6 +229,37 @@ export function addBanffBuilding(
         b.box(bracket.x, bracket.z, perp, 0.73, 0.095, y - 0.71, y - 0.52, TIMBERS[1], 3);
       }
     }
+    // a hotel's long front gets depth: a gabled pavilion stands out of the middle, timber balconies run beside it
+    if (lodge && nearRoad < 70 && ub - ua > 8 && bay.floors >= 2) {
+      const uc = (ua + ub) / 2, hw = Math.min(2.8, (ub - ua) * 0.2), out = vf + front * 1.3;
+      const inner = Q(uc, vf, (base + top) / 2), ridge = top + hw * 0.75;
+      const light = TIMBERS[2 + ((seed + i) % 2) * 5];
+      const wallQ = (u1: number, v1: number, u2: number, v2: number) => {
+        b.quad(Q(u1, v1, base), Q(u2, v2, base), Q(u2, v2, gmax + gf), Q(u1, v1, gmax + gf), stone, BANFF_STONE, inner);
+        b.quad(Q(u1, v1, gmax + gf), Q(u2, v2, gmax + gf), Q(u2, v2, top), Q(u1, v1, top), light, BANFF_TIMBER, inner);
+      };
+      wallQ(uc - hw, out, uc + hw, out);
+      wallQ(uc - hw, vf, uc - hw, out);
+      wallQ(uc + hw, out, uc + hw, vf);
+      b.tri(Q(uc - hw, out, top), Q(uc + hw, out, top), Q(uc, out, ridge), light, BANFF_TIMBER, inner);
+      const eave = top - 0.25, lip = out + front * 0.4, back = vf - front * 1.5, under = Q(uc, vf, top - 50);
+      for (const s of [-1, 1]) b.quad(Q(uc + s * (hw + 0.4), lip, eave), Q(uc + s * (hw + 0.4), back, eave), Q(uc, back, ridge + 0.1), Q(uc, lip, ridge + 0.1), bay.roofCol, BANFF_METAL, under);
+      for (let k = 0; k < bay.floors - 1; k++) {
+        const y = gmax + gf + k * 3.2;
+        for (const [a, c] of [[ua + 0.5, uc - hw - 0.3], [uc + hw + 0.3, ub - 0.5]] as const) {
+          if (c - a < 1.6) continue;
+          const half = (c - a) / 2;
+          const slab = Q((a + c) / 2, vf + front * 0.55, 0), rail = Q((a + c) / 2, vf + front * 1.05, 0);
+          b.box(slab.x, slab.z, dir, half, 0.55, y - 0.08, y + 0.1, TIMBERS[0], 3);
+          b.box(rail.x, rail.z, dir, half, 0.05, y + 0.95, y + 1.08, TIMBERS[8], 3);
+          b.box(rail.x, rail.z, dir, half, 0.025, y + 0.45, y + 0.53, TIMBERS[8], 3);
+          for (let u = a; u <= c + 0.01; u += (c - a) / Math.max(1, Math.round((c - a) / 1.5))) {
+            const post = Q(u, vf + front * 1.05, 0);
+            b.box(post.x, post.z, dir, 0.055, 0.055, y, y + 0.98, TIMBERS[8], 3);
+          }
+        }
+      }
+    }
     face([ua, vf], [ub, vf], true, base, top);
     face([ua, vb], [ub, vb], false, base, top);
     // side walls: full height where there is no neighbour or the neighbour does not reach this far across, else only above the lower neighbour

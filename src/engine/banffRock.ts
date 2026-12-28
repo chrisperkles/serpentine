@@ -121,11 +121,13 @@ export function buildHoodoos(cx: number, cz: number, dirX: number, dirZ: number,
       const base = pos.length / 3;
       const tone = 0.88 + rnd() * 0.24;
       const lean = (rnd() - 0.5) * 0.08;
-      const capped = rnd() < (j === 0 ? 0.75 : 0.25);
+      // some keep their stone, some have lost it and weathered to a point or a blunt knob
+      const capped = rnd() < (j === 0 ? 0.55 : 0.15);
+      const blunt = 0.08 + rnd() * rnd() * 0.45;
       for (let i = 0; i <= RINGS; i++) {
         const t = i / RINGS;
         // a broad skirt, a column, a thin neck under the cap
-        const r = r0 * (capped ? 0.34 + 0.66 * Math.pow(1 - t, 1.3) : 0.08 + 0.92 * Math.pow(1 - t, 1.1));
+        const r = r0 * (capped ? 0.34 + 0.66 * Math.pow(1 - t, 1.3) : i === RINGS ? 0.05 : blunt + (1 - blunt) * Math.pow(1 - t, 1.1));
         for (let s = 0; s < SIDES; s++) {
           const ang = (s / SIDES) * Math.PI * 2 + k;
           // flutes run the whole height: the same side of each ring stands out
@@ -141,16 +143,18 @@ export function buildHoodoos(cx: number, cz: number, dirX: number, dirZ: number,
         }
       }
       if (!capped) continue;
-      // the boulder on top, wider than the neck that carries it
-      const cr = r0 * (0.34 + rnd() * 0.1), ch = cr * 0.95;
-      const tx = x + lean * hgt, tz = z, ty = y - 0.8 + hgt;
-      const top = vert(tx, ty + ch, tz, cap, 1.25), bot = vert(tx, ty - 0.3, tz, cap, 0.7), ring: number[] = [];
-      for (let s = 0; s < 7; s++) {
-        const ang = (s / 7) * Math.PI * 2 + k, rr = cr * (0.75 + 0.5 * rnd());
-        ring.push(vert(tx + Math.cos(ang) * rr, ty + ch * (0.25 + 0.35 * rnd()), tz + Math.sin(ang) * rr, cap, 0.85 + 0.4 * rnd()));
+      // the stone on top: a flat slab, a lump or a leaning block, seldom centred
+      const shape = rnd();
+      const cr = r0 * (shape < 0.35 ? 0.5 + rnd() * 0.2 : 0.26 + rnd() * 0.18), ch = cr * (shape < 0.35 ? 0.4 : 0.7 + rnd() * 0.9);
+      const tx = x + lean * hgt + (rnd() - 0.5) * cr * 0.7, tz = z + (rnd() - 0.5) * cr * 0.7, ty = y - 0.8 + hgt;
+      const tipX = (rnd() - 0.5) * cr, tipZ = (rnd() - 0.5) * cr, sides = 5 + Math.floor(rnd() * 4), stone = 0.8 + rnd() * 0.9;
+      const top = vert(tx + tipX, ty + ch, tz + tipZ, cap, stone * 1.25), bot = vert(tx, ty - 0.35, tz, cap, stone * 0.7), ring: number[] = [];
+      for (let s = 0; s < sides; s++) {
+        const ang = (s / sides) * Math.PI * 2 + rnd(), rr = cr * (0.6 + 0.8 * rnd());
+        ring.push(vert(tx + Math.cos(ang) * rr, ty + ch * (0.1 + 0.6 * rnd()), tz + Math.sin(ang) * rr, cap, stone * (0.8 + 0.4 * rnd())));
       }
-      for (let s = 0; s < 7; s++) {
-        const n = ring[(s + 1) % 7];
+      for (let s = 0; s < sides; s++) {
+        const n = ring[(s + 1) % sides];
         idx.push(ring[s], top, n, ring[s], n, bot);
       }
     }
