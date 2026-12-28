@@ -87,13 +87,13 @@ function sheepGeometry(ram: boolean): THREE.BufferGeometry {
   const body = srgb(0.46, 0.35, 0.25), pale = srgb(0.86, 0.8, 0.68), dark = srgb(0.3, 0.22, 0.16), horn = srgb(0.62, 0.52, 0.34);
   const parts: [THREE.BufferGeometry, THREE.Color][] = [];
   parts.push([blob(0.3, 0.32, 0.68, 0, 0.98, 0), body]);
-  parts.push([blob(0.16, 0.17, 0.08, 0, 1.02, 0.62), pale]);
+  parts.push([blob(0.12, 0.14, 0.06, 0, 0.98, 0.64), srgb(0.72, 0.62, 0.47)]);
   parts.push([blob(0.24, 0.27, 0.3, 0, 1.08, -0.48), body]);
   parts.push([seg(V(0, 1.12, -0.6), V(0, 1.3, -0.82), 0.14, 0.1, 6), body]);
   parts.push([blob(0.11, 0.12, 0.18, 0, 1.32, -0.92), body]);
   parts.push([blob(0.07, 0.07, 0.1, 0, 1.27, -1.08), pale]);
   for (const [lx, lz] of [[-0.14, -0.4], [0.14, -0.4], [-0.14, 0.48], [0.14, 0.48]]) {
-    parts.push([seg(V(lx, 0.7, lz), V(lx, 0.0, lz), 0.07, 0.038, 5), dark]);
+    parts.push([seg(V(lx, 0.8, lz), V(lx, 0.34, lz), 0.11, 0.055, 6), body], [seg(V(lx, 0.36, lz), V(lx, 0.0, lz), 0.05, 0.04, 5), dark]);
   }
   for (const sx of [-1, 1]) {
     // horns curl back and down round the ear: a ram's are heavy, a ewe's short spikes
@@ -102,7 +102,7 @@ function sheepGeometry(ram: boolean): THREE.BufferGeometry {
       : [V(sx * 0.06, 1.4, -0.9), V(sx * 0.08, 1.52, -0.86), V(sx * 0.09, 1.58, -0.8)];
     for (let k = 0; k + 1 < pts.length; k++) parts.push([seg(pts[k], pts[k + 1], ram ? 0.055 - k * 0.008 : 0.025, ram ? 0.048 - k * 0.008 : 0.015, 5), horn]);
   }
-  parts.push([seg(V(0, 1.1, 0.64), V(0, 1.05, 0.74), 0.04, 0.025, 4), dark]);
+  parts.push([seg(V(0, 1.14, 0.66), V(0, 0.92, 0.73), 0.045, 0.02, 4), dark]);
   return mergeColored(parts);
 }
 

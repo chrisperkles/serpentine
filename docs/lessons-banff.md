@@ -20,3 +20,8 @@
 - **A pale landmark on flat grass reads as a toy.** The hoodoos needed ground to come out of (a built bank) and dark
   pines behind them (`buildHoodoos`).
 
+- **A built surface laid over the terrain lets it through.** The town forecourt showed lime-green wedges of "lawn" where
+  the drawn mesh came up through it. Fix: paint the same outline into the ground mask as paving
+  (`paintBanffForecourts`), so what comes through looks the same. Lifting the surface was not enough.
+- **The lakes mirrored only sky.** The skyline was measured on the first frame, before the far elevation tiles had
+  arrived, and not again until the camera had moved 150 m. Fix: measure again every 90 frames (`Engine.updateRidge`).
