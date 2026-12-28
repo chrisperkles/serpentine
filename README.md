@@ -10,6 +10,8 @@ Download `Serpentine-<version>.dmg` from the [latest release](https://github.com
 
 New versions arrive in the app. On start, Serpentine checks GitHub and installs a new version straight away, before you ride: a progress screen, then it restarts by itself (**Skip, update later** if you want to ride first). While it's open it checks every few hours; what it finds then downloads in the background and installs when you quit, never in the middle of a ride. **Serpentine ▸ Check for Updates…** checks right away.
 
+**Windows and Linux:** there is no app yet, but it runs from the source in Chrome or Edge ([how](CONTRIBUTING.md#set-up)). **iPhone and iPad:** in the works, to build yourself with Xcode ([docs/ios.md](docs/ios.md)). Both are high on the [roadmap](docs/ROADMAP.md).
+
 Something not working? **Help ▸ Copy Diagnostics** copies the app and macOS versions, your saved Bluetooth devices and the end of the log, ready to paste into a message.
 
 The app runs the same build as the Chrome version, in its own copy of Chromium, and serves it on `http://localhost:5198`. Rides, routes, workouts and plans are shared with the Chrome version through `~/Documents/Serpentine`. Riders and their settings are mirrored to `~/Documents/Serpentine/data/local-settings.json`, so a fresh install starts with them. Bluetooth works as in Chrome, with Serpentine's own device list: devices you picked reconnect on the next start without a click, each rider's own, and the app keeps looking for them for ten minutes after it opens, so pedalling the trainer awake or pressing a button on the Zwift Ride is enough (Settings ▸ Devices ▸ **Reconnect saved devices**).
@@ -86,7 +88,7 @@ Note: textures are painted on software 2D canvases (`willReadFrequently`) — GP
 
 ## Contributing
 
-Everyone is welcome, with or without an AI agent: start with [CONTRIBUTING.md](CONTRIBUTING.md). To add a route, follow [docs/adding-a-route.md](docs/adding-a-route.md); most routes need no engine code.
+Everyone is welcome, with or without an AI agent: start with [CONTRIBUTING.md](CONTRIBUTING.md). Agents read [AGENTS.md](AGENTS.md). To add a route, follow [docs/adding-a-route.md](docs/adding-a-route.md); most routes need no engine code.
 
 ## Licence
 
@@ -150,7 +152,7 @@ Visual work follows a brief-first, separate-reviewer loop: see [AGENTS.md](AGENT
 
 ### Coding agents
 
-Edit [AGENTS.md](AGENTS.md) to change the shared instructions. `CLAUDE.md` is a symlink to the same file.
+Edit [AGENTS.md](AGENTS.md) to change the shared instructions. `CLAUDE.md` imports it and adds a few lines only Claude Code needs.
 
 For personal preferences, create `AGENTS.override.md` in the project root. Codex loads it instead of the shared file, so start it with:
 
@@ -158,7 +160,7 @@ For personal preferences, create `AGENTS.override.md` in the project root. Codex
 Read and follow AGENTS.md before starting work.
 ```
 
-- Claude Code reads `CLAUDE.local.md` alongside the shared instructions. To reuse the example, run `ln -s AGENTS.override.md CLAUDE.local.md` in the project root.
+- Claude Code reads `CLAUDE.local.md` alongside the shared instructions. To reuse the example, run `ln -s AGENTS.override.md CLAUDE.local.md` in the project root (on Windows, copy the file).
 - For [OpenCode](https://opencode.ai/docs/instructions/), add `"instructions": ["AGENTS.override.md"]` to your local `opencode.jsonc`. If the config is personal, add `/opencode.jsonc` to `.git/info/exclude` in the main checkout.
 
 Git ignores both personal Markdown files. When creating a worktree, follow the [worktree instructions](AGENTS.md#local-instructions-in-git-worktrees) to copy your overrides and preserve symlinks. Git won't copy them for you.
