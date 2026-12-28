@@ -877,6 +877,26 @@ export class Vegetation extends WorldGroup {
     });
   }
 
+  /** Foot of the trunk nearest to (x, z) within r metres. */
+  trunkNear(x: number, z: number, r: number): THREE.Vector3 | null {
+    let best: THREE.Vector3 | null = null, d = r;
+    for (const b of this.buckets) {
+      if (Math.abs(b.cx - x) > BUCKET || Math.abs(b.cz - z) > BUCKET) continue;
+      for (const mesh of b.near) {
+        const a = mesh.instanceMatrix.array;
+        for (let i = 0; i < mesh.count; i++) {
+          const here = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z);
+          if (here < d) {
+            d = here;
+            // the instance is sunk a little into the ground
+            best = new THREE.Vector3(a[i * 16 + 12], a[i * 16 + 13] + 0.7, a[i * 16 + 14]);
+          }
+        }
+      }
+    }
+    return best;
+  }
+
   /** Trees within r metres, normalised to 0..1 (1 ≈ closed forest). */
   densityAt(x: number, z: number, r = 90): number {
     let n = 0;

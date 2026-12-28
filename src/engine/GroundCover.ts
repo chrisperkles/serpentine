@@ -207,6 +207,8 @@ export interface GroundCoverOptions {
   canopyAt?: (x: number, z: number) => number;
   /** OSM scree / bare rock 0..1 at a point: no grass there, only the odd boulder. */
   screeAt?: (x: number, z: number) => number;
+  /** Foot of a tree trunk within r metres (roots over the outcrops). */
+  trunkAt?: (x: number, z: number, r: number) => THREE.Vector3 | null;
   biome?: Biome;
 }
 
@@ -465,6 +467,15 @@ export class GroundCover extends THREE.Group {
       }
     }
     if (best >= 0) this.build(best);
+    this.drop(keep);
+  }
+
+  /** Build the chunks again, once the trees they look for are planted. */
+  replant() {
+    this.drop(new Set());
+  }
+
+  private drop(keep: Set<number>) {
     for (const [c, chunk] of this.chunks) {
       if (!keep.has(c)) {
         for (const m of chunk.meshes) {
@@ -710,7 +721,7 @@ export class GroundCover extends THREE.Group {
     if (B.outcrops) rocks.length = stones.length = 0;
     if (B.heroGround && B.outcrops && this.hero) {
       this.outcrops ??= new Outcrops();
-      for (const mesh of this.outcrops.build(i0, i1, { route, index, halfWidth, groundHeight, blocked: (x, z) => this.onOtherRoad(x, z), clump: this.hero.clump })) {
+      for (const mesh of this.outcrops.build(i0, i1, { route, index, halfWidth, groundHeight, blocked: (x, z) => this.onOtherRoad(x, z), clump: this.hero.clump, trunk: this.o.trunkAt })) {
         this.add(mesh);
         meshes.push(mesh);
       }

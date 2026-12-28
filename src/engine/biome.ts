@@ -87,6 +87,10 @@ export interface Biome {
   openShafts?: number;
   /** Fruit and shade trees in the gardens around mapped houses, where OSM forests leave the villages bare. */
   gardenTrees?: boolean;
+  /** Churches and chapels built in detail, awnings and setts on the square (wolfgangChurch.ts). */
+  lakeChurches?: boolean;
+  /** Shingle, reeds, jetties and moored boats on the waterline near the road (lakeShore.ts); route metres with more boats. */
+  lakeShore?: number[];
   /** Four spruce habits (slender, broad, double-topped, broken) instead of one cone. */
   spruceVariety?: boolean;
   /** Bedded limestone ledges with roots over them in steep cut banks, instead of scattered blocks. */

@@ -43,7 +43,7 @@ const noise = (x: number, z: number) => {
 };
 
 /** A clump of curved blades, 1 unit tall. `position.y` is also the height along the blade (shade at the foot). */
-function clumpGeometry(blades: number, soft = false): THREE.BufferGeometry {
+export function clumpGeometry(blades: number, soft = false, broad = 1): THREE.BufferGeometry {
   const pos: number[] = [], idx: number[] = [], side: number[] = [];
   let s = 11;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -51,7 +51,7 @@ function clumpGeometry(blades: number, soft = false): THREE.BufferGeometry {
     const a = r() * 6.283, rr = 0.21 * Math.sqrt(r());
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     const h = 0.55 + r() * 0.5, lean = soft ? 0.04 + r() * 0.13 : 0.02 + r() * 0.1, la = r() * 6.283;
-    const w = soft ? 0.0034 + r() * 0.003 : 0.0048 + r() * 0.004;
+    const w = (soft ? 0.0034 + r() * 0.003 : 0.0048 + r() * 0.004) * broad;
     // soft blades arch over and end blunt
     const droop = soft ? 0.12 + r() * 0.38 : 0;
     const lx = Math.cos(la) * lean, lz = Math.sin(la) * lean;
@@ -137,7 +137,7 @@ export function limestoneGeometry(seed: number): THREE.BufferGeometry {
 }
 
 /** Pale grey, stained dark along the cracks, mossy where it faces up. */
-export function limestoneMaterial(): THREE.Material {
+export function limestoneMaterial(weathered = false): THREE.Material {
   const mat = new THREE.MeshLambertMaterial();
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRockTex = terrainUniforms.uRockTex;
@@ -149,12 +149,12 @@ export function limestoneMaterial(): THREE.Material {
   w /= w.x + w.y + w.z;
   float a = texture2D(uRockTex, q.zy * 0.8).r * w.x + texture2D(uRockTex, q.xz * 0.8).r * w.y + texture2D(uRockTex, q.xy * 0.8).r * w.z;
   float b = texture2D(uRockTex, q.zy * 0.23).r * w.x + texture2D(uRockTex, q.xz * 0.23).r * w.y + texture2D(uRockTex, q.xy * 0.23).r * w.z;
-  vec3 c = mix(vec3(0.085, 0.085, 0.075), vec3(0.42, 0.42, 0.39), smoothstep(0.28, 0.66, a * 0.6 + b * 0.4));
-  float moss = smoothstep(0.35, 0.85, n.y + (b - 0.5) * 1.3);
+  vec3 c = mix(vec3(0.085, 0.085, 0.075), ${weathered ? 'vec3(0.25, 0.25, 0.23)' : 'vec3(0.42, 0.42, 0.39)'}, smoothstep(0.28, 0.66, a * 0.6 + b * 0.4));
+  float moss = smoothstep(${weathered ? '0.05, 0.7' : '0.35, 0.85'}, n.y + (b - 0.5) * 1.3);
   diffuseColor.rgb = mix(c, vec3(0.1, 0.135, 0.045) * (0.6 + 0.8 * a), moss * 0.75);
 }`);
   };
-  return patchMaterial(mat, { key: 'limestone' });
+  return patchMaterial(mat, { key: weathered ? 'limestone:old' : 'limestone' });
 }
 
 /** Lit with the ground's normal (from the instance's sheared axes) on both faces, so a slope of grass shades as a slope. */
