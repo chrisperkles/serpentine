@@ -26,7 +26,10 @@ real app: the same web build in a native shell (Capacitor), with a bridge that o
 - **Frame rate and memory.** iOS ends an app that takes too much memory, and the city routes are heavy. Needs its own
   graphics preset once there are numbers from a device.
 - **Size.** The app carries 286 MB of route data. Later: ship a few routes, download the rest.
-- **Then TestFlight, then the App Store.** Needs Chris's Apple developer account.
+- **Bring rides back.** Every ride is copied to the Files app, but the app doesn't read the copies if iOS empties its
+  storage.
+- **Invite links** (`serpentine://`) don't open the app yet; joining a group ride takes the code.
+- **Then TestFlight, then the App Store.** Needs Chris's Apple developer account and a privacy manifest ([ios.md](ios.md)).
 - **Strava** needs the local server that iOS doesn't have; it comes with "Strava for everyone" below.
 
 Extensions that add Web Bluetooth to Safari ([issue 2](https://github.com/chrisperkles/serpentine/issues/2)) could be a
