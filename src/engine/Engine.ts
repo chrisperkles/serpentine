@@ -45,7 +45,7 @@ import type { RemoteRider } from '../sim/session.ts';
 import type { Segment } from '../sim/segments.ts';
 import { loadMarkFonts, SegmentMarks } from './SegmentMarks.ts';
 import { banffTownRanges, paintBanffTown } from './banffTown.ts';
-import { banffPaved } from './banffStreet.ts';
+import { banffPaved, paintBanffForecourts } from './banffStreet.ts';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -652,7 +652,10 @@ export class Engine {
       ctx.stroke(yards);
       ctx.fill(yards, 'evenodd');
     }
-    if (this.biome.townGround) paintBanffTown(ctx, route, banffTownRanges(route, osm), x0, z0, res);
+    if (this.biome.townGround) {
+      paintBanffTown(ctx, route, banffTownRanges(route, osm), x0, z0, res);
+      paintBanffForecourts(ctx, route, osm, this.world?.halfWidth ?? 3.1, x0, z0, res);
+    }
     ctx.globalCompositeOperation = 'source-over';
     // water wins over everything
     ctx.fillStyle = '#ff0000';

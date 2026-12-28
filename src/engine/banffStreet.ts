@@ -82,6 +82,35 @@ function fronts(route: Route, osm: OsmWorld, halfWidth: number): Float32Array[] 
   return out;
 }
 
+/**
+ * Paint the same ground into the land-cover mask's built-up channel (over the lawns), so that wherever the terrain
+ * comes up through the built forecourt it is paving too.
+ */
+export function paintBanffForecourts(
+  ctx: CanvasRenderingContext2D, route: Route, osm: OsmWorld, halfWidth: number, x0: number, z0: number, res: number,
+) {
+  const front = fronts(route, osm, halfWidth), path = new Path2D();
+  for (const [i0, i1] of banffTownRanges(route, osm)) {
+    for (let i = i0; i < i1; i++) {
+      for (const [k, side] of [[0, -1], [1, 1]]) {
+        const corner = (j: number, d: number) => {
+          const a = Math.max(0, j - 1), b = Math.min(route.n - 1, j + 1);
+          const dx = route.x[b] - route.x[a], dz = route.z[b] - route.z[a], l = Math.hypot(dx, dz) || 1;
+          return [(route.x[j] - (dz / l) * side * d - x0) / res, (route.z[j] + (dx / l) * side * d - z0) / res] as const;
+        };
+        path.moveTo(...corner(i, halfWidth));
+        for (const p of [corner(i, front[k][i]), corner(i + 1, front[k][i + 1] || front[k][i]), corner(i + 1, halfWidth)]) path.lineTo(...p);
+        path.closePath();
+      }
+    }
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#0000ff';
+  ctx.fill(path);
+  ctx.restore();
+}
+
 /** Whether a point lies on the built lane, walk or forecourt: no grass grows there. */
 export function banffPaved(route: Route, index: RouteIndex, osm: OsmWorld, halfWidth: number): (x: number, z: number) => boolean {
   const front = fronts(route, osm, halfWidth), reach = halfWidth + REACH;
