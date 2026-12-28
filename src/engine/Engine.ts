@@ -591,6 +591,7 @@ export class Engine {
       coverAt: (x, z) => this.coverAt(x, z),
       canopyAt: (x, z) => this.canopyAt(x, z),
       screeAt: (x, z) => this.screeAt(x, z),
+      yardAt: (x, z) => this.yardAt(x, z),
     });
     world.cover = cover;
     this.scene.add(cover);
@@ -712,7 +713,10 @@ export class Engine {
     // beach sand and sandstone where the biome has them (R, G); city biomes add the OSM carriageways (B) so the
     // shader can tell asphalt from pavement and lawn at a few metres' accuracy
     const city = !!(this.biome.lawn || this.biome.streets || this.biome.suburb || this.biome.townGround);
-    if ((this.biome.sand && osm.shore) || city) {
+    // a village start (biome.villageStreets): forecourts around the houses down there, in the same blue channel
+    const village = city ? undefined : this.biome.villageStreets;
+    this.yardMask = null;
+    if ((this.biome.sand && osm.shore) || city || village) {
       const sc = document.createElement('canvas');
       sc.width = cw;
       sc.height = ch;
@@ -756,6 +760,36 @@ export class Engine {
           sx.stroke();
         }
       }
+      const index = this.world?.index;
+      if (village && index) {
+        sx.fillStyle = sx.strokeStyle = '#0000ff';
+        for (const b of osm.buildings) {
+          const n = b.ring.length / 2;
+          let x = 0, z = 0;
+          for (let i = 0; i < n; i++) { x += b.ring[i * 2] / n; z += b.ring[i * 2 + 1] / n; }
+          const near = index.nearest(x, z, 250);
+          if (near.index < 0 || near.ele > village) continue;
+          // an apron of about 3 m around the walls
+          const p = pathOf([{ outer: b.ring, holes: [] }]);
+          sx.lineJoin = 'round';
+          sx.lineWidth = 6 / res;
+          sx.stroke(p);
+          sx.fill(p);
+          // a house by the road opens its forecourt to it
+          if (near.dist < 24) {
+            let r = 0;
+            for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(b.ring[i * 2] - x, b.ring[i * 2 + 1] - z));
+            const k = near.index;
+            sx.lineCap = 'butt';
+            sx.lineWidth = Math.min(16, r * 1.3) / res;
+            sx.beginPath();
+            sx.moveTo((x - x0) / res, (z - z0) / res);
+            sx.lineTo((route.x[k] - x0) / res, (route.z[k] - z0) / res);
+            sx.stroke();
+          }
+        }
+        this.yardMask = { data: sx.getImageData(0, 0, cw, ch).data, x0, z0, res, w: cw, h: ch };
+      }
       const stex = new THREE.CanvasTexture(sc);
       stex.flipY = false;
       stex.wrapS = stex.wrapT = THREE.ClampToEdgeWrapping;
@@ -763,6 +797,21 @@ export class Engine {
       stex.generateMipmaps = false;
       setSurfaceMask(stex);
     }
+  }
+
+  private yardMask: { data: Uint8ClampedArray; x0: number; z0: number; res: number; w: number; h: number } | null = null;
+
+  /** Forecourt around a village house (0..1): no grass blades there. */
+  yardAt(x: number, z: number): number {
+    const m = this.yardMask;
+    if (!m) return 0;
+    // filtered like the shader's texture, so the blades end exactly where the paving begins
+    const fx = (x - m.x0) / m.res - 0.5, fz = (z - m.z0) / m.res - 0.5;
+    const px = Math.floor(fx), pz = Math.floor(fz);
+    if (px < 0 || pz < 0 || px >= m.w - 1 || pz >= m.h - 1) return 0;
+    const at = (i: number, j: number) => m.data[(j * m.w + i) * 4 + 2] / 255;
+    const u = fx - px, v = fz - pz;
+    return (at(px, pz) * (1 - u) + at(px + 1, pz) * u) * (1 - v) + (at(px, pz + 1) * (1 - u) + at(px + 1, pz + 1) * u) * v;
   }
 
   private canopyMask: { data: Uint8ClampedArray; x0: number; z0: number; res: number; w: number; h: number } | null = null;

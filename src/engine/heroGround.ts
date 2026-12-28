@@ -23,6 +23,8 @@ export interface HeroGroundOptions {
   atlas: THREE.Texture;
   /** Park lawn: mown short and even everywhere, no saplings. */
   lawn?: boolean;
+  /** A village whose forecourts are blocked by their own mask: all other built-up ground is closed lawn. */
+  builtLawn?: boolean;
   /** biome.heroGrass; absent, the Alpine meadow. */
   grass?: { green: [number, number, number]; straw: [number, number, number]; dry: number; tall: number; saplings: boolean; density?: number };
 }
@@ -288,7 +290,7 @@ export class HeroGround extends THREE.Group {
       if (edge < 0.05 + 0.2 * r() * r() || (k % 3 === 2 && edge > 1.8)) continue;
       if (blocked(x, z)) continue;
       const cover = coverAt(x, z);
-      if (cover === 3 || (cover === 2 && r() < 0.6)) continue;
+      if (cover === 3 || (cover === 2 && !this.o.builtLawn && r() < 0.6)) continue;
       const i = Math.min(TILE - 1, Math.floor(u)), j = Math.min(TILE - 1, Math.floor(v)), a = u - i, b = v - j;
       const h00 = hs[j * G + i], h10 = hs[j * G + i + 1], h01 = hs[(j + 1) * G + i], h11 = hs[(j + 1) * G + i + 1];
       const y = edge < 0.55 ? roadHeight(x, z) - 0.02 - 0.2 * edge : (h00 * (1 - a) + h10 * a) * (1 - b) + (h01 * (1 - a) + h11 * a) * b;

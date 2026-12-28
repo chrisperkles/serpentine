@@ -20,6 +20,7 @@ import { rioBank } from './rioBank.ts';
 import { londonFurniture } from './londonProps.ts';
 import { londonOnWater } from './londonTrees.ts';
 import { limestoneMaterial } from './heroGround.ts';
+import { tinted } from './Life.ts';
 
 const POI_MODEL: Record<string, string> = {
   bench: 'prop-bench.glb',
@@ -104,6 +105,7 @@ export class Props extends WorldGroup {
       if (near.index < 0 || near.dist < halfWidth + 3) return;
       jobs.push(place('prop-firewood.glb', spot.x, spot.z, spot.yaw));
     });
+    if (biome?.villageStreets) jobs.push(this.forecourts(route, index, osm, groundAt, halfWidth, biome.villageStreets, place));
     await Promise.all(jobs);
     this.add(this.wires(osm, poles, groundAt));
     this.add(this.towers(osm, groundAt, models, biome));
@@ -123,6 +125,55 @@ export class Props extends WorldGroup {
       this.add(parkFurniture(route, index, osm, groundAt, halfWidth));
       await this.outcrops(osm, index, groundAt, halfWidth, !!biome.heroGround);
     }
+  }
+
+  /** Village start: a parked car or a bench on some of the forecourts, so the paving is lived on. */
+  private async forecourts(
+    route: Route, index: RouteIndex, osm: OsmWorld, groundAt: (x: number, z: number) => number, halfWidth: number, top: number,
+    place: (model: string, x: number, z: number, yaw: number) => Promise<void>,
+  ) {
+    const hatch = await loadModel('car-hatchback.glb');
+    const cars = ['#b9bdc1', '#27333f', '#8f1f1c', '#e9e9e4'].map((c) => tinted(hatch, ['car-hatchback_body'], c));
+    const jobs: Promise<void>[] = [];
+    for (const [i, b] of osm.buildings.entries()) {
+      const r = b.ring, n = r.length / 2;
+      let cx = 0, cz = 0;
+      for (let k = 0; k < n; k++) { cx += r[k * 2] / n; cz += r[k * 2 + 1] / n; }
+      const near = index.nearest(cx, cz, 40);
+      if (near.index < 0 || near.dist > 26 || near.ele > top) continue;
+      const rx = route.x[near.index], rz = route.z[near.index];
+      // the wall point that faces the road
+      let wx = cx, wz = cz, best = Infinity;
+      for (let k = 0; k < n; k++) {
+        const j = (k + 1) % n;
+        for (let t = 0; t <= 1; t += 0.125) {
+          const x = r[k * 2] + (r[j * 2] - r[k * 2]) * t, z = r[k * 2 + 1] + (r[j * 2 + 1] - r[k * 2 + 1]) * t;
+          const d = Math.hypot(x - rx, z - rz);
+          if (d < best) { best = d; wx = x; wz = z; }
+        }
+      }
+      const gap = best - halfWidth;
+      if (gap < 2.2 || hash(i * 13 + 5) > 0.7) continue;
+      const nx = (rx - wx) / best, nz = (rz - wz) / best;
+      const h = route.heading[near.index];
+      const side = (wx - rx) * Math.cos(h) + (wz - rz) * Math.sin(h) >= 0 ? 1 : -1;
+      if (gap >= 4.6 && hash(i * 13 + 6) < 0.65) {
+        const x = wx + nx * 2, z = wz + nz * 2, y = groundAt(x, z);
+        // not on a side street or in the next house
+        const clear = (osm.roads ?? []).every((road) => {
+          for (let k = 0; k + 1 < road.pts.length; k += 2) if (Math.hypot(road.pts[k] - x, road.pts[k + 1] - z) < 3.5 && index.nearest(road.pts[k], road.pts[k + 1], halfWidth + 6).index < 0) return false;
+          return true;
+        });
+        if (!clear || !Number.isFinite(y)) continue;
+        const car = cars[Math.floor(hash(i * 13 + 7) * cars.length)].clone(true);
+        car.position.set(x, y, z);
+        car.rotation.y = -h + (hash(i * 13 + 8) < 0.5 ? 0 : Math.PI);
+        this.add(car);
+      } else {
+        jobs.push(place('prop-bench.glb', wx + nx * 0.6, wz + nz * 0.6, -h + (side > 0 ? -Math.PI / 2 : Math.PI / 2)));
+      }
+    }
+    await Promise.all(jobs);
   }
 
   /**
