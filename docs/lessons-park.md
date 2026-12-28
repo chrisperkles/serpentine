@@ -27,3 +27,8 @@
 - **Richer figures cost 52 % more triangles.** London pools hundreds. Fix: 6 to 10 sides and fewer rings, spheres
   5 x 3; 1466 triangles against 1334 before (`People.ts`). Frame ms alone swung too much to judge; count triangles.
 - Shoulders like puffed sleeves (walkers): upper arm topped out above the torso, outside it. Fix: arm top ends inside a sloping trapezius, arm pulled in by height, more for women; straps and shirt facet follow the new slope. src/engine/People.ts
+- Cars read as slab boxes (GLB) and then as 1980s wedges (first code version: low pointed nose, tapering glass). Fix: nose top at 0.85 to 1.05 m over a near upright front, window line at about two thirds of the height, roof 13 % narrower than the window line, rounded plan corners. Check side on as well as three-quarter. src/engine/cars.ts
+- Dark car paints came out black: `tinted()` and the scene tints converted sRGB to linear twice (`color.set` already converts). Car materials now convert once. src/engine/Life.ts, Landmarks.ts
+- Banff vehicles drove sideways: built along +X while the traffic code turns models that face -Z. src/engine/banffLife.ts
+- `Material.clone` drops `onBeforeCompile`, so a tinted car lost its surface shader. `carMaterial` overrides `clone`.
+- A studio view of a far model when a near one was expected: LOD hysteresis starts from the far level on the first frame (far threshold is distance x (1 - hysteresis)). src/engine/cars.ts `carLod`
