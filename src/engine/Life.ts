@@ -2099,7 +2099,8 @@ export class Life extends WorldGroup {
     }
     if (this.nextOvertake < 0) {
       this.nextOvertake = this.busy ? 30 + this.rand() * 40 : 50 + this.rand() * 70;
-      const pool = free();
+      // never a London bus: overtaking, it swings across the lane and passes within an arm's length
+      const pool = free().filter((c) => !(this.london && this.coaches.has(c)));
       const s = ahead(-220);
       const oncomingNear = this.vehicles.some((v) => v.dir !== riderDir && Math.abs(v.s - riderS) < (this.busy ? 260 : 400));
       if (pool.length && inRoute(s) && !oncomingNear) {
@@ -2136,7 +2137,7 @@ export class Life extends WorldGroup {
       const h = p.heading + (v.dir < 0 ? Math.PI : 0);
       // keep right: offset to the right of the vehicle's own direction
       // an oncoming London bus drives by its kerb: in the lane's middle it filled a third of the view in passing
-      const wide = this.london && v.dir !== riderDir && this.coaches.has(v.obj) ? Math.max(lat, this.halfWidth - 1.45) : lat;
+      const wide = this.london && v.dir !== riderDir && this.coaches.has(v.obj) ? Math.max(lat, this.halfWidth - 1.3) : lat;
       v.obj.position.set(p.x + Math.cos(h) * wide * this.keep, p.ele + 0.04, p.z + Math.sin(h) * wide * this.keep);
       v.obj.rotation.set(Math.atan((p.grade * v.dir) / 100), -h, 0, 'YXZ');
     }

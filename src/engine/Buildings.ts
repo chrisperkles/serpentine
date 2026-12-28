@@ -150,7 +150,8 @@ export function rnd(seed: number) {
 }
 
 export function parseColour(c: string | undefined, fallback: THREE.Color): THREE.Color {
-  if (!c) return fallback;
+  // map data holds values such as `ba`, `;` or `light_brown`: setStyle would warn and paint them white
+  if (!c || !(/^(#([0-9a-f]{3}|[0-9a-f]{6})|(rgb|hsl)a?\(.*\))$/i.test(c) || c.toLowerCase() in THREE.Color.NAMES)) return fallback;
   try {
     return new THREE.Color().setStyle(c, THREE.SRGBColorSpace);
   } catch {
