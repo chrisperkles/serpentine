@@ -8,6 +8,7 @@ import type { OsmWorld } from '../geo/osm.ts';
 import { pointAt, type Route, type RouteIndex, type RoutePoint } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { loadModel } from './Landmarks.ts';
+import { type CarKind, carModel, parkingBay } from './cars.ts';
 import type { Biome } from './biome.ts';
 import { type LookKind, accessoryMaterial, dogGeometry, leashGeometry, pedicabGeometry, Person, PersonKit, strollerGeometry, surfboardGeometry, taxiSignGeometry, towelGeometry } from './People.ts';
 import { parkBenches, type BenchSpot } from './Props.ts';
@@ -16,7 +17,7 @@ import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
 import { RioLife, rioMotorbike } from './rioLife.ts';
-import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
+import { LON_CARS, londonBusGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
 import { banffPavements } from './banffTown.ts';
 import { banffParked, banffTraffic, buildBanffWildlife } from './banffLife.ts';
 
@@ -27,7 +28,7 @@ const CITY_KITS = [...KITS, '#e11d48', '#0ea5e9', '#84cc16', '#f97316', '#334155
 const CITY_SHORTS = ['#111214', '#111214', '#1d3557', '#f1f1ee', '#e63946', '#2a9d8f'];
 const CITY_BIKES = ['#e9e9e4', '#1a1c1f', '#c0392b', '#2c3e50', '#2a9d8f'];
 // Vienna drives white, silver, black and grey; taxis are cream; the post is yellow
-// (tinted() converts a colour to linear twice, so Post yellow has to be written much paler than it should look)
+// (tinted() converts bus and people colours to linear twice; car paints only once)
 const VIE_CARS = ['#f2f2ef', '#d9dbdd', '#9ea3a8', '#1f2329', '#1f2329', '#2d4a6b', '#f2f2ef', '#8c1c13', '#c9ccd0'];
 // Australia drives white, silver and grey
 const SYD_CARS = ['#f2f2ef', '#d9dbdd', '#9ea3a8', '#1f2329', '#8c1c13', '#2d4a6b', '#f2f2ef', '#c7a25a'];
@@ -44,16 +45,30 @@ function rng(seed: number) {
   };
 }
 
+const MIX: CarKind[] = ['hatch', 'estate', 'suv', 'hatch', 'estate'];
+const TAXI = ['#efe6c8', '#e8c40d'];
+let mixCount = 0;
+
+/** A parked car gets the asphalt of its bay under it: `edge` metres from its middle to the kerb. */
+function bayed(o: THREE.Group, keep: number, edge: number): THREE.Group {
+  o.add(parkingBay(-keep, edge, 1.15));
+  return o;
+}
+
 /** Clone a model and give the listed materials their own colour. */
 export function tinted(src: THREE.Group, names: string[], colour: string): THREE.Group {
-  const o = src.clone(true);
+  // a row of "hatchbacks" is a mix of bodies; taxis stay hatchbacks, their roof sign sits at that height
+  const mixed = src.userData.car === 'hatch' && !TAXI.includes(colour);
+  const o = mixed ? carModel(MIX[mixCount++ % MIX.length]) : src.clone(true);
   o.traverse((c) => {
     const m = c as THREE.Mesh;
     if (!m.isMesh) return;
     const swap = (mat: THREE.Material) => {
       if (!names.includes(mat.name)) return mat;
       const cl = mat.clone() as THREE.MeshStandardMaterial;
-      cl.color.set(colour).convertSRGBToLinear();
+      cl.color.set(colour);
+      // set() already converts from sRGB; the second conversion turns dark car paints black (other models are tuned to it)
+      if (!mat.name.startsWith('car-')) cl.color.convertSRGBToLinear();
       if (/_body$/.test(mat.name)) {
         cl.metalness = 0.12;
         cl.roughness = 0.32;
@@ -534,15 +549,11 @@ export class Life extends WorldGroup {
     ]);
     const acc = accessoryMaterial();
     const clear = this.halfWidth + 2.2;
-    const cabGeo = this.london ? londonCabGeometry() : null, busGeo = this.london ? londonBusGeometry() : null, vehMat = this.london ? londonVehicleMaterial() : null;
+    const busGeo = this.london ? londonBusGeometry() : null, vehMat = this.london ? londonVehicleMaterial() : null;
     // --- traffic and parked cars: tinted bases are cloned, so the clones share geometry and materials
     const lon = this.london;
     const taxi = () => {
-      if (lon) {
-        const cab = new THREE.Mesh(cabGeo!, vehMat!);
-        cab.castShadow = true;
-        return new THREE.Group().add(cab) as THREE.Group;
-      }
+      if (lon) return carModel('cab', '#0e0f12');
       const o = tinted(hatch, ['car-hatchback_body'], '#efe6c8');
       const sign = new THREE.Mesh(taxiSignGeometry(), acc);
       sign.position.set(0, 1.48, 0);
@@ -553,7 +564,7 @@ export class Life extends WorldGroup {
     for (const c of carColours) this.cars.push(tinted(hatch, ['car-hatchback_body'], c));
     this.cars.push(taxi(), taxi());
     // Austrian Post is yellow; London's vans are white
-    for (const c of lon ? ['#f2f2ef', '#f2f2ef', '#9ea3a8'] : ['#f2f2ef', '#fff27a', '#d9dbdd']) this.cars.push(tinted(van, ['car-van_body'], c));
+    for (const c of lon ? ['#f2f2ef', '#f2f2ef', '#9ea3a8'] : ['#f2f2ef', '#ffd200', '#d9dbdd']) this.cars.push(tinted(van, ['car-van_body'], c));
     if (lon) {
       // cabs and buses are most of what a rider meets on Regent Street and the Strand
       for (let i = 0; i < 4; i++) this.cars.push(taxi());
@@ -575,9 +586,9 @@ export class Life extends WorldGroup {
       c.visible = false;
       this.add(c);
     }
-    const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], this.london ? '#9ea3a8' : '#fff27a'), taxi()];
+    const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], this.london ? '#9ea3a8' : '#ffd200'), taxi()];
     for (let i = 0; i < 18; i++) {
-      const o = bases[(i * 5) % bases.length].clone(true);
+      const o = bayed(bases[(i * 5) % bases.length].clone(true), this.keep, 1.25);
       o.visible = false;
       this.add(o);
       this.parked.push({ obj: o, placed: false, s: 0 });
@@ -1093,7 +1104,7 @@ export class Life extends WorldGroup {
       ...[SYD_CARS[0], SYD_CARS[3], SYD_CARS[2]].map((c) => tinted(van, ['car-van_body'], c)),
     ];
     for (let i = 0; i < 22; i++) {
-      const o = bases[i % bases.length].clone(true);
+      const o = bayed(bases[i % bases.length].clone(true), this.keep, 0.5);
       o.visible = false;
       this.add(o);
       this.parked.push({ obj: o, placed: false, s: 0 });

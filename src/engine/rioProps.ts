@@ -5,6 +5,7 @@
 // Places come from OpenStreetMap (public/osm/rio-life.json, scripts/bake-rio-life.mjs) where it maps them and from
 // rules along the sand where it does not: OSM has 4 of the 12 postos and few of the kiosks and nets.
 
+import { carGeometry } from './cars.ts';
 import * as THREE from 'three';
 import type { OsmWorld, Polygon } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
@@ -536,16 +537,9 @@ export class RioProps extends WorldGroup {
   }
 }
 
-/** A parked hatchback, along local Z: body, glasshouse and roof, four wheels. */
-function parkedCar(colour: string): Piece {
-  const wheel = (x: number, z: number) => new THREE.CylinderGeometry(0.31, 0.31, 0.22, 8).rotateZ(Math.PI / 2).translate(x, 0.31, z);
-  return compose([
-    [box(1.74, 0.6, 4.05, 0, 0.32), colour],
-    [box(1.62, 0.44, 2.05, 0, 0.92, -0.35), '#2a3a44'],
-    [box(1.58, 0.17, 1.7, 0, 1.36, -0.45), colour],
-    [box(1.66, 0.46, 0.12, 0, 0.92, -0.35), colour],
-    [wheel(0.82, 1.32), '#141416'], [wheel(-0.82, 1.32), '#141416'], [wheel(0.82, -1.32), '#141416'], [wheel(-0.82, -1.32), '#141416'],
-  ]);
+/** A parked car along local Z: the shared far model, which is what the side streets are seen as. */
+function parkedCar(colour: string, i: number): Piece {
+  return piece(carGeometry((['hatch', 'hatch', 'suv', 'estate'] as const)[i % 4], true, new THREE.Color(colour)).clone());
 }
 
 interface RioLifeData {
