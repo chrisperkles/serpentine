@@ -683,6 +683,7 @@ export class Vegetation extends WorldGroup {
       }
       // Tropical almonds along the Botafogo and Leblon pavements, and on
       // the inland side of the lagoon. Leave gaps at driveways and crossings.
+      const grates: number[] = [];
       for (let i = Math.ceil(7900 / route.step); i < route.n - 8; i += Math.ceil(14 / route.step)) {
         const s = i * route.step;
         if (route.tunnels.some(([a, b]) => s > a - 25 && s < b + 25)) continue;
@@ -700,9 +701,33 @@ export class Vegetation extends WorldGroup {
           const ph = 8.5 + 4 * hash2(seed, 3);
           rioTint('almond', hash2(seed, 5), hash2(seed, 6), tint);
           add('beechF', x, y - 0.35, z, ph, ph, hash2(seed, 7) * 6.283, tint);
+          grates.push(x, y, z, -h);
+          // a second, looser row out in the squares and verges behind, so the open ground is not bare
+          if (!o.biome.heroTrees) continue;
+          const d2 = d + side * (7 + 5 * hash2(seed, 8)), x2 = route.x[i] + Math.cos(h) * d2, z2 = route.z[i] + Math.sin(h) * d2;
+          const y2 = plantingHeight(x2, z2);
+          const mx = Math.floor((x2 - x0) / cell), mz = Math.floor((z2 - z0) / cell);
+          if (!Number.isFinite(y2) || y2 < 0.6 || Math.abs(y2 - y) > 0.8 || mx < 0 || mz < 0 || mx >= W || mz >= H || mask[mz * W + mx]) continue;
+          if (index.nearest(x2, z2, hw + 4).index >= 0) continue;
+          rioTint(hash2(seed, 9) < 0.6 ? 'almond' : 'forest', hash2(seed, 5), hash2(seed, 6), tint);
+          add(hash2(seed, 9) < 0.6 ? 'beechF' : 'beechO', x2, y2 - 0.35, z2, ph * 0.9, ph * 0.9, hash2(seed, 10) * 6.283, tint);
+          grates.push(x2, y2, z2, -h);
         }
       }
+      if (o.biome.heroTrees) this.treeGrates(grates);
     } else if (sydney) this.promenadePines(route, index, osm, o, sydney, mask, W, H, x0, z0, cell, tallAt, tkey, add, tint);
+  }
+
+  /** Rio's street trees stand in square iron grates set into the pavement. */
+  private treeGrates(at: number[]) {
+    const ring = new THREE.RingGeometry(0.34, 0.95, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2);
+    const mat = patchMaterial(new THREE.MeshLambertMaterial({ color: new THREE.Color(0.028, 0.026, 0.024) }), { key: 'rio-grate' });
+    const mesh = new THREE.InstancedMesh(ring, mat, at.length / 4);
+    const m = new THREE.Matrix4();
+    for (let k = 0; k < at.length; k += 4) mesh.setMatrixAt(k / 4, m.makeRotationY(at[k + 3]).setPosition(at[k], at[k + 1] + 0.09, at[k + 2]));
+    mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    this.add(mesh);
   }
 
   /**

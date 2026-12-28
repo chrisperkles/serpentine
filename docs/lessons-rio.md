@@ -15,3 +15,14 @@
   coordinates against its OSM footprint (relation 22756127), not against the neighbours.
 - **Grey slabs floating on the lagoon.** Footpath ribbons drawn out over water. Fix: `GroundCover` skips them there.
 - New files in `public/` need a Vite restart: without it the new atlas was a 404 and every tree vanished.
+- **"Golden hour" looked like a blue afternoon away from the sun.** The sky's horizon away from the sun was a fixed
+  blue-white, and it feeds the haze and the reflections. Fix: `coolHorizon` on a time of day (`atmosphere.ts`).
+- **A wedge of paving lay across the road in a tight corner (km 13).** Not terrain: the road ribbon's own inner
+  pavement folded over the carriageway. Fix: pavement vertices inside the asphalt go under it (`Road.ts`).
+- **Jagged grey-green walls behind the Copacabana blocks and beside the lagoon.** The global height model holds the
+  roofs. Fix: flat stretches are levelled in `Terrain.ts`. When raycasting to find a mesh, skip invisible tiles, or
+  a hidden coarse tile answers.
+- **Grey strips of paving down the cutting at km 12.** Footway ribbons draped over a 40 degree bank. Fix:
+  `GroundCover` skips steep path points on Rio.
+- **Blank pink walls on slopes.** The facade shader drew no storeys below the ground level of a block. Fix: they
+  repeat downwards (`rioBlock.ts`).

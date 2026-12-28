@@ -121,9 +121,22 @@ forest and weathered granite. The rock treatment uses the existing elevation mes
 
 ## Showpiece pass · 2026-12-28
 
-Film light (scattered cumulus, thin sea haze, warm golden hour with the sun at 256 degrees), coconut and imperial
-palms and tropical almonds built frond by frond near the camera, green banks and hillsides, kiosks with glazed
-counters, the Christ statue drawn 2.4 times its size so it reads from the road (km 10.15). Fixed: the overpass wall
-at km 13, the Palace styling, slabs on the lagoon. Open: flat facades and plain ground plazas, blocky people and
-vehicles, the Palace has no flags, Dois Irmãos is hidden behind the far shore's towers from km 14.5, the hook at
-km 12.97. Independent review is pending.
+Film light (scattered cumulus, thin sea haze), coconut and imperial palms and tropical almonds built frond by frond
+near the camera, green banks and hillsides, kiosks with glazed counters. Facades with split or continuous balconies,
+awnings, air conditioners, shop fronts and lobby doors, more cream, sand, pale green and terracotta. Inland ground in
+pedra portuguesa with planting beds, trees in grates, parked cars on the side streets. The Copacabana Palace with its
+arcade, cornices and flags.
+
+**Golden hour.** Sun at 259 degrees, 8.6 degrees up: peach sky all round, warm fill, a glitter road on the water.
+
+**Hero moment: km 15.6 to 16.4.** The road runs at 253 degrees, straight at Dois Irmaos (bearing 251 to 253,
+6 to 9 degrees up) with the sun just right of them over the lagoon. Both brothers line up one behind the other from
+here, so they read as one sharp peak. Pedra da Gavea (844 m in the terrain, about 7.6 km, bearing 257) is only a
+small flat nub to their right: it cannot be the big silhouette from this road, and should not be planned as one.
+The pair also shows well, side on, around km 13.6.
+
+**Cheat.** The statue of Christ is drawn 1.8 times life size and takes only 15 % of the haze, or its arms vanish
+from the road at km 10.15.
+
+Open: blocky people and vehicles, smooth grey-green banks at km 12, plain side walls on town houses. Independent
+review is pending.

@@ -501,6 +501,30 @@ export class RioProps extends WorldGroup {
       if (put(batch(st.s), kioskP[k % kioskP.length], x, z, yaw, -0.1)) lastKiosk = st.s;
     }
 
+    // --- cars parked along the side streets behind the lagoon and the bay front (OSM carriageways off the ridden one)
+    const cars = ['#e9e9e6', '#e9e9e6', '#b9bdc2', '#1c1d20', '#8d9096', '#a01f1f', '#1f3f73', '#c9b36a'].map(parkedCar);
+    let n = 0;
+    for (const l of osm.roads) {
+      if (!['residential', 'tertiary', 'secondary', 'unclassified', 'service'].includes(l.kind)) continue;
+      let along = 0;
+      for (let i = 2; i < l.pts.length && n < 2600; i += 2) {
+        const ax = l.pts[i - 2], az = l.pts[i - 1], len = Math.hypot(l.pts[i] - ax, l.pts[i + 1] - az);
+        if (len < 1) continue;
+        const dx = (l.pts[i] - ax) / len, dz = (l.pts[i + 1] - az) / len;
+        for (; along < len; along += 6) {
+          const x = ax + dx * along - dz * 2.3, z = az + dz * along + dx * 2.3;
+          const near = index.nearest(x, z, 55);
+          if (near.index < 0 || near.dist < halfWidth + 5) continue;
+          const s = near.f * route.step, y = groundAt(x, z);
+          if (s < 7900 || hash(Math.round(x), Math.round(z)) > 0.55 || !(y > 0.6)) continue;
+          if (Math.abs(groundAt(x + dx * 2, z + dz * 2) - y) > 0.25 || Math.abs(y - near.ele) > 3) continue;
+          put(batch(s), cars[(n * 5 + i) % cars.length], x, z, Math.atan2(dx, dz), -0.02);
+          n++;
+        }
+        along -= len;
+      }
+    }
+
     for (const [k, b] of batches) {
       if (b.empty) continue;
       const mesh = new THREE.Mesh(b.build(), mat);
@@ -509,8 +533,19 @@ export class RioProps extends WorldGroup {
       mesh.name = `rio-beach-${k}`;
       this.add(mesh);
     }
-    void index;
   }
+}
+
+/** A parked hatchback, along local Z: body, glasshouse and roof, four wheels. */
+function parkedCar(colour: string): Piece {
+  const wheel = (x: number, z: number) => new THREE.CylinderGeometry(0.31, 0.31, 0.22, 8).rotateZ(Math.PI / 2).translate(x, 0.31, z);
+  return compose([
+    [box(1.74, 0.6, 4.05, 0, 0.32), colour],
+    [box(1.62, 0.44, 2.05, 0, 0.92, -0.35), '#2a3a44'],
+    [box(1.58, 0.17, 1.7, 0, 1.36, -0.45), colour],
+    [box(1.66, 0.46, 0.12, 0, 0.92, -0.35), colour],
+    [wheel(0.82, 1.32), '#141416'], [wheel(-0.82, 1.32), '#141416'], [wheel(0.82, -1.32), '#141416'], [wheel(-0.82, -1.32), '#141416'],
+  ]);
 }
 
 interface RioLifeData {

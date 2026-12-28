@@ -37,7 +37,7 @@ export function christGeometry(): THREE.BufferGeometry[] {
   // arms: sleeves taper from the shoulder to the hand, hanging lower on the underside than the top edge
   for (const sd of [-1, 1]) {
     const arm = new THREE.Shape();
-    const pts: [number, number][] = [[0, 2.0], [12.6, 1.0], [12.6, -0.4], [0, -1.4]];
+    const pts: [number, number][] = [[0, 2.4], [12.6, 1.8], [12.6, -1.2], [0, -2.6]];
     // the left arm runs the points the other way round so both extrude with their faces out
     (sd > 0 ? pts : pts.slice().reverse()).forEach(([px, py], i) => (i ? arm.lineTo(sd * (1.4 + px), py) : arm.moveTo(sd * (1.4 + px), py)));
     arm.closePath();
@@ -104,16 +104,19 @@ export class RioLandmarks extends WorldGroup {
     ));
     peak.position.set(x, 0, z);
     this.add(peak);
-    const stone = patchMaterial(
-      new THREE.MeshLambertMaterial({ color: srgb(0.72, 0.74, 0.72), emissive: srgb(0.13, 0.14, 0.15), flatShading: true }),
-      { key: 'rio-christ' },
-    );
+    const soap = new THREE.MeshLambertMaterial({ color: srgb(0.93, 0.93, 0.9), emissive: srgb(0.45, 0.43, 0.41), flatShading: true });
+    // the white figure stays readable through the haze that takes the mountain under it
+    soap.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>',
+        'gl_FragColor.rgb = mix(gl_FragColor.rgb, atmoApply(gl_FragColor.rgb, vAtmoWorld), 0.15);');
+    };
+    const stone = patchMaterial(soap, { key: 'rio-christ' });
     const geo = mergeFlat(christGeometry());
     const statue = new THREE.Mesh(geo, stone);
     statue.rotation.y = -THREE.MathUtils.degToRad(CHRIST_HEADING);
     statue.position.set(x, 699, z);
-    // the eye makes more of the figure than its few pixels do: twice its size, as a photo with a longer lens shows it
-    statue.scale.set(2.5, 2.3, 2.5);
+    // a cheat, written down in docs/art/rio.md: 1.8 times life size, the least that still reads as arms from the lagoon
+    statue.scale.setScalar(1.8);
     statue.castShadow = false;
     this.add(statue);
   }

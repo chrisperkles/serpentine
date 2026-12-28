@@ -480,6 +480,16 @@ export class Terrain extends THREE.Group {
       const w = smooth01((b.lowerReach - nn.dist) / 10);
       return h + (Math.min(h, b.floor) - h) * w;
     }
+    // Copacabana is dead flat for hundreds of metres inland; what stands above the avenue there is roofs in the model,
+    // which drew jagged grey-green hills between the first and second row of blocks
+    if (route.id === 'rio') {
+      const n = routeIndex.nearest(x, z, 140);
+      if (n.index >= 0 && h > n.ele + 0.5) {
+        const sn = n.f * route.step;
+        const w = smooth01((sn - 3900) / 150) * smooth01((5900 - sn) / 150) * smooth01((140 - n.dist) / 40);
+        if (w > 0) h += (n.ele - 0.1 - h) * w;
+      }
+    }
     const near = routeIndex.nearest(x, z, roadHalfWidth + 17);
     if (near.index < 0) return h;
     const s = near.f * route.step;
@@ -516,8 +526,13 @@ export class Terrain extends THREE.Group {
     const verge = under + (sink - 0.06) * smooth01((near.dist - roadHalfWidth + 0.2) / 1.0);
     // The global height model includes the apartment roofs in Leblon. Carry the
     // pavement through to the street wall instead of pulling it up over the ground floor.
-    if (route.id === 'rio' && s > 18000 && cut) {
-      const fade = smooth01((s - 18000) / 100) * smooth01((route.length - s) / 100);
+    // Copacabana and the lagoon shore have the same roofs in the height model: they stood up beside the street as
+    // jagged walls and poked through the pavement. Real hills (the Cantagalo cut, the tunnels) are outside these.
+    const flat = route.id === 'rio' ? Math.max(
+      smooth01((s - 3600) / 100) * smooth01((6000 - s) / 100),
+      smooth01((s - 12700) / 100) * smooth01((route.length - s) / 100)) : 0;
+    if (flat > 0 && cut) {
+      const fade = flat;
       const blend = smooth01((near.dist - roadHalfWidth - 8) / 9);
       const standard = smooth01((near.dist - roadHalfWidth - 0.6) / Math.max(this.opts.cutWidth, (h - road) * 0.6));
       return verge + (h - verge) * (standard + fade * (blend - standard));
