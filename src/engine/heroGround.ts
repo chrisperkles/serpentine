@@ -69,16 +69,19 @@ function clumpGeometry(blades: number): THREE.BufferGeometry {
   return g;
 }
 
-/** A handful of fallen beech leaves, slightly curled, lying within half a metre. */
-function litterGeometry(): THREE.BufferGeometry {
+const BEECH_TONES = [[0.62, 0.3, 0.09], [0.5, 0.21, 0.07], [0.72, 0.46, 0.13], [0.36, 0.17, 0.08], [0.55, 0.36, 0.16]];
+// elm yellow, amber, maple scarlet, oak russet, dry plane tan
+const PARK_TONES = [[0.95, 0.66, 0.05], [0.85, 0.4, 0.03], [0.62, 0.06, 0.02], [0.42, 0.14, 0.04], [0.66, 0.45, 0.16], [0.95, 0.72, 0.1]];
+
+/** A handful of fallen leaves, slightly curled, lying within half a metre. */
+function litterGeometry(tones = BEECH_TONES, count = 14, size = 1): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
   let s = 77;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const tones = [[0.62, 0.3, 0.09], [0.5, 0.21, 0.07], [0.72, 0.46, 0.13], [0.36, 0.17, 0.08], [0.55, 0.36, 0.16]];
-  for (let k = 0; k < 14; k++) {
-    const a = r() * 6.283, rr = 0.5 * Math.sqrt(r()), rot = r() * 6.283, l = 0.02 + r() * 0.014, w = l * 0.55;
+  for (let k = 0; k < count; k++) {
+    const a = r() * 6.283, rr = 0.5 * Math.sqrt(r()), rot = r() * 6.283, l = (0.02 + r() * 0.014) * size, w = l * 0.55;
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = 0.012 + r() * 0.02, tilt = (r() - 0.5) * 0.7, curl = 0.3 + r() * 0.5;
-    const c = Math.cos(rot), sn = Math.sin(rot), t = tones[Math.floor(r() * tones.length)], k2 = 0.4 + r() * 0.42;
+    const c = Math.cos(rot), sn = Math.sin(rot), t = tones[Math.floor(r() * tones.length)], k2 = (size > 1 ? 0.65 : 0.4) + r() * 0.42;
     const b = pos.length / 3;
     for (const [u, v] of [[-1, 0], [-0.3, 1], [-0.3, -1], [0.45, 0.85], [0.45, -0.85], [1.15, 0], [0, 0]]) {
       const lx = u * l, lz = v * w;
@@ -188,7 +191,7 @@ export class HeroGround extends THREE.Group {
   private o: HeroGroundOptions;
   private tiles = new Map<string, Tile>();
   private blade = clumpGeometry(18);
-  private litter = litterGeometry();
+  private litter: THREE.BufferGeometry;
   private sapling = saplingGeometry(4);
   private bladeMat = groundLit(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), true);
   private litterMat = groundLit(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true }), false);
@@ -199,6 +202,8 @@ export class HeroGround extends THREE.Group {
     super();
     this.o = o;
     this.density = density;
+    // on a mown lawn the leaves lie on top: fewer per clump, each one larger, so single leaves read
+    this.litter = o.lawn ? litterGeometry(PARK_TONES, 9, 1.8) : litterGeometry();
     this.saplingMat = leafMaterial(o.atlas, 'none', 'sapling');
   }
 
@@ -286,12 +291,20 @@ export class HeroGround extends THREE.Group {
       const dx = (h10 - h00) * (1 - b) + (h11 - h01) * b, dz = (h01 - h00) * (1 - a) + (h11 - h10) * a;
       const slope = Math.hypot(dx, dz);
       const canopy = canopyAt(x, z);
-      const wood = Math.min(1, Math.max(0, canopy * 1.5 - 0.3)) * Math.min(1, Math.max(0.12, (edge - 0.6) / 3));
+      // a park's lawn runs on under its trees
+      const wood = lawn ? 0 : Math.min(1, Math.max(0, canopy * 1.5 - 0.3)) * Math.min(1, Math.max(0.12, (edge - 0.6) / 3));
       const patch = noise(x * 0.16, z * 0.16) * 0.65 + noise(x * 0.6 + 7, z * 0.6) * 0.35;
       const rot = r() * 6.283;
       const q = r();
       if (screeAt(x, z) > 0.5 || slope > 2) continue;
-      if (q < 0.1 + 0.32 * wood + (edge < 1 ? 0.12 : 0)) {
+      if (lawn) {
+        // a thin scatter everywhere, drifts below the crowns
+        if (q < 0.008 + canopy * (0.035 + 0.11 * Math.max(0, patch - 0.3))) {
+          const t = 0.8 + r() * 0.45;
+          put(litter, x, y + 0.028, z, dx, dz, rot, 0.8 + r() * 0.6, 1);
+          lc.push(t, t, t);
+        }
+      } else if (q < 0.1 + 0.32 * wood + (edge < 1 ? 0.12 : 0)) {
         if (wood > 0.15 || r() < 0.22) {
           const t = 0.75 + r() * 0.5;
           put(litter, x, y, z, dx, dz, rot, 0.8 + r() * 0.7, 1);
@@ -330,7 +343,7 @@ export class HeroGround extends THREE.Group {
       tile.meshes.push({ mesh, n, reach });
     };
     add(this.blade, this.bladeMat, grass, gc, 13, false);
-    add(this.litter, this.litterMat, litter, lc, 16, false);
+    add(this.litter, this.litterMat, litter, lc, lawn ? 24 : 16, false);
     add(this.sapling, this.saplingMat, sap, sc, 60, false);
   }
 
