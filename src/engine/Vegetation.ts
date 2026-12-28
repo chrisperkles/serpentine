@@ -16,7 +16,7 @@ import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
-import { londonHeroModels } from './heroLondon.ts';
+import { londonHeroModels, londonLeaves } from './heroLondon.ts';
 import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
@@ -335,7 +335,10 @@ export class Vegetation extends WorldGroup {
       const all = [...lists.values()];
       this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas);
       this.add(...this.hero.meshes);
+      // one material for all the full trees
+      if (biome.londonTrees) londonLeaves(this.hero.meshes[0].material as THREE.Material);
     } else heroZone.value.z = 0;
+    if (show && biome.londonTrees) londonLeaves(nearMat);
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     blank.needsUpdate = true;
     const farMat = o.renderer
@@ -564,6 +567,8 @@ export class Vegetation extends WorldGroup {
           kind = londonKind(sp, hash2(i, 59));
           ht = h * (0.82 + hash2(i, 47) * 0.36);
           w = Math.min(w * (0.76 + hash2(i, 49) * 0.48), 30);
+          // open-grown London crowns are about as broad as tall; narrower ones read as balls on stalks
+          if (o.biome.heroTrees) w = Math.min(Math.max(w, ht * 0.82), 30);
         }
         const ny = o.biome?.buildings === 'manhattan';
         const alt = park && !o.biome?.londonTrees && hash2(i, 107) < 0.5;
@@ -625,7 +630,7 @@ export class Vegetation extends WorldGroup {
         const kind: Kind = sp.row && o.biome?.heroTrees ? 'spruceF' : londonKind(sp.row || q < 0.4 ? 'plane' : q < 0.7 ? 'elm' : 'oak', hash2(sp.seed, 59));
         londonTint(kind === 'spruceF' || kind === 'extraA' ? 'plane' : kind === 'spruceO' || kind === 'extraB' ? 'lime' : 'oak', day, y, r1, tint);
         const ht = sp.h * (0.84 + hash2(sp.seed, 47) * 0.32);
-        add(kind, sp.x, y - 0.3, sp.z, Math.min(sp.h * (sp.row ? 0.62 : 0.72) * (0.8 + r2 * 0.4), 28), ht, r2 * 6.283, tint);
+        add(kind, sp.x, y - 0.3, sp.z, Math.min(sp.h * (o.biome?.heroTrees ? (sp.row ? 0.82 : 0.9) : sp.row ? 0.62 : 0.72) * (0.8 + r2 * 0.4), 28), ht, r2 * 6.283, tint);
       }
     }
     if (sydney && o.biome?.rioTrees) {

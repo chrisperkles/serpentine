@@ -13,3 +13,6 @@
   white parts counting as monuments. Fix: `londonBlock.ts` (no green walls, pale tags are stone, park huts are lodges).
 - **City grass.** `heroGround` needs a lawn test: park cover only, not on footpaths, not within the pavement ledge
   (`GroundCover.addHero`).
+
+- Ghost windows on stucco houses: the facade shader blended a 30% shop front over every stucco terrace (`retail` in `londonBlock.ts` LONDON_GLSL). Not z-fighting; raycast showed one opaque wall.
+- Trees read as balls on stalks: crown narrower than about the tree's height, high crown base, one tuft per limb. Widen instances and add an outer shell of sprays (`heroLondon.ts`, `Vegetation.ts`).

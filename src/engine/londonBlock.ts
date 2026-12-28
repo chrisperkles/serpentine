@@ -383,7 +383,8 @@ export const LONDON_GLSL = /* glsl */ `
       float sf = wide > 0.5 ? fract(uc / (shopW * 2.0)) : fract(uc / shopW);
       float sh = fHash(vec2(seg, bid * 13.0));
       float sh2 = fHash(vec2(seg, bid * 29.0 + 3.0));
-      float retail = step(0.3, h5) * (1.0 - isStucco * 0.7) * (1.0 - isPalace);
+      // stucco terraces are houses: a part share of the shop front showed through them as ghost windows
+      float retail = step(0.3, h5) * (1.0 - isStucco) * (1.0 - isPalace);
       float gy = hy / gfh;
       // fascia paint: black, racing green, oxblood, navy, cream, slate, mustard; every shop its own
       vec3 paint = vec3(0.035, 0.035, 0.04);

@@ -6,38 +6,29 @@ import * as THREE from 'three';
 import type { OsmWorld } from '../geo/osm.ts';
 import type { BakedTrees } from '../geo/trees.ts';
 import { pointAt, type Route, type RouteIndex } from '../geo/route.ts';
-import { autumnProgress } from './season.ts';
 import { parkTreeGeometry } from './treeModels.ts';
 
 export type LondonSpecies = 'plane' | 'lime' | 'oak';
 
-const G = new THREE.Color(0.3, 0.5, 0.2);
-const YG = new THREE.Color(0.8, 0.76, 0.24);
-// where each species ends up late in the year: planes hold dull olive-tan leaves, limes go pale yellow and drop
-// early, oaks keep russet-brown ones
-const MID: Record<LondonSpecies, THREE.Color> = {
-  plane: new THREE.Color(0.9, 0.74, 0.26),
-  lime: new THREE.Color(1.05, 0.9, 0.34),
-  oak: new THREE.Color(0.86, 0.55, 0.2),
-};
-const END: Record<LondonSpecies, THREE.Color> = {
-  plane: new THREE.Color(0.6, 0.5, 0.2),
-  lime: new THREE.Color(0.85, 0.72, 0.28),
-  oak: new THREE.Color(0.55, 0.36, 0.15),
-};
+// green, lime-yellow, yellow, gold, amber
+const AUTUMN = [
+  new THREE.Color(0.36, 0.56, 0.2), new THREE.Color(0.72, 0.76, 0.2), new THREE.Color(1.15, 0.96, 0.22),
+  new THREE.Color(1.42, 0.98, 0.22), new THREE.Color(1.28, 0.76, 0.18),
+];
+const RUSSET = new THREE.Color(1.1, 0.55, 0.14);
 const EVERGREEN = new THREE.Color(0.2, 0.31, 0.17);
 
 export function londonTint(sp: LondonSpecies, day: number, elevation: number, rand: number, out: THREE.Color): THREE.Color {
   if (day < 150) return out.setRGB(0.5, 0.72, 0.28).multiplyScalar(0.9 + rand * 0.2);
   // holm oaks and cedars: one crown in nine stays dark green all year
   if ((rand * 9.1) % 1 < 0.11) return out.copy(EVERGREEN).multiplyScalar(0.85 + rand * 0.3);
-  let p = autumnProgress(day, elevation, rand);
-  if ((rand * 6.13) % 1 < 0.2) p *= 0.45;
-  if (p <= 0) out.copy(G);
-  else if (p < 0.35) out.copy(G).lerp(YG, p / 0.35);
-  else if (p < 0.8) out.copy(YG).lerp(MID[sp], (p - 0.35) / 0.45);
-  else out.copy(MID[sp]).lerp(END[sp], Math.min(1, (p - 0.8) / 0.6));
-  return out.multiplyScalar(0.82 + rand * 0.24);
+  // late October: a few planes still green-gold, most yellow-green to gold, the first ones amber. London's planes
+  // turn yellow and drop before they dry, so the palette holds no brown
+  const turn = THREE.MathUtils.smoothstep(day - (elevation - 30) * 0.02, 268, 324) * (0.3 + ((rand * 6.13) % 1) * 1.05);
+  const f = Math.min(1, turn) * (AUTUMN.length - 1), k = Math.min(AUTUMN.length - 2, Math.floor(f));
+  out.copy(AUTUMN[k]).lerp(AUTUMN[k + 1], f - k);
+  if (sp === 'oak') out.lerp(RUSSET, THREE.MathUtils.smoothstep(turn, 0.6, 1.2) * 0.6);
+  return out.multiplyScalar(0.86 + rand * 0.24);
 }
 
 function hash(x: number, y: number): number {
