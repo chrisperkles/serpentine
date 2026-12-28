@@ -84,6 +84,10 @@ Life: paragliders thermal over the real take-off sites, cattle graze on OSM mead
 
 Note: textures are painted on software 2D canvases (`willReadFrequently`) — GPU-accelerated 2D canvas work corrupted WebGL output on Chrome/ANGLE/Metal.
 
+## Contributing
+
+Everyone is welcome, with or without an AI agent: start with [CONTRIBUTING.md](CONTRIBUTING.md). To add a route, follow [docs/adding-a-route.md](docs/adding-a-route.md); most routes need no engine code.
+
 ## Licence
 
 Code: MIT (see `LICENSE`). Bundled data keeps its own licence, see the table below: OpenStreetMap extracts in `public/osm` are © OpenStreetMap contributors under the ODbL; `public/trees` is derived from the Meta/WRI Global Canopy Height map (CC BY 4.0) and Copernicus HRL data; textures and scanned models derived from Poly Haven and ambientCG are CC0. Map imagery and elevation are fetched at runtime from their providers and are not part of this repository.
