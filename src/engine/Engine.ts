@@ -517,7 +517,7 @@ export class Engine {
       this.scene.add(trees);
       if (biome.outcrops) world.cover?.replant();
       if (biome.lakeChurches && biome.paved) {
-        world.square = new Square({ index, heightAt, drawn: terrain, water: (x, z) => this.coverAt(x, z) === 3, buildings: osm.buildings, paved: biome.paved });
+        world.square = new Square({ index, heightAt, drawn: terrain, clear: world.halfWidth + 0.4, water: (x, z) => this.coverAt(x, z) === 3, buildings: osm.buildings, paved: biome.paved });
         this.scene.add(world.square);
       }
       void world.props

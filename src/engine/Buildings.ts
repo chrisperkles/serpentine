@@ -2421,7 +2421,7 @@ ${LONDON_GLSL}
 }
 
 /** Whether any point along the footprint's edges (every ~1.5 m) lies within `clear` of the route. */
-function reachesRoad(ring: Float32Array, index: RouteIndex, clear: number): boolean {
+export function reachesRoad(ring: Float32Array, index: RouteIndex, clear: number): boolean {
   const n = ring.length / 2;
   for (let i = 0; i < n; i++) {
     const ax = ring[i * 2], az = ring[i * 2 + 1];
