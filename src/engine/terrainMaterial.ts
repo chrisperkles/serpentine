@@ -698,10 +698,14 @@ float tBump = 0.0;
   if (uRioSea > 0.5) {
     float bankG = smoothstep(0.012, 0.055, slope + 0.03 * (tNoise(p * 0.3) - 0.5)) * (1.0 - sfc.b * (1.0 - smoothstep(0.07, 0.12, slope)));
     if (bankG > 0.001) {
-      // noise along the face, not down the map: seen from above, a vertical bank drew its clumps out into stripes
-      vec2 gq = vec2(p.x + p.y, mix(p.x - p.y, q.y * 2.0, smoothstep(0.15, 0.4, slope)));
+      // noise along the face, not down the map (seen from above, a vertical bank drew its clumps out into stripes). The two
+      // projections are blended as values: blending the coordinates, kilometres against metres, drew contour lines
+      float face = smoothstep(0.15, 0.4, slope);
+      vec2 fq = vec2(p.x + p.y, q.y * 2.0), mq = vec2(p.x + p.y, p.x - p.y);
       // the fine octave fades with distance, or it wove a moire over the bank
-      float c1 = tNoise(gq * 0.5), c2 = mix(0.5, tNoise(gq * 1.3 + 3.0), 1.0 - smoothstep(18.0, 70.0, camD)), c3 = tNoise(p * 0.11 + 8.0);
+      float fade2 = 1.0 - smoothstep(18.0, 70.0, camD);
+      float c1 = mix(tNoise(mq * 0.5), tNoise(fq * 0.5), face);
+      float c2 = mix(0.5, mix(tNoise(mq * 1.3 + 3.0), tNoise(fq * 1.3 + 3.0), face), fade2), c3 = tNoise(p * 0.11 + 8.0);
       vec3 growth = mix(vec3(0.018, 0.045, 0.014), vec3(0.11, 0.2, 0.045), smoothstep(0.3, 0.75, c1 * 0.65 + c2 * 0.35)) * (0.75 + 0.5 * c3);
       vec3 rockG = mix(vec3(0.09, 0.08, 0.07), vec3(0.27, 0.24, 0.2), tNoise(vec2((q.x + q.z) * 0.4, q.y * 0.06)));
       growth = mix(growth, rockG, 0.6 * smoothstep(0.35, 0.55, slope) * smoothstep(0.5, 0.75, c3));
