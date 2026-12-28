@@ -232,7 +232,9 @@ function front(s: LakeSite, ring: THREE.Vector2[], gmax: number, seed: number) {
       pane(a, z, floor, gmax + 2.55, 0.06, WHITE);
       for (let q = 0; q < 3; q++) {
         const l = a + 0.12 + (q * (z - a - 0.12)) / 3;
-        pane(l, l + (z - a - 0.12) / 3 - 0.12, floor + 0.55, gmax + 2.35, 0.1, PANE);
+        pane(l, l + (z - a - 0.12) / 3 - 0.12, floor + 0.85, gmax + 1.85, 0.1, PANE);
+        // transom light above
+        pane(l, l + (z - a - 0.12) / 3 - 0.12, gmax + 1.97, gmax + 2.35, 0.1, PANE);
       }
       b.quad(at(a - 0.15, 0.1, gmax + 3.25), at(z + 0.15, 0.1, gmax + 3.25), at(z + 0.15, 1.5, gmax + 2.55), at(a - 0.15, 1.5, gmax + 2.55), red, TRIM, at((a + z) / 2, 0.2, gmax));
       b.quad(at(a - 0.15, 1.5, gmax + 2.55), at(z + 0.15, 1.5, gmax + 2.55), at(z + 0.15, 1.5, gmax + 2.22), at(a - 0.15, 1.5, gmax + 2.22), red, TRIM, inside);

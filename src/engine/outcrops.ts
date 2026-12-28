@@ -136,8 +136,8 @@ export class Outcrops {
       for (const side of [-1, 1]) {
         // stepping up the bank by its surface, not by the plan: a 65 degree face is over twice as long as it looks
         for (let d = halfWidth + 1.8, slope = 0; d < halfWidth + 10; d += 0.7 / Math.hypot(1, slope)) {
-          for (let k = 0; k < route.step / 0.65; k++) {
-            const a = (r() - 0.5) * route.step, l = d + (r() - 0.5) * 0.3;
+          for (let k = 0; k < route.step / 0.5; k++) {
+            const a = (r() - 0.5) * route.step, l = d + (r() - 0.5) * 1.4 / Math.hypot(1, slope);
             const x = route.x[i] + Math.cos(h) * side * l + Math.sin(h) * a, z = route.z[i] + Math.sin(h) * side * l - Math.cos(h) * a;
             const y = groundHeight(x, z);
             const dx = groundHeight(x + 0.5, z) - groundHeight(x - 0.5, z), dz = groundHeight(x, z + 0.5) - groundHeight(x, z - 0.5);
@@ -145,9 +145,9 @@ export class Outcrops {
             if (k === 0) slope = Number.isFinite(here) ? Math.min(3, here) : 0;
             // a mapped path across a face this steep is no path on the ground: turf it too
             if (!(here > 0.9) || index.nearest(x, z, halfWidth + 1.5).index >= 0 || (here < 1.6 && blocked(x, z))) continue;
-            // leaning with the bank, most of the way
-            tilt.setFromUnitVectors(Y, out.set(-dx * 0.8, 1, -dz * 0.8).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(Y, r() * 6.283));
-            tuft(world.set(x, y - 0.03, z), tilt, 1.5 + r() * 0.8, 0.22 + r() * 0.24, r, turf, turfTint);
+            // leaning out only a little: blades that stand up hide the face below them
+            tilt.setFromUnitVectors(Y, out.set(-dx * 0.45, 1, -dz * 0.45).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(Y, r() * 6.283));
+            tuft(world.set(x, y - 0.03, z), tilt, 1.3 + r() * 0.7, 0.3 + r() * 0.3, r, turf, turfTint);
           }
         }
       }
