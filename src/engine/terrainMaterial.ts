@@ -1112,9 +1112,9 @@ float tBump = 0.0;
     float spark = smoothstep(0.55, 0.82, tNoise(wp * vec2(1.6, 2.7) + vec2(t * 0.7, -t * 0.5)) * 0.6 + ripple * 0.4);
     water += uSunColor * (pow(sg, 400.0) * 7.0 * a2 + pow(sg, 45.0) * (0.03 + 0.7 * spark * a2));
   } else if (uMurk > 0.5) {
-    // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
+    // tidal Thames: opaque brown-green silt. What little sky it mirrors comes back stained by it, never blue
     float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
-    vec3 mud = mix(vec3(0.062, 0.058, 0.034), vec3(0.052, 0.062, 0.04), sw) * (0.5 + 0.9 * max(uSunDir.y, 0.12));
+    vec3 mud = mix(vec3(0.052, 0.039, 0.021), vec3(0.036, 0.041, 0.023), sw) * (0.5 + 0.9 * max(uSunDir.y, 0.12));
     // ripples in three sizes, each gone before it would shimmer; long wind slicks break up the far reach
     float a0 = 1.0 - smoothstep(700.0, 2600.0, wd);
     vec2 q1 = wp * vec2(0.13, 0.19) + vec2(t * 0.11, t * 0.07), q2 = wp * 0.62 - vec2(t * 0.34, -t * 0.12), q3 = wp * 2.1 + vec2(t * 0.7, t * 0.45);
@@ -1128,9 +1128,11 @@ float tBump = 0.0;
     float slick = smoothstep(0.42, 0.68, tNoise(wp * vec2(0.008, 0.035) + vec2(t * 0.006, 0.0)));
     // tipped wave faces see higher, bluer sky; the near-horizon rays see the far bank
     vec3 sky2 = atmoSky(normalize(vec3(tr.x, tr.y * 1.6 + 0.05, tr.z)));
-    water = mix(mud, sky2 * vec3(0.6, 0.62, 0.55), clamp(tf * (0.65 + 0.5 * slick), 0.0, 0.55));
+    vec3 stained = dot(sky2, vec3(0.3, 0.55, 0.15)) * vec3(0.5, 0.45, 0.34);
+    // the slicks' contrast is what keeps it from reading as a mown field
+    water = mix(mud, stained, clamp(tf * (0.35 + 0.9 * slick), 0.0, 0.42));
     float sg = max(dot(tr, uSunDir), 0.0);
-    water += uSunColor * (pow(sg, 500.0) * 9.0 * a2 + pow(sg, 60.0) * 0.22);
+    water += uSunColor * vec3(1.0, 0.9, 0.66) * (pow(sg, 500.0) * 7.0 * a2 + pow(sg, 60.0) * 0.14);
   } else if (uRioSea > 0.5) {
     // surf: breaker lines parallel to the shore (the sea floor is a 3 % ramp, so depth is distance), a trailing wash, a lace of swash
     float sd = rDepth / 0.03;
