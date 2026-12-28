@@ -32,6 +32,8 @@ const PALETTE = {
   stoneDark: col('#8d8473'),
   brick: col('#8e4a3a'),
   brickYellow: col('#a9895b'),
+  stock: col('#97805a'),
+  coping: col('#9a9384'),
   steel: col('#4b5258'),
   earth: col('#4f5c36'),
   ballast: col('#6c675f'),
@@ -579,7 +581,7 @@ export class Bridges extends WorldGroup {
         // below the split: pier colour; above: the body
         if (sa > a.yb + 0.01 || sb > b.yb + 0.01) q.quad(P(a, lat, a.yb), P(b, lat, b.yb), P(b, lat, sb), P(a, lat, sa), o.pier);
         q.quad(P(a, lat, sa), P(b, lat, sb), P(b, lat, b.y), P(a, lat, a.y), o.body);
-        if (o.batter && a.batter && b.batter) {
+        if (o.batter && !this.london && a.batter && b.batter) {
           // earth slope from the deck edge down to the ground, 1:1.6
           const edge = (s: Station) => {
             const ex = P(s, lat, 0);
@@ -767,6 +769,18 @@ export class Bridges extends WorldGroup {
     };
     const rampA = ramp(-1), rampB = ramp(1);
     const all = [...rampA, ...stations, ...rampB];
+    // London stands its abutments and approaches in stock brick, like the viaducts, not on earth slopes
+    const walled = (a: Station, b: Station) => this.london && a.solid && b.solid;
+    if (this.london) {
+      for (const s of all) {
+        if (!s.solid) continue;
+        // the wall's foot follows the lower of its two edges, or a gap opens under it on a cross slope
+        for (const side of [-1, 1]) {
+          const g = this.groundAt(s.x - s.fz * hw * side, s.z + s.fx * hw * side);
+          if (Number.isFinite(g)) s.yb = Math.min(s.yb, g - 0.4);
+        }
+      }
+    }
     if (o.run > 0 && !rail) {
       this.runOut(o, rampA.length ? rampA[0] : stations[0], -1, hw, o.startEnd);
       this.runOut(o, rampB.length ? rampB[rampB.length - 1] : stations[stations.length - 1], 1, hw, o.endEnd);
@@ -782,7 +796,19 @@ export class Bridges extends WorldGroup {
           ];
         })();
     const body = o.colour ? col(o.colour) : arch ? (o.style === 'brick-arch' && !rail ? PALETTE.stone : PALETTE.brick) : o.style === 'steel' ? PALETTE.steel : PALETTE.deck;
-    this.sweep(q, all, hw, { top, body, under: arch ? PALETTE.brick : PALETTE.under, pier: body, batter: true });
+    const span = { top, body, under: arch ? PALETTE.brick : PALETTE.under, pier: body, batter: true };
+    if (!this.london) this.sweep(q, all, hw, span);
+    else {
+      // runs of like stations share their end station, so deck and wall meet without a gap
+      for (let i = 0, j = 1; j < all.length; j++) {
+        const solid = walled(all[i], all[i + 1]);
+        if (j + 1 < all.length && walled(all[j], all[j + 1]) === solid) continue;
+        const run = all.slice(i, j + 1);
+        if (solid) this.sweep(this.q.brick, run, hw, { ...span, body: PALETTE.stock, pier: PALETTE.stock });
+        else this.sweep(q, run, hw, span);
+        i = j;
+      }
+    }
     // columns and crossbeams of a concrete or steel deck: first pair just outside the opening, then every 26 m
     if (!arch) {
       const base = Math.max(O, 4);
@@ -821,8 +847,11 @@ export class Bridges extends WorldGroup {
             const fx = (px - lx) / len, fz = (pz - lz) / len;
             const mx = (px + lx) / 2, mz = (pz + lz) / 2;
             const y0 = (last.y + s.y) / 2;
-            wall.box(mx, mz, fx, fz, len / 2 + 0.02, 0.22, y0, y0 + (rail || arch ? 0.95 : 0.85), arch ? PALETTE.brick : PALETTE.concrete, arch ? PALETTE.stone : undefined);
-            if (!arch && !rail) this.q.steel.box(mx, mz, fx, fz, len / 2 + 0.02, 0.04, y0 + 0.85, y0 + 1.25, PALETTE.steel);
+            if (walled(last, s)) {
+              this.q.brick.box(mx, mz, fx, fz, len / 2 + 0.02, 0.22, y0, y0 + 1.0, PALETTE.stock);
+              this.q.stone.box(mx, mz, fx, fz, len / 2 + 0.02, 0.29, y0 + 1.0, y0 + 1.15, PALETTE.coping);
+            } else wall.box(mx, mz, fx, fz, len / 2 + 0.02, 0.22, y0, y0 + (rail || arch ? 0.95 : 0.85), arch ? PALETTE.brick : PALETTE.concrete, arch ? PALETTE.stone : undefined);
+            if (!arch && !rail && !walled(last, s)) this.q.steel.box(mx, mz, fx, fz, len / 2 + 0.02, 0.04, y0 + 0.85, y0 + 1.25, PALETTE.steel);
           }
         }
         last = s;

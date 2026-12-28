@@ -29,3 +29,6 @@
 - Bare beige plains from Southwark to Whitehall: that is the aerial photo where nothing is mapped. `londonForecourts.ts` lays paving to the walls with street furniture, and the gravel of Horse Guards Parade.
 - A great black cone on Horse Guards: an OSM cupola part with `roof:height` above `height`.
 - Stacked slabs on stone towers: every `building:part` stage got the full main cornice.
+- Green wedges beside a bridge (km 19.8): the concrete decks' approaches were earth slopes. In London they are stock brick retaining walls with a coped parapet, down to the lower of their two edges; no London bridge gets a grass batter.
+- Flags of no country on The Mall: the tricolours were made up. Union Flags only.
+- A pale blue-grey Thames: the murky water still mirrored up to 55 % sky. The mirrored sky is stained brown and capped at 42 %; without the slicks' contrast the flat brown reads as a field.

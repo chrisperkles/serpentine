@@ -94,43 +94,29 @@ function roundelGeometry() {
   ]);
 }
 
-/** Union Jack and a few other flags, drawn on a canvas. */
-function flagTextures(): THREE.CanvasTexture[] {
-  const out: THREE.CanvasTexture[] = [];
-  const mk = (draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) => {
-    const cv = document.createElement('canvas');
-    cv.width = 128;
-    cv.height = 64;
-    draw(cv.getContext('2d')!, 128, 64);
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    out.push(t);
-  };
-  mk((c, w, h) => {
-    c.fillStyle = '#012169';
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#fff';
-    c.lineWidth = 12;
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke();
-    c.strokeStyle = '#c8102e';
-    c.lineWidth = 4;
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke();
-    c.fillStyle = '#fff';
-    c.fillRect(w / 2 - 11, 0, 22, h);
-    c.fillRect(0, h / 2 - 11, w, 22);
-    c.fillStyle = '#c8102e';
-    c.fillRect(w / 2 - 6, 0, 12, h);
-    c.fillRect(0, h / 2 - 6, w, 12);
-  });
-  const tri = (cols: string[], vertical: boolean) => mk((c, w, h) => cols.forEach((col, i) => {
-    c.fillStyle = col;
-    if (vertical) c.fillRect((i * w) / cols.length, 0, w / cols.length + 1, h);
-    else c.fillRect(0, (i * h) / cols.length, w, h / cols.length + 1);
-  }));
-  tri(['#007a3d', '#ffffff', '#ce1126'], true);
-  tri(['#d52b1e', '#ffffff', '#0039a6'], false);
-  tri(['#009739', '#fedd00', '#012169'], false);
-  return out;
+/** The Union Flag, drawn on a canvas: the only flag the ride's streets are dressed with. */
+function unionFlag(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 64;
+  const c = cv.getContext('2d')!, w = 128, h = 64;
+  c.fillStyle = '#012169';
+  c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#fff';
+  c.lineWidth = 12;
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke();
+  c.strokeStyle = '#c8102e';
+  c.lineWidth = 4;
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke();
+  c.fillStyle = '#fff';
+  c.fillRect(w / 2 - 11, 0, 22, h);
+  c.fillRect(0, h / 2 - 11, w, 22);
+  c.fillStyle = '#c8102e';
+  c.fillRect(w / 2 - 6, 0, 12, h);
+  c.fillRect(0, h / 2 - 6, w, 12);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 /** The granite river walls: a parapet with a paler coping along every bank of the Thames near the ride. */
@@ -276,9 +262,9 @@ export function londonFurniture(route: Route, index: RouteIndex, osm: OsmWorld, 
   }
 
   // --- flags: a white pole every 28 m on both sides of The Mall, a flag hanging over the road from a short arm
-  const flagTex = flagTextures();
+  const flagTex = unionFlag();
   const poles: THREE.Matrix4[] = [];
-  const flags: THREE.Matrix4[][] = flagTex.map(() => []);
+  const flags: THREE.Matrix4[] = [];
   const poleGeo = mergeColored([
     [new THREE.CylinderGeometry(0.06, 0.1, 8.2, 8).translate(0, 4.1, 0), srgb(0.93, 0.93, 0.92)],
     [new THREE.BoxGeometry(0.04, 0.04, 1.9).translate(0, 7.7, -0.95), srgb(0.93, 0.93, 0.92)],
@@ -293,8 +279,7 @@ export function londonFurniture(route: Route, index: RouteIndex, osm: OsmWorld, 
       // the arm (local -Z) points at the road
       const yaw = Math.atan2(-(p.x - x), -(p.z - z));
       poles.push(at(x, z, y, yaw));
-      const list = flags[(k * 2 + (side > 0 ? 1 : 0)) % 4 === 0 || hash(k * 3 + side) < 0.5 ? 0 : 1 + Math.floor(hash(k + side * 9) * 3)];
-      list.push(at(x, z, y + 7.6, yaw));
+      flags.push(at(x, z, y + 7.6, yaw));
     }
   }
   instanced(g, poleGeo, 'londonpole', poles, 0.2);
@@ -317,20 +302,19 @@ export function londonFurniture(route: Route, index: RouteIndex, osm: OsmWorld, 
   }
   if (bunting.length) {
     const flag = new THREE.PlaneGeometry(2.0, 1.25).translate(0, -0.66, 0);
-    const mesh = new THREE.InstancedMesh(flag, patchMaterial(new THREE.MeshLambertMaterial({ map: flagTex[0], side: THREE.DoubleSide }), { key: 'londonbunting', wind: true }), bunting.length);
+    const mesh = new THREE.InstancedMesh(flag, patchMaterial(new THREE.MeshLambertMaterial({ map: flagTex, side: THREE.DoubleSide }), { key: 'londonbunting', wind: true }), bunting.length);
     bunting.forEach((m, j) => mesh.setMatrixAt(j, m));
     mesh.computeBoundingSphere();
     g.add(mesh);
     instanced(g, mergeColored([[new THREE.BoxGeometry(2.04, 0.03, 0.03), srgb(0.1, 0.1, 0.11)]]), 'londonwire', wires);
   }
-  flagTex.forEach((tex, i) => {
-    if (!flags[i].length) return;
+  if (flags.length) {
     // hangs from the arm in a plane across the road, so a rider looking along it sees the flag face on
     const geo = new THREE.PlaneGeometry(1.7, 0.95).rotateY(Math.PI / 2).translate(0, -0.55, -0.95);
-    const mesh = new THREE.InstancedMesh(geo, patchMaterial(new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }), { key: `londonflag${i}`, wind: true }), flags[i].length);
-    flags[i].forEach((m, j) => mesh.setMatrixAt(j, m));
+    const mesh = new THREE.InstancedMesh(geo, patchMaterial(new THREE.MeshLambertMaterial({ map: flagTex, side: THREE.DoubleSide }), { key: 'londonflag', wind: true }), flags.length);
+    flags.forEach((m, j) => mesh.setMatrixAt(j, m));
     mesh.computeBoundingSphere();
     g.add(mesh);
-  });
+  }
   return g;
 }
