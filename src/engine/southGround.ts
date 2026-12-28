@@ -73,18 +73,18 @@ function scatterGeometry(kind: 'needles' | 'chips' | 'clover'): THREE.BufferGeom
 
 /** A rounded shrub (rosemary, lentisk, westringia, coast banksia), 1 high and about 1.3 wide: many small leaf sprays
  *  over a lumpy dome with gaps, not a few big cards. For the biome atlas's LEAVES quarter. */
-export function leafShrubGeometry(seed = 4): THREE.BufferGeometry {
+export function leafShrubGeometry(seed = 4, cards = 40, scale = 1): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed);
   const lobes = [...Array(6)].map((_, i) => V(i ? Math.cos(i * 1.257) * 0.36 : 0, i ? 0.32 + r() * 0.14 : 0.62, i ? Math.sin(i * 1.257) * 0.36 : 0));
   const R = REGIONS.leaves, w = R.u1 - R.u0, h = R.v1 - R.v0;
   for (const lobe of lobes) {
-    for (let k = 0; k < 40; k++) {
+    for (let k = 0; k < cards; k++) {
       const u = r() * 1.7 - 0.7, a = r() * 6.283, sq = Math.sqrt(Math.max(0, 1 - u * u));
       const dir = V(Math.cos(a) * sq, u, Math.sin(a) * sq);
       const c = lobe.clone().addScaledVector(dir, 0.27 * (0.7 + r() * 0.45));
       if (c.y < 0.03) c.y = 0.03 + r() * 0.1;
       const t1 = V().crossVectors(dir, Math.abs(dir.y) > 0.9 ? V(1, 0, 0) : UP).normalize(), t2 = V().crossVectors(dir, t1);
-      const s = 0.085 + r() * 0.04, sp = r() * 6.283;
+      const s = (0.085 + r() * 0.04) * scale, sp = r() * 6.283;
       const e1 = t1.clone().multiplyScalar(Math.cos(sp) * s).addScaledVector(t2, Math.sin(sp) * s).addScaledVector(dir, s * 0.3);
       const e2 = t1.clone().multiplyScalar(-Math.sin(sp) * s).addScaledVector(t2, Math.cos(sp) * s);
       const n = V(c.x, (c.y - 0.3) * 1.3 + 0.35, c.z).normalize();
@@ -129,7 +129,7 @@ export function beds(seed: number, along = 30, up = 16, deep = 6): THREE.BufferG
 /** Stone with horizontal bedding, staining and pits from the scanned rock texture. */
 export function stoneLayerMaterial(kind: SouthKind): THREE.Material {
   const mat = new THREE.MeshLambertMaterial({ flatShading: true });
-  const [dark, light] = kind === 'garrigue' ? ['0.16, 0.13, 0.095', '0.5, 0.45, 0.35'] : ['0.15, 0.11, 0.065', '0.46, 0.37, 0.23'];
+  const [dark, light] = kind === 'garrigue' ? ['0.16, 0.13, 0.095', '0.5, 0.45, 0.35'] : ['0.18, 0.14, 0.085', '0.56, 0.46, 0.29'];
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRockTex = terrainUniforms.uRockTex;
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRockTex;')
@@ -154,7 +154,8 @@ export interface LedgeSite {
 
 /** Ledges of bedded rock set into the steep banks beside the road, in up to four tiers. */
 export class Ledges {
-  private blocks = [beds(5), beds(12), beds(23)];
+  // two or three slabs every 3 m on both sides: a third of the full block's triangles
+  private blocks = [beds(5, 16, 10, 4), beds(12, 16, 10, 4), beds(23, 16, 10, 4)];
   private rock: THREE.Material;
   constructor(kind: SouthKind) {
     this.rock = stoneLayerMaterial(kind);
@@ -187,7 +188,8 @@ export class Ledges {
           if (groundHeight(...at(face + 1.3, a)) - y < 0.4) break;
           const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-ox, -oz) + (r() - 0.5) * 0.3)
             .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.14, 0, (r() - 0.5) * 0.22)));
-          const [x, z] = at(face + deep * 0.75, a);
+          // proud of the bank: set flush, a steep wall left only pale panes of each block showing
+          const [x, z] = at(face + deep * 0.45, a);
           out[Math.floor(r() * 3)].push(new THREE.Matrix4().compose(V(x, y + thick * 0.4, z), q, V(len, thick, deep)));
         }
       }
@@ -341,7 +343,7 @@ export class SouthGround extends THREE.Group {
       add(this.clover, this.flatMat, clover.m, clover.c, 14);
     } else {
       const grass = list(), needles = list(), chips = list();
-      scatter(9, 1.1, (x, z, edge, m) => {
+      scatter(6, 1.1, (x, z, edge, m) => {
         // tufts in patches with bare earth between
         if (noise(x * 0.27, z * 0.27) * 0.7 + noise(x * 0.9 + 3, z * 0.9) * 0.3 < 0.5 || edge < 0.45) return;
         const t = 0.8 + r() * 0.45, shade = canopyAt(x, z);
@@ -352,7 +354,7 @@ export class SouthGround extends THREE.Group {
         const t = 0.75 + r() * 0.55;
         push(needles, m(0.9 + r() * 0.7, 1), [t, t, t]);
       });
-      scatter(1.1, 0.8, (x, z, edge, m) => {
+      scatter(1.1, 0.4, (x, z, edge, m) => {
         if (noise(x * 0.37 + 11, z * 0.37) < 0.5 && !(edge < 1.2)) return;
         const t = 0.7 + r() * 0.55, s = 0.8 + r() * r() * 2.2;
         push(chips, m(s, s * 0.9), [t, t, t * 0.97]);
