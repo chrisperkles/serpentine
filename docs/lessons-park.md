@@ -32,3 +32,4 @@
 - Banff vehicles drove sideways: built along +X while the traffic code turns models that face -Z. src/engine/banffLife.ts
 - `Material.clone` drops `onBeforeCompile`, so a tinted car lost its surface shader. `carMaterial` overrides `clone`.
 - A studio view of a far model when a near one was expected: LOD hysteresis starts from the far level on the first frame (far threshold is distance x (1 - hysteresis)). src/engine/cars.ts `carLod`
+- Parked cars stood on the city pavement: the ledge lies level with the asphalt, above groundAt, and hid the lay-by. Fix: street-life parked cars take the road's height plus 5 cm (kerb() in Life.ts). Sydney's kerb-side cars still straddle the raised kerb.
