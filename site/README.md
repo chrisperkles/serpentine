@@ -21,13 +21,19 @@ cd site && npm ci && node build.mjs
 
 1. Check `owner` in `site.json`, the imprint. A production build stops if something is missing there: people need an
    address to have their email deleted.
-2. In Vercel, import the repository and set **Root Directory** to `site`. Everything else is in `vercel.json`.
+2. **Vercel:** the project `serpentine` is linked to this repository, with **Root Directory** `site`. Everything else is in
+   `vercel.json`.
 3. **Storage:** create a **private** Blob store in Frankfurt and connect it to the project. Sign-ups are kept there.
 4. **Analytics:** switch on Web Analytics. It counts visits, where they came from, and clicks on Download, without
    cookies.
-5. **Domain:** `rideserpentine.com` is registered at INWX and stays there. Add it to the Vercel project together with
-   `www.rideserpentine.com`, then enter the DNS records Vercel shows at INWX (Nameserver ▸ DNS records). Leave the name
-   servers as they are.
+5. **Domain:** `rideserpentine.com` is registered at INWX and stays there, name servers included. It is added to the
+   Vercel project, `www` redirects to it. The DNS records at INWX, in place of the parking ones INWX sets itself:
+
+   | Name | Type | Value |
+   | --- | --- | --- |
+   | (empty) | A | `216.150.1.1` |
+   | (empty) | A | `216.150.16.1` |
+   | `www` | CNAME | `e00e061d8768168f.vercel-dns-016.com` |
 
 After that, every push to `main` that touches the page, the clips or the routes updates the site.
 
