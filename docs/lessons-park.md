@@ -11,7 +11,16 @@
   (`GroundCover.onPath`).
 - **Lawn bare under trees, no leaves to see.** The forest-floor rule thinned grass below crowns. Fix: a lawn keeps its
   grass, with larger park-coloured leaves on top, thicker under the canopy (`heroGround.ts`).
-- **Walkers waist-deep in the drive** (also in the old look). OSM maps stretches of the drive as footway, and footway
-  walkers stood on the terrain under the road slab. Fix: on the drive they take the road's height (`Life.ts`).
 - **Schist outcrops like black tarpaulin.** Dark, smooth scan. Fix: with the showpiece ground they use
   `limestoneMaterial` (`Props.ts`).
+- **Walkers waist-deep in the drive, then crossing it through the rider** (the sinking was in the old look too). OSM
+  maps stretches of the drive as footway, and walkers stood on the terrain under the road slab. Fix: the park's footway
+  lines are cut at the kerb (`Life.ts` `offRoad`), so walkers turn back there.
+- **Elm trunks like shuttlecocks.** 25 limbs left the bole over a short stretch. Fix: the bole ends at the fork in five
+  heavy limbs, the thin ones fork off further up those (`heroPark`).
+- **Neon maples.** The gold's saturated see-through light on a red leaf. Fix: red leaves pass less light, less pure.
+- **Stippled crowns at middle distance.** The 12 m dither between full and middle tree: the two differ, so a crown in
+  the band showed as dots. Fix: 2.5 m for park materials (`PARK_FADE`).
+- **Mannequin people.** New rounded body for every city route (Rio included): face
+  facets, hair shells, collars, cuffs, soles, rucksack, baked tone. Per-vertex fold noise on a coarse mesh reads as a
+  check pattern; keep tone gradients smooth (`People.ts`).

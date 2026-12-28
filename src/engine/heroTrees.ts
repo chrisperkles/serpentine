@@ -10,6 +10,7 @@ import { Builder, preserveCoverage, REGIONS, rng, UP, type Region, type RGB } fr
 export const HERO_R = 78;
 /** Band over which the full tree dissolves into the simpler one (m). */
 const FADE = 12;
+const PARK_FADE = 2.5;
 
 /** x, z, radius of the hero zone; radius 0 switches it off. Shared by the hero trees and the bucket trees. */
 export const heroZone = { value: new THREE.Vector3(0, 0, 0) };
@@ -210,7 +211,7 @@ type Park = 'elm' | 'plane' | 'oak';
 /** Habit of a park tree. Limb k of n leaves the trunk between `from`, climbs by `rise` and reaches to the outline. */
 const PARK_HABIT: Record<Park, { trunk: number; top: number; from: [number, number]; rise: [number, number]; reg: Region; bark: RGB; cy: number; ry: number; arch: number; hang: number }> = {
   // a vase: steep limbs from one fork, arching over at the top, twigs that hang
-  elm: { trunk: 0.02, top: 0.66, from: [0.27, 0.45], rise: [0.45, 0.36], reg: REGIONS.barkDark, bark: [0.95, 0.88, 0.8], cy: 0.68, ry: 0.31, arch: 1.7, hang: -0.45 },
+  elm: { trunk: 0.023, top: 0.37, from: [0.27, 0.4], rise: [0.45, 0.36], reg: REGIONS.barkDark, bark: [1.25, 1.16, 1.05], cy: 0.68, ry: 0.31, arch: 1.7, hang: -0.45 },
   // a tall, open crown on a bole that runs through; cream and olive bark
   plane: { trunk: 0.022, top: 0.8, from: [0.26, 0.78], rise: [0.18, 0.15], reg: REGIONS.barkLight, bark: [2.5, 2.35, 1.8], cy: 0.62, ry: 0.36, arch: 1.25, hang: -0.1 },
   // broad dome on heavy, wide limbs that start low
@@ -249,6 +250,47 @@ export function heroPark(species: Park, seed: number, full: boolean): THREE.Buff
       b.col[i + 1] *= 1 - 0.17 * turn;
     }
   };
+  /** A limb with its side branches and leaves; `bark` segments of radius `w0` at the foot. */
+  const bough = (L: (t: number) => THREE.Vector3, w0: number, reach: number, k: number, sd0: THREE.Vector3, subs: number) => {
+    barkTube(b, [0, 0.25, 0.5, 0.75, 1].map(L), [w0, w0 * 0.78, w0 * 0.52, w0 * 0.3, w0 * 0.1], full ? 6 : 3, H.reg, H.bark.map((c) => c * 0.82) as RGB);
+    for (let s = 0; s < subs; s++) {
+      const t = 0.32 + (0.66 * (s + r() * 0.6)) / subs, p = L(t);
+      const fw = L(Math.min(1, t + 0.1)).sub(p).setY(0).normalize();
+      const d = fw.multiplyScalar(0.7).addScaledVector(sd0, (s + k) % 2 ? 0.95 : -0.95).add(V(0, H.hang + r() * 1.2, 0)).normalize();
+      const l = (0.05 + reach * (0.46 - 0.2 * t)) * (0.75 + r() * 0.5), q = p.clone().addScaledVector(d, l);
+      if (full) b.limb(p, q, Math.min(w0, 0.008) * 0.32, w0 * 0.05, 3, H.reg, 0.8, 0.9);
+      const leaves = full ? 6 : 2;
+      for (let e = 0; e < leaves; e++) {
+        const c = p.clone().lerp(q, 0.25 + (0.75 * (e + r() * 0.5)) / leaves);
+        const la = Math.atan2(d.z, d.x) + (e % 2 ? 1 : -1) * (0.35 + r() * 0.75);
+        leaf(c, V(Math.cos(la), (r() - 0.5) * 1.4 + H.hang * 0.6, Math.sin(la)).normalize(), full ? 0.06 + r() * 0.034 : 0.125 + r() * 0.05, (r() - 0.5) * 2.4);
+      }
+    }
+    leaf(L(0.88), L(1).sub(L(0.82)).normalize(), full ? 0.085 : 0.14, (r() - 0.5) * 0.8);
+  };
+  if (species === 'elm') {
+    // a few heavy limbs leave the bole over a short stretch, with sky between them; the thin ones fork off further up
+    const heavy = Array.from({ length: 5 }, (_, i) => {
+      const a = i * 1.2566 + (r() - 0.5) * 0.35, out = V(Math.cos(a), 0, Math.sin(a)), sd = V(-out.z, 0, out.x);
+      const t0 = H.from[0] + 0.022 * ((i * 2) % 5), yt = 0.74 + r() * 0.13, reach = outline(yt) * (0.72 + r() * 0.2), from = at(t0);
+      const bend = (r() - 0.5) * 0.06;
+      const L = (t: number) => from.clone().addScaledVector(out, reach * (0.42 * t + 0.58 * t * t * t))
+        .add(V(0, (yt - t0) * Math.sin(t * 1.75) * 1.015, 0)).addScaledVector(sd, bend * Math.sin(t * 3.6));
+      bough(L, 0.0125 - i * 0.0006, reach, i, sd, full ? 8 : 5);
+      return { a, L };
+    });
+    const thin = full ? 19 : 11;
+    for (let k = 0; k < thin; k++) {
+      const parent = heavy[k % 5], from = parent.L(0.4 + 0.45 * ((k * 0.618) % 1));
+      const a = parent.a + (k % 2 ? 1 : -1) * (0.35 + r() * 0.75), out = V(Math.cos(a), 0, Math.sin(a)), sd = V(-out.z, 0, out.x);
+      const rise = 0.05 + r() * 0.16, yt = Math.min(0.96, from.y + rise);
+      // to the crown's outline from wherever the parent limb has got to
+      const reach = Math.max(0.07, outline(yt) * (k % 3 === 2 ? 0.6 : 0.85 + r() * 0.2) - Math.hypot(from.x, from.z) * 0.8);
+      const L = (t: number) => from.clone().addScaledVector(out, reach * (0.4 * t + 0.6 * t * t)).add(V(0, (yt - from.y) * Math.sin(t * 1.8) * 1.02, 0));
+      bough(L, 0.0042, reach, k, sd, full ? 8 : 5);
+    }
+    return b.build();
+  }
   const limbs = full ? 25 : 16;
   for (let k = 0; k < limbs; k++) {
     const f = k / (limbs - 1);
@@ -260,23 +302,7 @@ export function heroPark(species: Park, seed: number, full: boolean): THREE.Buff
     const bend = (r() - 0.5) * 0.09;
     const L = (t: number) => from.clone().addScaledVector(out, reach * t ** H.arch * 0.75 + reach * 0.25 * t)
       .add(V(0, (yt - t0) * Math.sin(t * 1.8) * 1.02, 0)).addScaledVector(sd0, bend * Math.sin(t * 3.6) + 0.006 * Math.sin(t * 11 + k));
-    const w0 = (k < 7 ? 0.0125 : 0.0085) * (1 - f * 0.35);
-    barkTube(b, [0, 0.25, 0.5, 0.75, 1].map(L), [w0, w0 * 0.78, w0 * 0.52, w0 * 0.3, w0 * 0.1], full ? 6 : 3, H.reg, H.bark.map((c) => c * 0.82) as RGB);
-    const subs = full ? 9 : 5;
-    for (let s = 0; s < subs; s++) {
-      const t = 0.32 + (0.66 * (s + r() * 0.6)) / subs, p = L(t);
-      const fw = L(Math.min(1, t + 0.1)).sub(p).setY(0).normalize();
-      const d = fw.multiplyScalar(0.7).addScaledVector(sd0, s % 2 ? 0.95 : -0.95).add(V(0, H.hang + r() * 1.2, 0)).normalize();
-      const l = (0.05 + reach * (0.46 - 0.2 * t)) * (0.75 + r() * 0.5), q = p.clone().addScaledVector(d, l);
-      if (full) b.limb(p, q, w0 * 0.32, w0 * 0.07, 3, H.reg, 0.8, 0.9);
-      const leaves = full ? 6 : 2;
-      for (let e = 0; e < leaves; e++) {
-        const c = p.clone().lerp(q, 0.25 + (0.75 * (e + r() * 0.5)) / leaves);
-        const la = Math.atan2(d.z, d.x) + (e % 2 ? 1 : -1) * (0.35 + r() * 0.75);
-        leaf(c, V(Math.cos(la), (r() - 0.5) * 1.4 + H.hang * 0.6, Math.sin(la)).normalize(), full ? 0.06 + r() * 0.034 : 0.125 + r() * 0.05, (r() - 0.5) * 2.4);
-      }
-    }
-    leaf(L(0.88), L(1).sub(L(0.82)).normalize(), full ? 0.085 : 0.14, (r() - 0.5) * 0.8);
+    bough(L, (k < 7 ? 0.0125 : 0.0085) * (1 - f * 0.35), reach, k, sd0, full ? 9 : 5);
   }
   return b.build();
 }
@@ -296,13 +322,13 @@ export function saplingGeometry(seed: number): THREE.BufferGeometry {
 }
 
 /** Drop or dissolve instances at the hero zone's edge: `inside` keeps the trees within it, else those beyond. */
-function zoneCut(shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, inside: boolean) {
+function zoneCut(shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, inside: boolean, fade = FADE) {
   shader.uniforms.uHeroZone = heroZone;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nuniform vec3 uHeroZone;\nvarying float vZone;')
     .replace(/}\s*$/, `
   float zd = length(instanceMatrix[3].xz - uHeroZone.xy);
-  vZone = uHeroZone.z < 1.0 ? ${inside ? '0.0' : '1.0'} : ${inside ? '1.0 - ' : ''}smoothstep(uHeroZone.z - ${FADE.toFixed(1)}, uHeroZone.z, zd);
+  vZone = uHeroZone.z < 1.0 ? ${inside ? '0.0' : '1.0'} : ${inside ? '1.0 - ' : ''}smoothstep(uHeroZone.z - ${fade.toFixed(1)}, uHeroZone.z, zd);
   // outside its zone the whole instance folds into a point off screen
   if (vZone <= 0.0) gl_Position = vec4(2.0, 2.0, 0.5, 1.0);
 }`);
@@ -341,7 +367,14 @@ void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPo
 #else
   float amount = mix(0.16, 0.5, broad) + mix(0.5, 2.1, broad) * through;
 #endif
-  reflectedLight.directDiffuse += directLight.color * (front * BRDF_Lambert(tint) + amount * BRDF_Lambert(mix(tint, deep, 0.6)));
+  float pure = 0.6;
+#ifdef PARK_LEAF
+  // a maple's red went neon with the gold's glow: red leaves pass less light and keep their brown
+  float gold = smoothstep(0.15, 0.5, tint.g / max(tint.r, 1e-3));
+  pure *= gold;
+  amount *= mix(0.55, 1.0, gold);
+#endif
+  reflectedLight.directDiffuse += directLight.color * (front * BRDF_Lambert(tint) + amount * BRDF_Lambert(mix(tint, deep, pure)));
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Leaf
@@ -399,15 +432,15 @@ if (uv.y > 0.5) {
     // MSAA extrapolates varyings at the rim of sub-pixel cards (see heroGround.ts)
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.5);');
     if (park) parkLeaves(shader);
-    if (zone !== 'none') zoneCut(shader, zone === 'inside');
+    if (zone !== 'none') zoneCut(shader, zone === 'inside', park ? PARK_FADE : FADE);
   };
   return mat;
 }
 
-export function leafDepthMaterial(map: THREE.Texture, zone: 'inside' | 'outside'): THREE.MeshDepthMaterial {
+export function leafDepthMaterial(map: THREE.Texture, zone: 'inside' | 'outside', park = false): THREE.MeshDepthMaterial {
   const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.4 });
-  mat.onBeforeCompile = (shader) => zoneCut(shader, zone === 'inside');
-  mat.customProgramCacheKey = () => `herodepth:${zone}`;
+  mat.onBeforeCompile = (shader) => zoneCut(shader, zone === 'inside', park ? PARK_FADE : FADE);
+  mat.customProgramCacheKey = () => `herodepth:${zone}${park ? ':park' : ''}`;
   return mat;
 }
 
@@ -423,7 +456,7 @@ export class HeroTrees {
   /** `kinds`: per kind the variants of its model; `trees`: per kind x, y, z, width, height, rotation, r, g, b … */
   constructor(kinds: THREE.BufferGeometry[][], trees: number[][][], map: THREE.Texture, park = false) {
     const mat = leafMaterial(map, 'inside', 'hero', true, park);
-    const depth = leafDepthMaterial(map, 'inside');
+    const depth = leafDepthMaterial(map, 'inside', park);
     const offset: number[] = [];
     let n = 0;
     for (const variants of kinds) {

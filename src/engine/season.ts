@@ -125,7 +125,7 @@ const NY_PEAK: Record<'elm' | 'plane' | 'oak', [number, number, number, number][
   // planes go duller: tan, bronze, yellowing
   plane: [[0.3, 0.92, 0.6, 0.12], [0.52, 1.0, 0.46, 0.07], [0.72, 1.12, 0.8, 0.09], [1, 0.5, 0.66, 0.13]],
   // oaks russet, with the maples' scarlet among them and a few still green
-  oak: [[0.34, 0.66, 0.18, 0.045], [0.52, 1.05, 0.34, 0.035], [0.74, 0.92, 0.12, 0.045], [0.86, 0.7, 0.1, 0.055], [1, 0.3, 0.5, 0.1]],
+  oak: [[0.34, 0.66, 0.18, 0.045], [0.52, 1.05, 0.34, 0.035], [0.74, 0.66, 0.135, 0.05], [0.86, 0.56, 0.17, 0.055], [1, 0.3, 0.5, 0.1]],
 };
 
 export function nyPeakTint(species: 'elm' | 'plane' | 'oak', rand: number, rand2: number, out: THREE.Color): THREE.Color {
