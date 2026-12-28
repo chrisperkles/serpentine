@@ -99,6 +99,12 @@ From QA 2026-10-11: the road alignment and bend directions, the tunnel position,
 geometry, the species mix (the problem is density and shape, not species), the lighthouse and its headland,
 guardrail and sea at 19.2 km, and the rider.
 
+## Showpiece (scenes/formentor.json)
+
+`film`, `heroPines` (near-camera Aleppo pines, `heroPine.ts`), `garrigue` (red earth, needle litter, limestone rubble,
+dry grass, bedded banks and ledges, leafy shrubs; `southGround.ts`, `terrainMaterial.ts`), own atlas
+`foliage-pine.png`, `filmMist` 0.18, `filmClouds` 0.82. `?showpiece=0` shows the look before.
+
 ## Open issues
 
 From `research/formentor/qa-sweep.md` and `visual-qa-1.md`. Each needs re-checking in the next review.

@@ -917,11 +917,18 @@ export class GroundCover extends THREE.Group {
         // the drawn mesh is coarser than the ground data: a ledge set by the data can end up inside the bank
         groundHeight: (x, z) => {
           const t = this.o.drawn?.drawnTile(x, z);
-          return t ? this.o.drawn!.drawnHeight(t, x, z) : groundHeight(x, z);
+          // a tile still without its mesh answers NaN: the data then
+          const y = t ? this.o.drawn!.drawnHeight(t, x, z) : NaN;
+          return Number.isFinite(y) ? y : groundHeight(x, z);
         },
         blocked: (x, z) => {
           const n = index.nearest(x, z, halfWidth + 4);
-          return (n.index >= 0 && n.dist < halfWidth + 0.45) || this.onOtherRoad(x, z) || (this.pathHit ??= this.onPath())(x, z) || !!isWater?.(x, z) || this.o.coverAt?.(x, z) === 2;
+          // OSM's line of our own road lies a little off the ribbon and would bar the banks right beside it
+          const own = (k: number) => [0, 0.5, 1].every((t) => {
+            const q = this.roadSegs;
+            return index.nearest(q[k] + (q[k + 2] - q[k]) * t, q[k + 1] + (q[k + 3] - q[k + 1]) * t, halfWidth + 6).index >= 0;
+          });
+          return (n.index >= 0 && n.dist < halfWidth + 0.45) || this.onOtherRoad(x, z, own) || (this.pathHit ??= this.onPath())(x, z) || !!isWater?.(x, z) || this.o.coverAt?.(x, z) === 2;
         },
       })) {
         this.add(mesh);

@@ -10,3 +10,15 @@
 - **Looking into the sun over the sea, the beams' mist washed the view out.** Southern sea air is clear. Fix:
   `filmMist` (share of the mist) and `filmClouds` (share of the cloud cover), set in the route's `showpiece` block so
   other routes of the same biome keep their look.
+- **Smooth grey sand under good pines.** The orthophoto gives the forest floor one pale tone. Fix: `biome.garrigue`:
+  terrain colour in `terrainMaterial.ts` (red earth, needle litter under the canopy, half-buried stones on level ground,
+  bedded limestone on steep banks) and instanced grass, needles and chips in `southGround.ts`.
+- **Contour stripes on a cut bank.** Beds drawn from smooth height noise follow the mesh like a map. Fix: a random step
+  per block along the bank and rock-texture grain. Ledge geometry has to be set on the drawn mesh
+  (`drawnHeight`), the ground data can put it inside the bank.
+- **Asphalt smeared over verge and hill.** OSM's own lines of the ridden street, a few metres off our ribbon, were
+  painted into the surface mask. Fix: with `coastLawn`, `Engine.alongRoute` leaves near-parallel segments out.
+- **Sydney looked the same old and new.** Light alone is not a change. Fix: full near trees with a middle model and
+  impostor (`sydneyHero.ts`, sprigs and bark from `scripts/bake-sydney-atlas.py`), couch lawn, leafy coast shrubs.
+- **Instance colour is the leaf green and also tints the trunk.** Bark vertex colours have to undo it, per species.
+- **Shrubs as black balls.** A dome of self-shading cards under a dark palette needs vertex colours of about 2.
