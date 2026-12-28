@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 // @ts-expect-error plain JavaScript, as Vercel runs it
 import { dmgUrl } from '../site/api/download.js';
 // @ts-expect-error plain JavaScript, as Vercel runs it
@@ -36,12 +36,26 @@ import middleware from '../site/middleware.js';
   assert.equal((await send('{"email":"rider@example.com","devices":["ios"],"website":"x"}')).status, 200);
 }
 
-// 4. the opening film only uses clips that exist (each is 8 s long)
+// 4. the opening film: every shot can be recorded and has a caption, and the film is as long as the captions think
 {
   const root = new URL('..', import.meta.url);
   const json = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
-  const clip = (id: string) => existsSync(new URL(`public/previews/road/${id}.webm`, root));
-  for (const s of json('site/scenes.json')) assert.ok(clip(s.road) && s.place && s.at + s.for <= 8, `scene ${s.road}`);
+  const scenes = json('site/scenes.json');
+  assert.equal(new Set(scenes.map((s: { id: string }) => s.id)).size, scenes.length, 'every shot has its own id');
+  for (const s of scenes) {
+    const length = json(`public/routes/${s.road}.json`).lengthKm * 1000;
+    assert.ok(s.place && s.camera && s.speed > 0, `scene ${s.id}`);
+    assert.ok(s.km > 0 && s.km * 1000 + s.speed * s.for < length, `scene ${s.id} stays on its road`);
+    // a whole number of frames, or the captions drift away from the film
+    assert.ok(s.for >= 1.8 && s.for <= 3 && Math.abs(s.for * 30 - Math.round(s.for * 30)) < 1e-6, `scene ${s.id} lasts ${s.for} s`);
+  }
+  const seconds = scenes.reduce((sum: number, s: { for: number }) => sum + s.for, 0);
+  for (const film of ['hero-av1.mp4', 'hero.mp4']) {
+    const file = readFileSync(new URL(`site/src/${film}`, root));
+    const mvhd = file.indexOf('mvhd') + 4; // version 0: flags, created, changed, then ticks per second and the duration
+    assert.ok(Math.abs(file.readUInt32BE(mvhd + 16) / file.readUInt32BE(mvhd + 12) - seconds) < 0.05, `${film} is as long as its scenes`);
+    assert.ok(file.length <= 6e6, `${film} is at most 6 MB`);
+  }
   // the coffee button leads to Stripe's own payment page and nowhere else
   const coffee = json('site/vercel.json').redirects.find((r: { source: string }) => r.source === '/coffee');
   assert.match(coffee.destination, /^https:\/\/buy\.stripe\.com\/\w+$/);
