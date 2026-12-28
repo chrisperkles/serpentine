@@ -173,15 +173,26 @@ function posto(): Piece {
   return body;
 }
 
-/** A promenade kiosk: white box with a green roof and a coloured awning, tables with parasols on the sand side (-Z). */
+/** A promenade kiosk: an eight-sided glazed counter under a wide flat roof, tables with parasols on the sand side (-Z). */
 function kiosk(roof: string, awning: string): Piece {
+  const ring = (r0: number, r1: number, h: number, y: number) => new THREE.CylinderGeometry(r0, r1, h, 8).rotateY(Math.PI / 8).translate(0, y + h / 2, 0);
   const parts: [THREE.BufferGeometry, string][] = [
-    [box(3.6, 2.7, 2.6, 0, 0, 0), '#f1efe6'],
-    [box(4.3, 0.2, 3.4, 0, 2.7, 0), roof],
-    [box(4.0, 0.12, 1.3, 0, 2.2, -1.9).rotateX(-0.15), awning],
-    [box(3.0, 0.9, 0.05, 0, 0.9, -1.32), '#2e4a63'],
-    [box(3.2, 0.12, 0.5, 0, 0.95, -1.5), '#cfcbbd'],
+    [ring(2.0, 2.0, 0.95, 0), '#e9e4d6'],
+    [ring(2.16, 2.16, 0.1, 0.95), '#6e4a2e'],
+    // glazing between slim posts
+    [ring(1.55, 1.55, 1.25, 1.05), '#2b475c'],
+    [ring(1.7, 1.7, 0.28, 2.3), '#f1efe6'],
+    [ring(2.95, 2.95, 0.16, 2.58), roof],
+    [ring(2.98, 2.98, 0.12, 2.46), awning],
+    [ring(0.5, 2.7, 0.55, 2.74), roof],
   ];
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2, x = Math.cos(a) * 1.82, z = Math.sin(a) * 1.82;
+    parts.push([box(0.09, 1.55, 0.09, x, 1.0, z), '#d9d9d4']);
+    // stools round the counter
+    parts.push([new THREE.CylinderGeometry(0.17, 0.17, 0.07, 6).translate(x * 1.42, 0.68, z * 1.42), awning]);
+    parts.push([box(0.05, 0.66, 0.05, x * 1.42, 0, z * 1.42), '#8a8a86']);
+  }
   // tables with round parasols in the beer brands' colours
   for (const [i, tx] of [-3.2, 3.2, 6.2].entries()) {
     const c = ['#d62828', '#f5c518', '#1d4fd8'][i];

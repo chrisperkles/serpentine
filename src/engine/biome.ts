@@ -83,6 +83,8 @@ export interface Biome {
   // The showpiece look, in three parts; a route switches them on in its scene file's "showpiece" block.
   /** Tree shadows out to 170 m, sunbeams through them, volumetric clouds (Engine.sunFar, sunShafts.ts, CloudDome.ts). */
   film?: boolean;
+  /** Share of the sunbeams' mist strength (open sea and bright stone wash out at 1). */
+  filmMist?: number;
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
   heroTrees?: boolean;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */
@@ -128,6 +130,8 @@ export interface Biome {
   promenade?: { spans: [number, number, 1 | 2][]; width: number };
   /** Sun [elevation°, azimuth°] for a time preset on this route (the presets are Salzburg's October sun). */
   sunTimes?: Record<string, [number, number]>;
+  /** Added to the cumulus coverage (negative: scattered fair-weather clouds). */
+  cloudShift?: number;
   // (Rio fields go above this line)
 }
 

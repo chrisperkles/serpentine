@@ -67,6 +67,16 @@ export function rideLight(t: TimeOfDay, route?: string): TimeOfDay {
     case 'ventoux': case 'alpe-dhuez': case 'grossglockner': case 'stelvio':
       return { ...base, sunElevation: morning ? 25 : t.sunElevation, haze: 0.000048,
         ambientGround: [0.395, 0.356, 0.32], cloudCover: 0.31 };
+    case 'rio':
+      // a December day at 23 S, with a thin salt haze off the sea; the golden sun sets behind Dois Irmaos and Gavea
+      if (t.id === 'golden') {
+        return { ...base, sunElevation: 9, sunAzimuth: 256, sunIntensity: 4.4, sun: [1, 0.52, 0.21], zenith: [0.085, 0.17, 0.36],
+          horizon: [1, 0.51, 0.2], ambientSky: [0.62, 0.58, 0.78], ambientGround: [0.54, 0.37, 0.23], haze: 0.00013, cloudCover: 0.3 };
+      }
+      return { ...base, sunElevation: noon ? t.sunElevation : 42, sunAzimuth: noon ? t.sunAzimuth : 62, sunIntensity: noon ? 3.65 : 3.0,
+        ambientIntensity: noon ? t.ambientIntensity : 1.1,
+        haze: noon ? 0.000045 : 0.00005, horizon: noon ? [0.62, 0.77, 0.9] : [0.56, 0.72, 0.9], zenith: [0.022, 0.14, 0.42],
+        ambientGround: [0.5, 0.42, 0.32], cloudCover: 0.3 };
     default: return t;
   }
 }

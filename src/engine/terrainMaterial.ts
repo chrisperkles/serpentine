@@ -664,12 +664,28 @@ float tBump = 0.0;
   // through the canopy where the domes become too steep for trees.
   if (uGranite > 0.5 && q.y > 28.0) {
     float canopyN = 0.65 * tNoise(p * 0.068) + 0.35 * tNoise(p * 0.24);
-    float dome = smoothstep(0.14, 0.39, slope + 0.12 * (canopyN - 0.5));
+    float dome = smoothstep(0.22, 0.52, slope + 0.16 * (canopyN - 0.5));
     float flow = tNoise(vec2(dot(p, vec2(0.13,0.07)), q.y * 0.015));
     vec3 rain = mix(vec3(0.022,0.051,0.027), vec3(0.088,0.155,0.044), canopyN);
     vec3 faceC = mix(vec3(0.087,0.077,0.067), vec3(0.30,0.27,0.235), flow);
     float forestW = smoothstep(28.0,90.0,q.y) * (1.0 - max(land.b, verge)) * (1.0 - sfc.b);
     base = mix(base, mix(rain, faceC, dome), 0.8 * forestW);
+  }
+  // Rio: nothing sloping is paved. The banks and hillsides beside the streets are thick with growth, granite
+  // showing through where they are steepest (they read as grey heaps of paving slabs).
+  if (uRioSea > 0.5) {
+    float bankG = smoothstep(0.012, 0.055, slope + 0.03 * (tNoise(p * 0.3) - 0.5)) * (1.0 - sfc.b);
+    if (bankG > 0.001) {
+      // noise along the face, not down the map: seen from above, a vertical bank drew its clumps out into stripes
+      vec2 gq = vec2(p.x + p.y, mix(p.x - p.y, q.y * 2.0, smoothstep(0.15, 0.4, slope)));
+      float c1 = tNoise(gq * 0.5), c2 = tNoise(gq * 2.1 + 3.0), c3 = tNoise(p * 0.11 + 8.0);
+      vec3 growth = mix(vec3(0.018, 0.045, 0.014), vec3(0.11, 0.2, 0.045), smoothstep(0.3, 0.75, c1 * 0.65 + c2 * 0.35)) * (0.75 + 0.5 * c3);
+      vec3 rockG = mix(vec3(0.09, 0.08, 0.07), vec3(0.27, 0.24, 0.2), tNoise(vec2((q.x + q.z) * 0.4, q.y * 0.06)));
+      growth = mix(growth, rockG, smoothstep(0.3, 0.5, slope) * smoothstep(0.45, 0.65, c3));
+      base = mix(base, growth, bankG);
+      tDetail = mix(tDetail, 1.0, bankG);
+      tBump = mix(tBump, (c2 - 0.5) * 0.3, bankG * (1.0 - smoothstep(60.0, 200.0, camD)));
+    }
   }
   if (uVillage > 0.5) {
     // Pale stone aprons along the village street, fading back into the garden.

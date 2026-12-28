@@ -16,6 +16,7 @@ import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
+import { heroRio, swayFronds } from './heroRio.ts';
 import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
@@ -243,9 +244,10 @@ export class Vegetation extends WorldGroup {
     if (show) this.nearDistance = 120;
     // The full trees now cost more. Switch distant blocks to the six baked silhouettes earlier.
     if (biome.parkTrees && !show) this.nearDistance = 165;
+    const rioHero = show && biome.rioTrees ? heroRio() : null;
     // Rio: coconut palm (F) and imperial palm (O), tropical almond (F) and ficus street tree (O), forest dome (A), fig (B)
     const near4: Record<'spruceF' | 'spruceO' | 'beechF' | 'beechO', THREE.BufferGeometry> & Partial<Record<Kind, THREE.BufferGeometry>> = biome.rioTrees
-      ? {
+      ? rioHero?.mid ?? {
         spruceF: coconutPalmGeometry(3),
         spruceO: imperialPalmGeometry(5),
         beechF: almondGeometry(2),
@@ -324,7 +326,7 @@ export class Vegetation extends WorldGroup {
     );
     if (!show) lightFoliage(nearMat, !!biome.parkTrees);
     // the full trees near the camera; the simpler ones make room for them (heroTrees.ts)
-    const full = show
+    const full = rioHero ? rioHero.full : show
       ? biome.parkTrees ? Object.values(parkModels(true)).map((g) => [g]) : [
         [heroSpruce(1, 0.36, true), heroSpruce(21, 0.42, true)], [heroSpruce(5, 0.07, true), heroSpruce(25, 0.12, true)],
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
@@ -334,6 +336,10 @@ export class Vegetation extends WorldGroup {
       const all = [...lists.values()];
       this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas);
       this.add(...this.hero.meshes);
+      if (rioHero) {
+        swayFronds(this.hero.meshes[0].material as THREE.Material);
+        swayFronds(nearMat);
+      }
     } else heroZone.value.z = 0;
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     blank.needsUpdate = true;
@@ -655,6 +661,26 @@ export class Vegetation extends WorldGroup {
       };
       row(beachPalmSpots(route, sydney.seaDist, hw), false);
       row(lagoonPalmSpots(route, hw), true);
+      // Showpiece: the banks and hillsides beside the streets carry real shrubs and small crowns, not paint alone
+      if (o.biome.heroTrees) {
+        for (let i = 2; i < route.n - 2; i += Math.ceil(5 / route.step)) {
+          const h = route.heading[i], rx = Math.cos(h), rz = Math.sin(h);
+          for (const side of [-1, 1]) {
+            for (let k = 0; k < 4; k++) {
+              const seed = i * 53 + side * 7 + k;
+              const d = (hw + 3.6 + k * 5.5 + hash2(seed, 1) * 5) * side, al = (hash2(seed, 2) - 0.5) * 5;
+              const x = route.x[i] + rx * d + rz * al, z = route.z[i] + rz * d - rx * al;
+              const y = plantingHeight(x, z);
+              if (!Number.isFinite(y)) continue;
+              // only where the ground really slopes: pavements, sand and parks stay as they are
+              if (!(Math.max(Math.abs(o.heightAt(x + 3, z) - y), Math.abs(o.heightAt(x, z + 3) - y)) > 0.9)) continue;
+              const size = 2.4 + 4.2 * hash2(seed, 3) * Math.min(1, 0.4 + k * 0.3);
+              rioTint('forest', hash2(seed, 5), hash2(seed, 6), tint).multiplyScalar(1.25);
+              add('extraA', x, y - size * 0.28, z, size * 1.35, size, hash2(seed, 7) * 6.283, tint);
+            }
+          }
+        }
+      }
       // Tropical almonds along the Botafogo and Leblon pavements, and on
       // the inland side of the lagoon. Leave gaps at driveways and crossings.
       for (let i = Math.ceil(7900 / route.step); i < route.n - 8; i += Math.ceil(14 / route.step)) {

@@ -853,7 +853,9 @@ export class GroundCover extends THREE.Group {
         const inBox = px[j] > x0 && px[j] < x1 && pz[j] > z0 && pz[j] < z1;
         const near = inBox ? index.nearest(px[j], pz[j], clear + 1) : null;
         const onRoad = !!near && near.index >= 0 && near.dist < clear;
-        if (!inBox || onRoad) {
+        // Rio: platforms and footways mapped out in the lagoon lay on it as grey slabs
+        const wet = !!this.biome.rioSea && inBox && this.o.coverAt?.(px[j], pz[j]) === 3;
+        if (!inBox || onRoad || wet) {
           flush();
           continue;
         }

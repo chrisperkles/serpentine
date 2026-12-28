@@ -105,13 +105,15 @@ export class RioLandmarks extends WorldGroup {
     peak.position.set(x, 0, z);
     this.add(peak);
     const stone = patchMaterial(
-      new THREE.MeshLambertMaterial({ color: srgb(0.88, 0.89, 0.86), emissive: srgb(0.34, 0.35, 0.34), flatShading: true }),
+      new THREE.MeshLambertMaterial({ color: srgb(0.72, 0.74, 0.72), emissive: srgb(0.13, 0.14, 0.15), flatShading: true }),
       { key: 'rio-christ' },
     );
     const geo = mergeFlat(christGeometry());
     const statue = new THREE.Mesh(geo, stone);
     statue.rotation.y = -THREE.MathUtils.degToRad(CHRIST_HEADING);
-    statue.position.set(x, 700, z);
+    statue.position.set(x, 699, z);
+    // the eye makes more of the figure than its few pixels do: twice its size, as a photo with a longer lens shows it
+    statue.scale.set(2.5, 2.3, 2.5);
     statue.castShadow = false;
     this.add(statue);
   }

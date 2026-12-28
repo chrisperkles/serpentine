@@ -118,3 +118,12 @@ Checked the seafront, Botafogo and the lagoon at noon. The Sunday crowd now load
 pavement. Walkers and families use the mosaic side and faster traffic leaves the cyclist room.
 More palms line the two promenades. Tropical almonds shade the inland streets. Distant slopes show
 forest and weathered granite. The rock treatment uses the existing elevation mesh. Independent review is pending.
+
+## Showpiece pass · 2026-12-28
+
+Film light (scattered cumulus, thin sea haze, warm golden hour with the sun at 256 degrees), coconut and imperial
+palms and tropical almonds built frond by frond near the camera, green banks and hillsides, kiosks with glazed
+counters, the Christ statue drawn 2.4 times its size so it reads from the road (km 10.15). Fixed: the overpass wall
+at km 13, the Palace styling, slabs on the lagoon. Open: flat facades and plain ground plazas, blocky people and
+vehicles, the Palace has no flags, Dois Irmãos is hidden behind the far shore's towers from km 14.5, the hook at
+km 12.97. Independent review is pending.

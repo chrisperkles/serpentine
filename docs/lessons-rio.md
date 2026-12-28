@@ -1,0 +1,17 @@
+## 2026-12-28 · Rio showpiece (`public/scenes/rio.json`, `heroRio.ts`)
+
+- **A dark green wall filled half the screen at km 13.2 and hid the rider.** An automatic overpass near km 12.9 grew
+  its embankment over the route where it hooks back. Fix: `overpasses: [{ lon, lat, skip: true }]` in the scene file.
+  Found with a ray from the camera: the hit's material key named the mesh (`bridge:earth`).
+- **Grey heaps of paving slabs beside the streets.** The street ground paves every slope. Fix: on Rio, sloping
+  ground is growth and granite (`terrainMaterial.ts`), with real shrubs on it (`Vegetation.ts`). Noise on a steep
+  face must use height as one axis, or it streaks.
+- **Palms were dark spiky cut-outs.** Grass cards as fronds. Fix: built frond by frond, two blades per leaflet pair,
+  from an atlas tile that is one leaflet (`heroRio.ts`, `scripts/bake-rio-atlas.py`). About 9,000 triangles near the
+  camera, about 800 in the middle distance.
+- **Sea, sand and white blocks washed out in the morning.** The film's mist plus a low sun straight ahead. Fix:
+  `filmMist` 0.22, morning sun at 42 degrees from the north-east, less sun and ambient.
+- **The Copacabana Palace styling sat on the blocks behind it.** The coordinates were 90 m off. Check a landmark's
+  coordinates against its OSM footprint (relation 22756127), not against the neighbours.
+- **Grey slabs floating on the lagoon.** Footpath ribbons drawn out over water. Fix: `GroundCover` skips them there.
+- New files in `public/` need a Vite restart: without it the new atlas was a 404 and every tree vanished.
