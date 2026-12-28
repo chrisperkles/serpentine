@@ -51,7 +51,7 @@ export function paintBanffTown(
 ) {
   ctx.lineJoin = ctx.lineCap = 'round';
   // widest first, each pass adds a third: 0.33, 0.66, 1.0 towards the road
-  for (const [width, a] of [[26, 0.34], [22, 0.34], [18, 0.34]] as const) {
+  for (const [width, a] of [[17, 0.34], [14, 0.34], [11, 0.34]] as const) {
     ctx.strokeStyle = `rgba(0,0,255,${a})`;
     ctx.lineWidth = width / res;
     for (const [i0, i1] of ranges) {

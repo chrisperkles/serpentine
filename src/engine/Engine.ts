@@ -25,7 +25,7 @@ import { Sky } from './Sky.ts';
 import { Terrain } from './Terrain.ts';
 import { TerrainShadow } from './TerrainShadow.ts';
 import { buildHoodoos, HOODOO_IN } from './banffRock.ts';
-import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask } from './terrainMaterial.ts';
+import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask, terrainUniforms } from './terrainMaterial.ts';
 import { Vegetation } from './Vegetation.ts';
 import { GroundCover } from './GroundCover.ts';
 import { CloudDome } from './CloudDome.ts';
@@ -172,6 +172,7 @@ export class Engine {
       reversedDepthBuffer: reversed,
       stencil: false,
     });
+    this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -361,7 +362,9 @@ export class Engine {
       pending: this.world?.terrain.pendingNear ?? 0,
       trees: this.world?.trees?.count ?? 0,
       buildings: this.world?.buildings?.count ?? 0,
+      // the whole frame, every pass and shadow map (renderer.info.autoReset is off)
       calls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
     };
   }
 
@@ -1078,9 +1081,30 @@ export class Engine {
     }
     if (w) this.updateFarSun();
     this.clouds?.step(this.renderer);
+    if (this.biome?.rockies) this.updateRidge();
     this.sky.follow(this.camera);
     this.world?.ocean?.follow(this.camera);
+    this.renderer.info.reset();
     this.composer.render(dt);
+  }
+
+  private ridgeAt = new THREE.Vector2(1e9, 1e9);
+
+  /** The skyline around the camera for the lakes' mirror (terrainMaterial uRidge), measured again every 150 m. */
+  private updateRidge() {
+    const c = this.camera.position, t = this.world?.terrain;
+    if (!t || Math.hypot(c.x - this.ridgeAt.x, c.z - this.ridgeAt.y) < 150) return;
+    this.ridgeAt.set(c.x, c.z);
+    const out = terrainUniforms.uRidge.value;
+    for (let k = 0; k < out.length; k++) {
+      const a = (k / out.length) * Math.PI * 2;
+      let best = 0;
+      for (let d = 120; d < 9000; d *= 1.12) {
+        const h = t.heightAt(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d);
+        if (Number.isFinite(h)) best = Math.max(best, (h - c.y) / d);
+      }
+      out[k] = best;
+    }
   }
 
   /** The wide shadow map moves in steps ahead of the camera, so most frames reuse it. */

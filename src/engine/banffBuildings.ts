@@ -128,7 +128,8 @@ export function addBanffBuilding(
 
   const r = (k: number) => rnd(seed * 7.13 + k);
   const base = gmin - 0.6;
-  const shopFronts = !lodge && !house && !utility && nearRoad < 60;
+  // the avenue's hotels have shops at street level too
+  const shopFronts = !house && !utility && nearRoad < (lodge ? 30 : 60);
   // a shop's ground floor is taller than the storeys above it
   const gf = utility ? 3 : shopFronts ? 4.0 : 3.2;
   // the townsite's height limit is three storeys
@@ -393,7 +394,10 @@ export const BANFF_GLSL = /* glsl */ `
         float ch = fHash(vec2(sseg, bid * 11.0));
         // plain canvas awnings in dark green, wine, navy and ochre: a little lighter at the lip
         vec3 stripe = (ch < 0.3 ? vec3(0.09, 0.22, 0.15) : ch < 0.55 ? vec3(0.26, 0.09, 0.08) : ch < 0.8 ? vec3(0.07, 0.11, 0.2) : vec3(0.45, 0.33, 0.12)) * (0.85 + 0.3 * smoothstep(gf - 1.9, gf - 1.0, hy));
-        vec3 g = base;
+        // river-stone piers between the shop windows
+        float pier = 1.0 - step(0.075, sf) * step(sf, 0.925);
+        float st = fHash(floor(vec2(uc * 4.0 + floor(hy * 5.0) * 0.5, hy * 5.0)));
+        vec3 g = mix(base, vec3(0.3, 0.27, 0.23) * (0.55 + 0.9 * st), pier * step(hy, gf - 1.05));
         g = mix(g, glassCol, glass);
         g = mix(g, vec3(0.095, 0.063, 0.043), mull);
         g = mix(g, signCol, signB);
@@ -422,6 +426,11 @@ export const BANFF_GLSL = /* glsl */ `
       float k2 = fine * inWall;
       col = mix(col, pane, win * k2);
       col = mix(col, trim, max(max(frame, mullion), sill) * k2);
+      // timber framing on the board walls: a floor beam at every storey and a post between each pair of windows
+      if (sid != 22 && fHash(vec2(bid, 9.0)) > 0.35) {
+        float beam = step(abs(fy - 0.03), 0.04) * up + step(abs(fx - 0.5), 0.5) * step(0.94, fx) * up + step(fx, 0.06) * up;
+        col = mix(col, vec3(0.13, 0.085, 0.05), clamp(beam, 0.0, 1.0) * k2);
+      }
       // dark eaves line under the roof edge
       col *= 1.0 - 0.18 * smoothstep(0.9, 0.0, total - hy) * step(hy, total + 0.05);
       col = mix(col, base * 0.85 + sky * 0.02, (1.0 - fine) * wallF * 0.7);

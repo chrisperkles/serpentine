@@ -64,6 +64,8 @@ export const terrainUniforms = {
   uBands: { value: new THREE.Vector4(1450, 1900, 1500, 1950) },
   /** Rockies (biome.rockies): layered limestone walls, scree, conifer slopes, glacial lakes. */
   uRockies: { value: 0 },
+  /** Rise over run of the skyline around the camera, 48 bearings from east through south: what the lakes mirror. */
+  uRidge: { value: new Array<number>(48).fill(0) },
   /** Bare buff glacial till (x, z, radius, on): the hoodoo bluff on Banff's Tunnel Mountain Road. */
   uTill: { value: new THREE.Vector4(0, 0, 1, 0) },
   uGrLawn: { value: new THREE.Vector3(0.16, 0.25, 0.07) },
@@ -218,6 +220,7 @@ uniform float uVillage;
 uniform float uCalm;
 uniform vec4 uBands;
 uniform float uRockies;
+uniform float uRidge[48];
 uniform vec4 uTill;
 uniform vec3 uGrLawn;
 uniform vec3 uGrLeaf;
@@ -786,6 +789,14 @@ float tBump = 0.0;
       // fingers of forest climb the gullies and ledges of the walls, ragged and dotted
       float finger = smoothstep(0.56, 0.7, tNoise(q.xz * 0.014) * 0.4 + fall * 0.35 + tNoise(q.xz * 0.075) * 0.25) * (1.0 - smoothstep(tl - 450.0, tl - 40.0, hh));
       mc = mix(mc, forest * 1.15, finger * rockW * 0.9);
+      // couloirs cut deep enough to read from kilometres off, pale scree cones spilling from their mouths
+      float gully = smoothstep(0.6, 0.74, fall + (tNoise(q.xz * 0.02) - 0.5) * 0.25);
+      mc *= 1.0 - 0.34 * gully * rockW * smoothstep(tl - 500.0, tl, hh);
+      float cone = smoothstep(0.55, 0.8, fall) * smoothstep(1580.0, 1680.0, hh) * (1.0 - smoothstep(1780.0, 2000.0, hh + (tNoise(q.xz * 0.03) - 0.5) * 160.0));
+      mc = mix(mc, scree2 * 0.95, cone * smoothstep(0.05, 0.12, slope) * 0.85);
+      // the first autumn snow lies on the ledges and in the gullies well below the summits
+      float dust = smoothstep(uBands.z - 500.0, uBands.z - 100.0, hh + (tNoise(q.xz * 0.012) - 0.5) * 300.0) * smoothstep(0.5, 0.78, ledge * 0.5 + gully * 0.5 + tNoise(q.xz * 0.06 + q.y * 0.05) * 0.55);
+      mc = mix(mc, vec3(0.6, 0.64, 0.7), dust * 0.8);
       // snow: only above the summit band, in patches on ledges and in the gullies of the north faces
       float sn = (tNoise(q.xz * 0.006) - 0.5) * 420.0 + (tNoise(q.xz * 0.03) - 0.5) * 60.0;
       float snowW = smoothstep(uBands.z, uBands.w, hh + sn) * (1.0 - smoothstep(0.4, 0.62, slope) * 0.55);
@@ -824,6 +835,11 @@ float tBump = 0.0;
   tWater = clamp(max(smoothstep(0.35, 0.75, mask), sea), 0.0, 1.0);
   tLagoon = smoothstep(0.35, 0.75, mask) * (1.0 - sea);
   tShallow = 1.0 - smoothstep(0.55, 0.97, mask);
+  if (uRockies > 0.5) {
+    float beach = smoothstep(0.02, 0.2, mask) * (1.0 - tWater);
+    float peb = tNoise(p * 2.6) * 0.55 + tNoise(p * 8.0) * 0.45;
+    tc = mix(tc, mix(vec3(0.09, 0.085, 0.075), vec3(0.42, 0.4, 0.35), smoothstep(0.3, 0.72, peb)), beach);
+  }
   diffuseColor.rgb *= tc;
 }
 #endif`,
@@ -909,17 +925,42 @@ float tBump = 0.0;
   glint += sheltered * a2 * smoothstep(0.57, 0.83, ripple) * pow(max(dot(r, uSunDir), 0.0), 72.) * 1.2;
   vec3 water = mix(deep, refl, fres) + uSunColor * glint;
   if (uRockies > 0.5) {
-    // glacial lake: opaque blue-green rock flour, calm, pale gravel in the shallows; the sun lights the water body,
-    // the sky only shows at grazing angles. (No streaks: the normals stay nearly flat.)
-    vec3 fl = normalize(vec3((n1 - 0.5) * 0.03 * a1 + (n2 - 0.5) * 0.025 * a2, 1.0, (n2 - 0.5) * 0.03 * a2 + (n3 - 0.5) * 0.012 * a3));
+    // glacial lake: opaque rock flour, deep teal fading to pale turquoise over the gravel, ripples in three sizes,
+    // wind slicks that hold a mirror of the far shore (the ridge line as measured from here, uRidge)
+    vec2 q1 = wp * vec2(0.09, 0.15) + vec2(t * 0.09, t * 0.06), q2 = wp * 0.55 - vec2(t * 0.3, -t * 0.12), q3 = wp * 2.0 + vec2(t * 0.65, t * 0.4);
+    float slick = smoothstep(0.42, 0.66, tNoise(wp * vec2(0.006, 0.022) + vec2(t * 0.006, 0.0)));
+    float rough = mix(1.0, 0.3, slick);
+    vec2 sl = ((vec2(tNoise(q1), tNoise(q1 + 17.0)) - 0.5) * 0.085 * a1
+      + (vec2(tNoise(q2), tNoise(q2 + 31.0)) - 0.5) * 0.13 * a2
+      + (vec2(tNoise(q3), tNoise(q3 + 47.0)) - 0.5) * 0.1 * a3) * rough;
+    vec3 fl = normalize(vec3(sl.x, 1.0, sl.y));
     vec3 rf = reflect(v, fl);
     rf.y = abs(rf.y);
-    float fr = 0.02 + 0.98 * pow(1.0 - max(dot(-v, fl), 0.0), 5.0);
-    float lit = 0.4 + 0.6 * clamp(uSunDir.y * 2.2, 0.0, 1.0);
-    vec3 body = mix(vec3(0.012, 0.17, 0.21), vec3(0.042, 0.35, 0.36), 0.5 + 0.5 * n1) * lit;
-    body = mix(body, vec3(0.2, 0.38, 0.34) * lit, tShallow * 0.8);
-    vec3 sky2 = mix(shore, atmoSky(rf), smoothstep(0.05, 0.4, rf.y));
-    water = mix(body * (0.91 + 0.18 * ripple), sky2, fr * 0.66) + uSunColor * pow(max(dot(rf, uSunDir), 0.0), 600.0) * 5.0;
+    float fr = 0.03 + 0.97 * pow(1.0 - max(dot(-v, fl), 0.0), 4.0);
+    float lit = 0.42 + 0.58 * clamp(uSunDir.y * 2.2, 0.0, 1.0);
+    float deepW = smoothstep(0.3, 0.75, tNoise(wp * 0.011) * 0.65 + tNoise(wp * 0.045) * 0.35) * (1.0 - tShallow);
+    vec3 body = mix(vec3(0.028, 0.27, 0.28), vec3(0.004, 0.085, 0.125), deepW);
+    // the last metres: stones seen through pale water
+    float stones = tNoise(wp * 2.3) * 0.6 + tNoise(wp * 7.0) * 0.4;
+    body = mix(body, mix(vec3(0.09, 0.17, 0.13), vec3(0.3, 0.42, 0.34), stones), smoothstep(0.35, 1.0, tShallow)) * lit;
+    // mirror: below the ridge line a mountain (forest at its foot, grey beds above), above it the sky
+    float az = fract(atan(rf.z, rf.x) / 6.2831853) * 48.0;
+    int i0 = int(az);
+    int i1 = i0 >= 47 ? 0 : i0 + 1;
+    float ridge = mix(uRidge[min(i0, 47)], uRidge[i1], fract(az)) + (tNoise(vec2(az * 3.0, 0.5)) - 0.5) * 0.03;
+    float te = rf.y / max(length(rf.xz), 1e-3);
+    float rel = te / max(ridge, 0.012);
+    float grain = tNoise(vec2(az * 9.0, rel * 5.0));
+    vec3 rock = vec3(0.13, 0.135, 0.14) * (0.65 + 0.7 * tNoise(vec2(az * 14.0 + rel * 3.0, rel * 9.0))) * (0.5 + 0.8 * lit);
+    rock = mix(rock, vec3(0.5, 0.53, 0.58) * lit, smoothstep(0.74, 0.92, rel + (grain - 0.5) * 0.4) * smoothstep(0.1, 0.22, ridge));
+    vec3 mtn = mix(vec3(0.012, 0.03, 0.022), rock, smoothstep(0.34, 0.58, rel + (grain - 0.5) * 0.45));
+    mtn = mix(mtn, atmoSky(normalize(vec3(rf.x, 0.05, rf.z))), 0.22);
+    vec3 mirror = mix(mtn, atmoSky(normalize(vec3(rf.x, rf.y + 0.03, rf.z))), smoothstep(-0.008, 0.008, te - ridge));
+    water = mix(body * (0.9 + 0.2 * ripple), mirror, clamp(fr * (0.8 + 0.5 * slick) + 0.1 * slick, 0.0, 0.82));
+    // glitter: sparks on the ripple faces under the sun, a soft road below them
+    float sg = max(dot(rf, uSunDir), 0.0);
+    float spark = smoothstep(0.55, 0.82, tNoise(wp * vec2(1.6, 2.7) + vec2(t * 0.7, -t * 0.5)) * 0.6 + ripple * 0.4);
+    water += uSunColor * (pow(sg, 400.0) * 7.0 * a2 + pow(sg, 45.0) * (0.06 + 1.3 * spark * a2));
   } else if (uMurk > 0.5) {
     // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
     float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
