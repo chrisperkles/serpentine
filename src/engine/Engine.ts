@@ -28,6 +28,7 @@ import { buildHoodoos, HOODOO_IN } from './banffRock.ts';
 import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask } from './terrainMaterial.ts';
 import { Vegetation } from './Vegetation.ts';
 import { LakeShore } from './lakeShore.ts';
+import { Square } from './wolfgangSquare.ts';
 import { GroundCover } from './GroundCover.ts';
 import { CloudDome } from './CloudDome.ts';
 import { SunShaftsPass } from './sunShafts.ts';
@@ -64,6 +65,7 @@ interface World {
   buildings: Buildings | null;
   cover: GroundCover | null;
   shore?: LakeShore;
+  square?: Square;
   rider: Rider;
   ghost: Rider;
   halfWidth: number;
@@ -514,6 +516,10 @@ export class Engine {
       world.trees = trees;
       this.scene.add(trees);
       if (biome.outcrops) world.cover?.replant();
+      if (biome.lakeChurches && biome.paved) {
+        world.square = new Square({ index, heightAt, water: (x, z) => this.coverAt(x, z) === 3, buildings: osm.buildings, paved: biome.paved });
+        this.scene.add(world.square);
+      }
       void world.props
         .build(
           route, index, osm, (x, z) => terrain.groundHeight(x, z), halfWidth, biome,
@@ -878,6 +884,10 @@ export class Engine {
     if (w.shore) {
       this.scene.remove(w.shore);
       w.shore.dispose();
+    }
+    if (w.square) {
+      this.scene.remove(w.square);
+      w.square.dispose();
     }
     if (w.marks) {
       this.scene.remove(w.marks);

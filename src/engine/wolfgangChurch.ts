@@ -12,7 +12,8 @@ const ROOF = 2, TRIM = 3;
 const c = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 const WHITE = c(0.93, 0.91, 0.86), STONE = c(0.66, 0.64, 0.6), SLATE = c(0.34, 0.36, 0.39), GLASS = c(0.13, 0.15, 0.2), PANE = c(0.3, 0.37, 0.43),
   DOOR = c(0.28, 0.17, 0.1), GOLD = c(0.85, 0.68, 0.28), DIAL = c(0.95, 0.93, 0.85), IRON = c(0.1, 0.1, 0.11);
-const AWNING = [c(0.62, 0.1, 0.09), c(0.7, 0.16, 0.1), c(0.55, 0.08, 0.12)], PAVE = [c(0.56, 0.53, 0.49), c(0.5, 0.47, 0.44), c(0.61, 0.58, 0.53)];
+const AWNING = [c(0.62, 0.1, 0.09), c(0.7, 0.16, 0.1), c(0.55, 0.08, 0.12)];
+const SHUTTER = c(0.2, 0.32, 0.23), GERANIUM = c(0.78, 0.09, 0.11), LEAF = c(0.25, 0.42, 0.16), PLINTH = c(0.74, 0.7, 0.62);
 
 type V3 = THREE.Vector3;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -137,10 +138,26 @@ function church(s: LakeSite, ring: THREE.Vector2[], gmin: number, gmax: number, 
 
   // side chapels and sacristy: the whole outline, low, under a slate lid
   const low = gmax + 4.6, mid = V(m.x, gmax + 2, m.y);
+  let turn = 0;
+  ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; turn += p.x * q.y - q.x * p.y; });
+  turn = Math.sign(turn);
   for (let i = 0; i < ring.length; i++) {
     const p = ring[i], q = ring[(i + 1) % ring.length];
     b.quad(V(p.x, base, p.y), V(q.x, base, q.y), V(q.x, low, q.y), V(p.x, low, p.y), WHITE, TRIM, mid);
-    b.quad(V(p.x, base, p.y), V(q.x, base, q.y), V(q.x, gmax + 0.7, q.y), V(p.x, gmax + 0.7, p.y), STONE, TRIM, mid);
+    const len = p.distanceTo(q);
+    if (len < 0.5) continue;
+    const t = V(q.x - p.x, 0, q.y - p.y).divideScalar(len);
+    const n = V(t.z, 0, -t.x).multiplyScalar(turn);
+    const at = (d: number, off: number, y: number) => V(p.x + t.x * d + n.x * off, y, p.y + t.z * d + n.z * off);
+    const floor = (d: number) => s.heightAt(p.x + t.x * d + s.ox, p.y + t.z * d + s.oz);
+    b.quad(at(0, 0.08, base), at(len, 0.08, base), at(len, 0.08, floor(len) + 0.7), at(0, 0.08, floor(0) + 0.7), PLINTH, TRIM, mid);
+    b.quad(at(0, 0.2, low - 0.45), at(len, 0.2, low - 0.45), at(len, 0.2, low), at(0, 0.2, low), STONE, TRIM, mid);
+    const bays = Math.floor(len / 3.2);
+    for (let k = 0; k < bays; k++) {
+      const d = ((k + 0.5) * len) / bays;
+      // arched windows in as many storeys as the slope leaves wall for
+      for (let y = low - 3.4; y > floor(d) + 1.2; y -= 4) lancet(b, at(d, 0, y), t, n, 1, 2.3, GLASS);
+    }
   }
   for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring, [])) b.tri(V(ring[i].x, low, ring[i].y), V(ring[j].x, low, ring[j].y), V(ring[k].x, low, ring[k].y), SLATE, ROOF, V(m.x, low - 50, m.y));
 
@@ -203,7 +220,7 @@ function church(s: LakeSite, ring: THREE.Vector2[], gmin: number, gmax: number, 
   lancet(b, P(u0 + th - th, 0, gmax), W, U.clone().negate(), 2.2, 3.9, DOOR);
 }
 
-/** Awnings, shop windows and paving along the walls that face the square. */
+/** Awnings, shop windows and flower boxes on the walls that face the square. */
 function front(s: LakeSite, ring: THREE.Vector2[], gmax: number, seed: number) {
   const { b, index, heightAt, ox, oz } = s;
   const near = (x: number, z: number) => index.nearest(x + ox, z + oz, 40);
@@ -221,38 +238,32 @@ function front(s: LakeSite, ring: THREE.Vector2[], gmax: number, seed: number) {
     const at = (k: number, off: number, y: number) => V(p.x + t.x * k + n.x * off, y, p.y + t.z * k + n.z * off);
     const inside = at(len / 2, -4, gmax + 2);
     const red = AWNING[seed % AWNING.length];
-    const bays = Math.max(1, Math.floor((len - 0.6) / 3.2)), bw = (len - 0.6) / bays;
+    const bays = Math.max(1, Math.floor((len - 0.6) / 2.4)), bw = (len - 0.6) / bays;
+    const pane = (l: number, r: number, y0: number, y1: number, off: number, col: THREE.Color) =>
+      b.quad(at(l, off, y0), at(r, off, y0), at(r, off, y1), at(l, off, y1), col, TRIM, inside);
     for (let k = 0; k < bays; k++) {
-      const a = 0.3 + k * bw + 0.25, z = a + bw - 0.5;
-      // shop window on the pavement below it, in a pale frame with mullions
-      const m = at((a + z) / 2, 0, 0);
-      const floor = Math.max(heightAt(m.x + ox, m.z + oz), gmax - 0.3);
-      const pane = (l: number, r: number, y0: number, y1: number, off: number, col: THREE.Color) =>
-        b.quad(at(l, off, y0), at(r, off, y0), at(r, off, y1), at(l, off, y1), col, TRIM, inside);
-      pane(a, z, floor, gmax + 2.55, 0.06, WHITE);
-      for (let q = 0; q < 3; q++) {
-        const l = a + 0.12 + (q * (z - a - 0.12)) / 3;
-        pane(l, l + (z - a - 0.12) / 3 - 0.12, floor + 0.85, gmax + 1.85, 0.1, PANE);
-        // transom light above
-        pane(l, l + (z - a - 0.12) / 3 - 0.12, gmax + 1.97, gmax + 2.35, 0.1, PANE);
+      const a = 0.3 + k * bw + 0.3, z = a + bw - 0.6, m = at((a + z) / 2, 0, 0);
+      // the shop stands on the street below it, not on the highest corner of the house
+      const floor = heightAt(m.x + ox, m.z + oz);
+      pane(a - 0.1, z + 0.1, floor + 0.5, floor + 2.45, 0.06, WHITE);
+      const half = (z - a - 0.1) / 2;
+      for (const l of [a, a + half + 0.1]) pane(l, l + half, floor + 0.6, floor + 2.35, 0.1, PANE);
+      b.quad(at(a - 0.2, 0.1, floor + 3), at(z + 0.2, 0.1, floor + 3), at(z + 0.2, 1.1, floor + 2.55), at(a - 0.2, 1.1, floor + 2.55), red, TRIM, at((a + z) / 2, 0.2, floor));
+      pane(a - 0.2, z + 0.2, floor + 2.35, floor + 2.55, 1.1, red);
+      // storeys between the street and the ground floor the house's own windows start from
+      for (let y = floor + 3.6; y + 1.3 < gmax + 0.3; y += 2.9) {
+        const c = (a + z) / 2;
+        pane(c - 0.6, c + 0.6, y - 0.1, y + 1.45, 0.06, WHITE);
+        pane(c - 0.5, c - 0.04, y, y + 1.35, 0.1, PANE);
+        pane(c + 0.04, c + 0.5, y, y + 1.35, 0.1, PANE);
+        for (const [l, r] of [[c - 1, c - 0.65], [c + 0.65, c + 1]]) if (bw > 2.1) pane(l, r, y, y + 1.35, 0.08, SHUTTER);
+        // a box of geraniums on the sill
+        pane(c - 0.65, c + 0.65, y - 0.32, y - 0.1, 0.2, DOOR);
+        for (let q = 0; q < 7; q++) {
+          const x = c - 0.58 + q * 0.18;
+          pane(x, x + 0.14, y - 0.14, y + 0.06 + (q % 3) * 0.05, 0.22, q % 3 === 2 ? LEAF : GERANIUM);
+        }
       }
-      b.quad(at(a - 0.15, 0.1, gmax + 3.25), at(z + 0.15, 0.1, gmax + 3.25), at(z + 0.15, 1.5, gmax + 2.55), at(a - 0.15, 1.5, gmax + 2.55), red, TRIM, at((a + z) / 2, 0.2, gmax));
-      b.quad(at(a - 0.15, 1.5, gmax + 2.55), at(z + 0.15, 1.5, gmax + 2.55), at(z + 0.15, 1.5, gmax + 2.22), at(a - 0.15, 1.5, gmax + 2.22), red, TRIM, inside);
-    }
-    // setts from the wall to the edge of the road, draped in small squares
-    const depth = Math.min(14, Math.max(0, here.dist - 3.5));
-    const nu = Math.ceil(len / 1.6), nv = Math.ceil(depth / 1.6);
-    for (let a = 0; a < nu; a++) for (let d = 0; d < nv; d++) {
-      const corner = (da: number, dd: number) => {
-        const q2 = at(((a + da) / nu) * len, ((d + dd) / nv) * depth, 0);
-        q2.y = heightAt(q2.x + ox, q2.z + oz) + 0.09;
-        return q2;
-      };
-      const k = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
-      const mid = near((k[0].x + k[2].x) / 2, (k[0].z + k[2].z) / 2);
-      if (mid.dist < 3.4) continue;
-      b.setAux(0);
-      b.quad(k[0], k[1], k[2], k[3], PAVE[(a * 7 + d * 3 + seed) % PAVE.length], TRIM, V(k[0].x, k[0].y - 50, k[0].z));
     }
   }
 }
