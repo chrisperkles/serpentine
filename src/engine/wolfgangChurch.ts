@@ -242,10 +242,13 @@ function front(s: LakeSite, ring: THREE.Vector2[], gmax: number, seed: number) {
     const pane = (l: number, r: number, y0: number, y1: number, off: number, col: THREE.Color) =>
       b.quad(at(l, off, y0), at(r, off, y0), at(r, off, y1), at(l, off, y1), col, TRIM, inside);
     // a stone plinth, and on the street below the house's own floor an ordinary wall: windows with shutters and geraniums
+    // one straight floor line from end to end: a level of its own for every bay gave a sawtooth plinth
+    const ground = (k: number) => heightAt(p.x + t.x * k + ox, p.y + t.z * k + oz);
+    const y0 = ground(0), y1 = ground(len), line = (k: number) => y0 + ((y1 - y0) * k) / len;
+    b.quad(at(0, 0.05, y0 - 1.5), at(len, 0.05, y1 - 1.5), at(len, 0.05, y1 + 0.7), at(0, 0.05, y0 + 0.7), PLINTH, TRIM, inside);
     for (let k = 0; k < bays; k++) {
-      const c = 0.3 + (k + 0.5) * bw, m = at(c, 0, 0);
-      const floor = heightAt(m.x + ox, m.z + oz);
-      pane(c - bw / 2, c + bw / 2, floor - 0.3, floor + 0.7, 0.05, PLINTH);
+      const c = 0.3 + (k + 0.5) * bw;
+      const floor = line(c);
       for (let y = floor + 1.15; y + 1.2 < gmax + 0.3; y += 2.8) {
         pane(c - 0.58, c + 0.58, y - 0.08, y + 1.28, 0.06, WHITE);
         pane(c - 0.48, c - 0.04, y, y + 1.2, 0.1, PANE);

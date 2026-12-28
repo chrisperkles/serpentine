@@ -111,5 +111,6 @@ Chase comparison at 16.20 km (morning). Independent visual review pending.
 
 **2026-12-28** · Showpiece look checked along the whole route: beams only in woods, day 303 foliage, garden trees, varied spruces, soft verge grass. Independent visual review pending. Then: parish church with spire, clock, lancets and buttresses, wayside chapels, awnings and shop windows on the
 square, shingle, reeds, jetties and moored boats along the lake. St. Gilgen's church has its onion dome but lies behind the
-rider on this route. Still weak: the end loop ground is the flat aerial photo, shop fronts look plain from close, no
-reflection of the near shore.
+rider on this route. The square then got setts with a kerb, benches, fountain, geraniums and people,
+and ordinary windows in place of the tall shop panes. Still weak: houses that would stand on the carriageway are missing,
+so parts of the square are very open; fountain and benches are sparse; no reflection of the near shore.
