@@ -54,7 +54,7 @@ the review itself:
 
 - `electron/`, `server/`, `relay/`, `public/sw.js`
 - `package.json`, `package-lock.json`, `vite.config.ts`, `electron-builder.yml`, `scripts/release-app.sh`
-- `.github/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`
+- `.github/`, `.claude/`, `site/`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`
 
 Merged is not released. Chris publishes new app versions, and the installed app updates itself from those.
 

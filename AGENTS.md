@@ -68,6 +68,7 @@ $env:SERPENTINE_DATA="$env:TEMP\serpentine-test"; npx vite --port 5299 --strictP
 - `public/`: baked data per route (`routes/`, `osm/`, `trees/`, `dem/`, `bridges/`, `scenes/`), models and textures.
 - `server/`: the local API. `electron/`: the Mac app ([docs/releasing.md](docs/releasing.md)). `relay/`: the group-ride
   server ([docs/multiplayer.md](docs/multiplayer.md)).
+- `site/`: the landing page, on its own ([site/README.md](site/README.md)). `scripts/stats.mjs` counts downloads once a day.
 - `scripts/`: bakes (`bake-*`), capture (`shots-set.mjs`, `match-shots.mjs`, `flyover.mjs`), probes, tests (`test-*`).
 - `docs/art/`: art direction, one brief per route, the scorecard. `docs/lessons.md`: what past fixes taught us.
   `research/<route>/`: fact sheets and reviews.

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+// @ts-expect-error plain JavaScript, as Vercel runs it
+import { dmgUrl } from '../site/api/download.js';
+// @ts-expect-error plain JavaScript, as Vercel runs it
+import { POST, signups } from '../site/api/notify.js';
+
+// 1. /download names the newest .dmg, and gives up on anything that isn't a release tag
+{
+  const base = 'https://github.com/chrisperkles/serpentine/releases';
+  assert.equal(dmgUrl(`${base}/tag/v1.2.0`), `${base}/download/v1.2.0/Serpentine-1.2.0.dmg`);
+  assert.equal(dmgUrl(base), null);
+  assert.equal(dmgUrl(null), null);
+}
+
+// 2. a sign-up is one file per device, the same one when somebody signs up twice
+{
+  const day = new Date('2026-12-28T12:00:00Z');
+  const two = signups({ email: ' Rider@Example.com ', devices: ['windows', 'ios', 'toaster'] }, day);
+  assert.deepEqual(two.map((f: { path: string }) => f.path.split('/').slice(0, 2)), [['signups', 'ios'], ['signups', 'windows']]);
+  assert.deepEqual(JSON.parse(two[0].data), { email: 'rider@example.com', date: '2026-12-28' });
+  assert.equal(signups({ email: 'rider@example.com', devices: ['ios'] }, day)[0].path, two[0].path);
+}
+
+// 3. nothing is kept from a request that isn't a sign-up
+{
+  for (const body of [null, {}, { email: 'rider@example.com', devices: [] }, { email: 'rider', devices: ['ios'] }, { email: 'a@b.c, d@e.fg', devices: ['ios'] }, { email: `${'a'.repeat(250)}@example.com`, devices: ['ios'] }]) {
+    assert.equal(signups(body), null);
+  }
+  const send = (body: string) => POST(new Request('http://localhost/api/notify', { method: 'POST', body }));
+  assert.equal((await send('no json')).status, 400);
+  assert.equal((await send(`{"email":"${'a'.repeat(3000)}"}`)).status, 400);
+  // a filled trap field: a friendly answer, and it never reaches the storage (which would fail here)
+  assert.equal((await send('{"email":"rider@example.com","devices":["ios"],"website":"x"}')).status, 200);
+}
+
+console.log('site: ok');
