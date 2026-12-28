@@ -1,6 +1,7 @@
 // Batch screenshots for visual QA, HUD hidden:
 //   node scripts/shots-set.mjs <prefix> "<at>:<cam>[:<time>]" ... [--route=gaisberg] [--wait=6000] [--hud]
 // Writes shots/<route>/<prefix>-<at>-<cam>[-<time>].png
+// Uses the installed Chrome; CHROME_PATH=<binary> takes another Chromium (cloud agents without Chrome).
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -15,9 +16,14 @@ const [prefix, ...specs] = args.filter((a) => !a.startsWith('--'));
 mkdirSync(`shots/${route}`, { recursive: true });
 
 const browser = await chromium.launch({
-  channel: 'chrome',
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
   headless: true,
-  args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
+  // Metal exists only on a Mac; Windows and Linux pick their own backend, software rendering without a GPU
+  args: [
+    ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader']),
+    '--enable-gpu',
+    '--ignore-gpu-blocklist',
+  ],
 });
 for (const spec of specs) {
   const [at, cam = 'chase', time = 'golden'] = spec.split(':');
