@@ -21,8 +21,6 @@ Press a button on the Ride to wake it, then connect it under Devices. Serpentine
 - **D-pad:** up and down change the trainer difficulty, left and right the camera.
 - **A, B, Y and Z:** start or ERG mode, pause, hide the display, skip an interval.
 
-## If Serpentine says the Ride is locked
+## Riding without the buttons
 
-Some Rides with firmware 1.3 or newer hide their buttons from other apps until they've been connected to the Zwift app, and that lasts for about a day. If you see this message, open the Zwift app, connect the Ride for about 30 seconds, press a button and quit Zwift. Then connect it in Serpentine again.
-
-The trainer isn't affected, so you can also just ride. Shift with the bracket keys on the Mac's keyboard, or let the trainer hold a fixed power for you, so you don't need gears at all.
+You can also shift with the bracket keys on the Mac's keyboard, or let the trainer hold a fixed power for you, so you don't need gears at all.
