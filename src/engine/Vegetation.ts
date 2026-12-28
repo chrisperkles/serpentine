@@ -19,7 +19,7 @@ import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
 import { heroRio, swayFronds } from './heroRio.ts';
 import { londonHeroModels, londonLeaves } from './heroLondon.ts';
-import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
+import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, SPRUCE_HABITS, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
 
@@ -224,7 +224,13 @@ export class Vegetation extends WorldGroup {
     ];
     const lists = new Map<string, Record<Kind, number[]>>();
     const tint = new THREE.Color();
+    const variety = !!o.biome?.spruceVariety && !!o.biome.heroTrees;
     const add = (kind: Kind, x: number, y: number, z: number, w: number, h: number, rot: number, c: THREE.Color) => {
+      if (variety && (kind === 'spruceF' || kind === 'spruceO')) {
+        // the two further habits live in the spare kinds; each tree also stands a little narrower or broader
+        if (hash2(x * 3.1, z * 2.7) < 0.45) kind = kind === 'spruceF' ? 'extraA' : 'extraB';
+        w *= 0.82 + 0.38 * hash2(x * 1.7, z * 4.3);
+      }
       const key = `${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`;
       let l = lists.get(key);
       if (!l) lists.set(key, (l = { spruceF: [], spruceO: [], beechF: [], beechO: [], extraA: [], extraB: [] }));
@@ -302,12 +308,19 @@ export class Vegetation extends WorldGroup {
           beechO: broadleafGeometry(9, 0.22, 1.2),
         };
     const near: Record<Kind, THREE.BufferGeometry> = { extraA: near4.beechF, extraB: near4.beechF, ...near4 };
+    const H = SPRUCE_HABITS;
+    if (variety) {
+      near.spruceF = heroSpruce(1, 0.36, false, H.slim);
+      near.spruceO = heroSpruce(5, 0.07, false, H.broad);
+      near.extraA = heroSpruce(31, 0.48, false, H.forked);
+      near.extraB = heroSpruce(43, 0.2, false, H.broken);
+    }
     // distant trees: impostor cards rendered from the near models (fallback: simple solids)
     if (biome.parkTrees && !biome.londonTrees && !show) {
       near.extraA = parkTreeGeometry('elm', 29, 1, true);
       near.extraB = parkTreeGeometry('plane', 41, 1, true);
     }
-    const six = biome.parkTrees || biome.rioTrees || biome.sydneyTrees || biome.banffTrees || biome.londonTrees;
+    const six = variety || biome.parkTrees || biome.rioTrees || biome.sydneyTrees || biome.banffTrees || biome.londonTrees;
     const cells = six ? 6 : 4;
     const far: Record<Kind, THREE.BufferGeometry> = o.renderer
       ? {
@@ -336,6 +349,12 @@ export class Vegetation extends WorldGroup {
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
       ]
       : null;
+    if (full && variety) {
+      for (const g of [...full[0], ...full[1]]) g.dispose();
+      full[0] = [heroSpruce(1, 0.36, true, H.slim), heroSpruce(21, 0.45, true, H.slim)];
+      full[1] = [heroSpruce(5, 0.07, true, H.broad), heroSpruce(25, 0.16, true, H.broad)];
+      full.push([heroSpruce(31, 0.48, true, H.forked)], [heroSpruce(43, 0.2, true, H.broken)]);
+    }
     if (full) {
       const all = [...lists.values()];
       this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : undefined, biome.banffTrees ? KINDS.slice(0, full.length).map((k) => near[k]) : undefined);
@@ -877,6 +896,7 @@ export class Vegetation extends WorldGroup {
         }
       }
     }
+    if (o.biome?.gardenTrees) this.gardenTrees(route, index, osm, o, blockers, add, day, tint);
     const onWater = o.biome?.londonTrees ? londonOnWater(osm) : null;
     for (let i = 0; i < osm.trees.length; i += 2) {
       const x = osm.trees[i];
@@ -890,6 +910,63 @@ export class Vegetation extends WorldGroup {
       broadleafTint(day, y, hash2(i, 7), tint);
       add('beechO', x, y - 0.3, z, h * 0.9, h, hash2(i, 5) * 6.283, tint);
     }
+  }
+
+  /** Apple, pear, walnut and lime beside the houses: none on a road, in the lake or against a wall. */
+  private gardenTrees(
+    route: Route, index: RouteIndex, osm: OsmWorld, o: VegetationOptions, blockers: Edges[],
+    add: (k: Kind, x: number, y: number, z: number, w: number, h: number, rot: number, c: THREE.Color) => void,
+    day: number, tint: THREE.Color,
+  ) {
+    const [bx0, bz0, bx1, bz1] = route.bounds;
+    const cell = 2, x0 = bx0 - o.corridor, z0 = bz0 - o.corridor;
+    const W = Math.ceil((bx1 - bx0 + 2 * o.corridor) / cell), H = Math.ceil((bz1 - bz0 + 2 * o.corridor) / cell);
+    const mask = new Uint8Array(W * H);
+    for (const f of blockers) fillPolygon(mask, W, H, x0, z0, cell, { ...f, kind: 1 });
+    for (const road of osm.roads) markRoad(mask, W, H, x0, z0, cell, road.pts, road.width / 2 + 1.5);
+    const free = (x: number, z: number) => {
+      const c = Math.floor((x - x0) / cell), r = Math.floor((z - z0) / cell);
+      return c >= 0 && r >= 0 && c < W && r < H && !mask[r * W + c];
+    };
+    osm.buildings.forEach(({ ring }, i) => {
+      const [ax, az, cx, cz] = ringBox(ring);
+      const mx = (ax + cx) / 2, mz = (az + cz) / 2, reach = Math.hypot(cx - ax, cz - az) / 2;
+      for (let k = 0; k < 3; k++) {
+        const a = hash2(i, k * 7 + 1) * 6.283, d = reach + 3.5 + hash2(i, k * 7 + 2) * 9;
+        const x = mx + Math.cos(a) * d, z = mz + Math.sin(a) * d;
+        if (hash2(i, k * 7 + 3) > 0.6) continue;
+        const near = index.nearest(x, z, o.corridor);
+        if (near.index < 0 || near.dist < o.roadHalfWidth + 5) continue;
+        // room for the crown, not only the trunk
+        if (![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([u, v]) => free(x + u, z + v))) continue;
+        const y = o.heightAt(x, z);
+        if (!Number.isFinite(y)) continue;
+        const h = 4.5 + hash2(i, k * 7 + 4) ** 2 * 8;
+        this.leafEdge(route, o, near.index, x, y, z, h);
+        broadleafTint(day, y, hash2(i, k * 7 + 5), tint);
+        add('beechO', x, y - 0.25, z, h * (0.75 + 0.35 * hash2(i, k * 7 + 6)), h, a * 3, tint);
+      }
+    });
+  }
+
+  /** Foot of the trunk nearest to (x, z) within r metres. */
+  trunkNear(x: number, z: number, r: number): THREE.Vector3 | null {
+    let best: THREE.Vector3 | null = null, d = r;
+    for (const b of this.buckets) {
+      if (Math.abs(b.cx - x) > BUCKET || Math.abs(b.cz - z) > BUCKET) continue;
+      for (const mesh of b.near) {
+        const a = mesh.instanceMatrix.array;
+        for (let i = 0; i < mesh.count; i++) {
+          const here = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z);
+          if (here < d) {
+            d = here;
+            // the instance is sunk a little into the ground
+            best = new THREE.Vector3(a[i * 16 + 12], a[i * 16 + 13] + 0.7, a[i * 16 + 14]);
+          }
+        }
+      }
+    }
+    return best;
   }
 
   /** Trees within r metres, normalised to 0..1 (1 ≈ closed forest). */

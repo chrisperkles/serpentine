@@ -21,6 +21,8 @@ export interface HeroGroundOptions {
   canopyAt: (x: number, z: number) => number;
   screeAt: (x: number, z: number) => number;
   atlas: THREE.Texture;
+  /** Bent, blunt blades on the tiles nearest the camera. */
+  soft?: boolean;
   /** Park lawn: mown short and even everywhere, no saplings. */
   lawn?: boolean;
   /** A village whose forecourts are blocked by their own mask: all other built-up ground is closed lawn. */
@@ -47,25 +49,33 @@ const noise = (x: number, z: number) => {
 };
 
 /** A clump of curved blades, 1 unit tall. `position.y` is also the height along the blade (shade at the foot). */
-function clumpGeometry(blades: number): THREE.BufferGeometry {
+export function clumpGeometry(blades: number, soft = false, broad = 1): THREE.BufferGeometry {
   const pos: number[] = [], idx: number[] = [], side: number[] = [];
   let s = 11;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < blades; k++) {
     const a = r() * 6.283, rr = 0.21 * Math.sqrt(r());
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-    const h = 0.55 + r() * 0.5, lean = 0.02 + r() * 0.1, la = r() * 6.283, w = 0.0048 + r() * 0.004;
+    const h = 0.55 + r() * 0.5, lean = soft ? 0.04 + r() * 0.13 : 0.02 + r() * 0.1, la = r() * 6.283;
+    const w = (soft ? 0.0034 + r() * 0.003 : 0.0048 + r() * 0.004) * broad;
+    // soft blades arch over and end blunt
+    const droop = soft ? 0.12 + r() * 0.38 : 0;
     const lx = Math.cos(la) * lean, lz = Math.sin(la) * lean;
     const px = -Math.sin(la), pz = Math.cos(la);
     const b = pos.length / 3;
-    for (const [t, ww] of [[0, 1], [0.55, 0.8], [1, 0]] as const) {
+    const rows: [number, number][] = soft ? [[0, 1], [0.45, 0.92], [0.78, 0.7], [1, 0.3]] : [[0, 1], [0.55, 0.8], [1, 0]];
+    for (const [t, ww] of rows) {
       const c = t * t;
       for (const q of ww ? [-1, 1] : [0]) {
-        pos.push(x + lx * c, h * t, z + lz * c);
+        pos.push(x + lx * c, h * (t - droop * t * t * t), z + lz * c);
         side.push(px * w * ww * q, pz * w * ww * q);
       }
     }
-    idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4);
+    for (let k2 = 0; k2 + 1 < rows.length; k2++) {
+      const i = b + k2 * 2;
+      idx.push(i, i + 1, i + 2);
+      if (rows[k2 + 1][1]) idx.push(i + 1, i + 3, i + 2);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -136,7 +146,7 @@ export function limestoneGeometry(seed: number): THREE.BufferGeometry {
 }
 
 /** Pale grey, stained dark along the cracks, mossy where it faces up. */
-export function limestoneMaterial(): THREE.Material {
+export function limestoneMaterial(weathered = false): THREE.Material {
   const mat = new THREE.MeshLambertMaterial();
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRockTex = terrainUniforms.uRockTex;
@@ -148,12 +158,12 @@ export function limestoneMaterial(): THREE.Material {
   w /= w.x + w.y + w.z;
   float a = texture2D(uRockTex, q.zy * 0.8).r * w.x + texture2D(uRockTex, q.xz * 0.8).r * w.y + texture2D(uRockTex, q.xy * 0.8).r * w.z;
   float b = texture2D(uRockTex, q.zy * 0.23).r * w.x + texture2D(uRockTex, q.xz * 0.23).r * w.y + texture2D(uRockTex, q.xy * 0.23).r * w.z;
-  vec3 c = mix(vec3(0.085, 0.085, 0.075), vec3(0.42, 0.42, 0.39), smoothstep(0.28, 0.66, a * 0.6 + b * 0.4));
-  float moss = smoothstep(0.35, 0.85, n.y + (b - 0.5) * 1.3);
+  vec3 c = mix(vec3(0.085, 0.085, 0.075), ${weathered ? 'vec3(0.25, 0.25, 0.23)' : 'vec3(0.42, 0.42, 0.39)'}, smoothstep(0.28, 0.66, a * 0.6 + b * 0.4));
+  float moss = smoothstep(${weathered ? '0.05, 0.7' : '0.35, 0.85'}, n.y + (b - 0.5) * 1.3);
   diffuseColor.rgb = mix(c, vec3(0.1, 0.135, 0.045) * (0.6 + 0.8 * a), moss * 0.75);
 }`);
   };
-  return patchMaterial(mat, { key: 'limestone' });
+  return patchMaterial(mat, { key: weathered ? 'limestone:old' : 'limestone' });
 }
 
 /** Lit with the ground's normal (from the instance's sheared axes) on both faces, so a slope of grass shades as a slope. */
@@ -197,6 +207,7 @@ export class HeroGround extends THREE.Group {
   private o: HeroGroundOptions;
   private tiles = new Map<string, Tile>();
   private blade = clumpGeometry(18);
+  private soft = clumpGeometry(23, true);
   private litter: THREE.BufferGeometry;
   private sapling = saplingGeometry(4);
   private bladeMat = groundLit(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), true);
@@ -214,6 +225,11 @@ export class HeroGround extends THREE.Group {
   }
 
   private phase = 0;
+
+  /** Grass clumps for others to hang over rocks: same blades, same light. */
+  get clump(): { geometry: THREE.BufferGeometry; material: THREE.Material } {
+    return { geometry: this.soft, material: this.bladeMat };
+  }
 
   update(cam: THREE.Vector3) {
     this.phase = (this.phase + 1) % 16;
@@ -248,6 +264,7 @@ export class HeroGround extends THREE.Group {
         const near = Math.max(0, d - TILE * 0.7);
         mesh.count = Math.ceil(full * Math.min(1, 1 / (1 + (near / reach) ** 1.7)));
         mesh.visible = near < REACH && mesh.count > 0;
+        if (this.o.soft && mesh.material === this.bladeMat) mesh.geometry = near < 7 ? this.soft : this.blade;
       }
     }
   }
@@ -358,6 +375,6 @@ export class HeroGround extends THREE.Group {
   dispose() {
     for (const t of this.tiles.values()) for (const { mesh } of t.meshes) mesh.dispose();
     this.tiles.clear();
-    for (const d of [this.blade, this.litter, this.sapling, this.bladeMat, this.litterMat, this.saplingMat]) d.dispose();
+    for (const d of [this.blade, this.soft, this.litter, this.sapling, this.bladeMat, this.litterMat, this.saplingMat]) d.dispose();
   }
 }

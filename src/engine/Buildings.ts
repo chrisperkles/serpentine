@@ -5,6 +5,7 @@
 // the shader from a per-vertex surface id.
 
 import * as THREE from 'three';
+import { addLakeBuilding } from './wolfgangChurch.ts';
 import type { Building, OsmWorld } from '../geo/osm.ts';
 import type { RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
@@ -2528,7 +2529,7 @@ export class Buildings extends WorldGroup {
         g = { builder: new Builder(), ox: Math.floor(x / BUCKET) * BUCKET, oz: Math.floor(z / BUCKET) * BUCKET };
         groups.set(key, g);
       }
-      addBuilding(bld, g.builder, heightAt, i + 1, g.ox, g.oz, style);
+      if (!(biome.lakeChurches && addLakeBuilding(bld, { b: g.builder, heightAt, ox: g.ox, oz: g.oz, index, paved: biome.paved ?? [] }, i))) addBuilding(bld, g.builder, heightAt, i + 1, g.ox, g.oz, style);
       this.centres.push(x, z);
       this.count++;
     });

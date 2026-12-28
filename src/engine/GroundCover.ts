@@ -10,6 +10,7 @@ import { broadleafGeometry, preserveCoverage, REGIONS, treeAtlas } from './treeM
 import { loadModel } from './Landmarks.ts';
 import { ALPINE, type Biome } from './biome.ts';
 import { HeroGround, limestoneGeometry, limestoneMaterial, type HeroGroundOptions } from './heroGround.ts';
+import { Outcrops } from './outcrops.ts';
 import { Plantings, type Fields } from './Plantings.ts';
 import { STREET_LEDGE } from './Road.ts';
 import { PAVING_GLSL } from './groundTextures.ts';
@@ -211,6 +212,8 @@ export interface GroundCoverOptions {
   canopyAt?: (x: number, z: number) => number;
   /** OSM scree / bare rock 0..1 at a point: no grass there, only the odd boulder. */
   screeAt?: (x: number, z: number) => number;
+  /** Foot of a tree trunk within r metres (roots over the outcrops). */
+  trunkAt?: (x: number, z: number, r: number) => THREE.Vector3 | null;
   /** Paved forecourt around a village house, 0..1. */
   yardAt?: (x: number, z: number) => number;
   biome?: Biome;
@@ -277,6 +280,7 @@ export class GroundCover extends THREE.Group {
   private pathGrid = new Map<number, number[]>();
   private hero: HeroGround | null = null;
   private slab: THREE.BufferGeometry | null = null;
+  private outcrops: Outcrops | null = null;
   private slabMat: THREE.Material | null = null;
 
   constructor(o: GroundCoverOptions) {
@@ -525,6 +529,11 @@ export class GroundCover extends THREE.Group {
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
         if (o.isWater?.(x, z) || onPath?.(x, z) || o.paved?.(x, z) || onFoot(x, z) || ((o.yardAt?.(x, z) ?? 0) > 0.5 && yardFlat(x, z))) return true;
+        const paved = this.biome.paved;
+        if (paved) {
+          const n = o.index.nearest(x, z, o.halfWidth + 25);
+          if (n.index >= 0 && paved.some(([a, b]) => n.f * o.route.step >= a && n.f * o.route.step <= b)) return true;
+        }
         // the townsite's pavements carry no blades (banffTown.ts)
         if (this.biome.townGround && o.coverAt?.(x, z) === 2) return true;
         // a city's blades grow on park lawns only: never on the pavement, a footpath, a square or a yard
@@ -545,6 +554,7 @@ export class GroundCover extends THREE.Group {
       screeAt: (x, z) => o.screeAt?.(x, z) ?? 0,
       atlas: treeAtlas(this.biome.atlas),
       lawn: !!this.biome.lawn,
+      soft: !!this.biome.softGrass,
       builtLawn: !!this.biome.villageStreets,
       grass: this.biome.heroGrass,
     }, Math.min(1, o.density ?? 1) * (this.biome.heroGrass?.density ?? 1));
@@ -589,6 +599,15 @@ export class GroundCover extends THREE.Group {
       }
     }
     if (best >= 0) this.build(best);
+    this.drop(keep);
+  }
+
+  /** Build the chunks again, once the trees they look for are planted. */
+  replant() {
+    this.drop(new Set());
+  }
+
+  private drop(keep: Set<number>) {
     for (const [c, chunk] of this.chunks) {
       if (!keep.has(c)) {
         for (const m of chunk.meshes) {
@@ -813,7 +832,7 @@ export class GroundCover extends THREE.Group {
       for (let i = i0; i < i1; i += Math.max(1, Math.round(1.2 / route.step))) {
         const s = i * route.step, h = route.heading[i];
         for (const side of [-1, 1]) {
-          if (Math.sin(s * 0.043 + side * 1.9) + Math.sin(s * 0.0171 + side) < 1.05) continue;
+          if (B.outcrops || Math.sin(s * 0.043 + side * 1.9) + Math.sin(s * 0.0171 + side) < 1.05) continue;
           for (let k = 0; k < 3; k++) {
             const d = halfWidth + 1.9 + r() ** 1.5 * 6;
             const x = route.x[i] + Math.cos(h) * d * side + (r() - 0.5) * 1.2, z = route.z[i] + Math.sin(h) * d * side + (r() - 0.5) * 1.2;
@@ -821,7 +840,8 @@ export class GroundCover extends THREE.Group {
             if ((near.index >= 0 && near.dist < halfWidth + 1.7) || this.onOtherRoad(x, z)) continue;
             const y = groundHeight(x, z);
             const slope = Math.hypot(groundHeight(x + 1, z) - y, groundHeight(x, z + 1) - y);
-            if (!(slope > 0.42)) continue;
+            // no boulders in village gardens
+            if (!(slope > 0.42) || this.o.coverAt?.(x, z) === 2) continue;
             const size = 0.35 + r() * r() * 1.05;
             slabs.push(x, y - size * 0.25, z, size, r() * 6.28, 0);
           }
@@ -829,6 +849,15 @@ export class GroundCover extends THREE.Group {
       }
     }
     const meshes: THREE.InstancedMesh[] = [];
+    // loose blocks hang in the air on the steep banks where the ledges stand
+    if (B.outcrops) rocks.length = stones.length = 0;
+    if (B.heroGround && B.outcrops && this.hero) {
+      this.outcrops ??= new Outcrops();
+      for (const mesh of this.outcrops.build(i0, i1, { route, index, halfWidth, groundHeight, blocked: (x, z) => this.onOtherRoad(x, z), clump: this.hero.clump, trunk: this.o.trunkAt })) {
+        this.add(mesh);
+        meshes.push(mesh);
+      }
+    }
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -1032,6 +1061,7 @@ export class GroundCover extends THREE.Group {
     this.chunks.clear();
     this.plantings?.dispose();
     this.hero?.dispose();
+    this.outcrops?.dispose();
     this.slab?.dispose();
     this.slabMat?.dispose();
     this.pathMat?.dispose();

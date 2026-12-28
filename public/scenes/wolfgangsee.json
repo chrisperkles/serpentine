@@ -1,4 +1,4 @@
 {
-  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 290},
+  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 303, "gardenTrees": true, "spruceVariety": true, "softGrass": true, "cleanTurf": true, "paved": [[17980, 18220]], "lakeChurches": true, "beams": 0.4, "lakeShore": [2000, 12300, 16590, 18010]},
   "biomeTweaks": { "lawnTint": [0.96, 1.09, 1.08] }
 }

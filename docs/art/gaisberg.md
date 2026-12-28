@@ -128,6 +128,7 @@ From `research/gaisberg/qa-sweep.md` (2026-10-11). Each needs re-checking in the
 | 2026-10-11 | "can we get for gaisberg like 5-10 min easy lead in route?" | Warm up before the climb starts | Done: 2.9 km from Gnigl on the B158, easy resistance, about 7–10 min |
 | 2026-10-11 | Get rid of the big gradient sign; numbers bigger and grouped; show VAM | It's annoying to see all the time, and the laptop is 2 m away so the small numbers can't be read | Done: sign removed, HUD in three groups sized for 2 m, VAM (30 s) in the climb group (all routes) |
 | 2026-12-27 | Two bug-fix before/afters were "only minor, what can be improved more?" | He wants a jump you see at once | Showpiece kilometre around km 6 built on branch `showpiece-gaisberg`, waiting for his verdict |
+| 2026-12-28 | "after looks amazing" (the showpiece kilometre) | The jump was visible at once | Kept; ledges reworked into fewer, stronger outcrops afterwards (branch `sp-wolf`) |
 
 ## Status
 
@@ -155,3 +156,7 @@ cumulus, grass blades to the asphalt, fallen leaves, saplings and limestone outc
 the whole route; foliage is fixed to 24 October. `?showpiece=0` shows the route without it.
 Review 2026-12-27 (`research/gaisberg/review-2026-12-27.md`): REJECT, mean 3.57, no blockers. Place is 3 (needs 4): limestone
 slabs with roots at the road are missing; verge blades still read spiky up close; spruce shapes repeat.
+
+**2026-12-28** (branch `sp-wolf`, not merged). Review points: limestone as bedded ledges gathered in a few outcrops, grey with
+moss, turf at the foot and on the steepest cuts, roots only under a standing tree; four spruce habits; softer grass beside
+the camera. Still weak: slabs stacked at 6.22 km read a little like a wall, a thin pale streak remains on that bank.

@@ -70,15 +70,37 @@ export function spray(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, len: nu
   }
 }
 
+/** How one spruce differs from the common cone. */
+export interface SpruceHabit {
+  width: number;
+  /** Below 0.82 the crown stays full up high, above it runs to a spike. */
+  taper: number;
+  /** Chance of a missing bough, and of a bald window on one side. */
+  gap: number;
+  /** Trunk out of plumb, in tree heights. */
+  lean: number;
+  top: 'single' | 'double' | 'broken';
+}
+
+export const SPRUCE_HABITS = {
+  slim: { width: 0.72, taper: 0.66, gap: 0.04, lean: 0.008, top: 'single' },
+  broad: { width: 1.2, taper: 1.0, gap: 0.08, lean: -0.014, top: 'single' },
+  forked: { width: 0.85, taper: 0.7, gap: 0.16, lean: 0.03, top: 'double' },
+  broken: { width: 1.08, taper: 0.5, gap: 0.24, lean: -0.026, top: 'broken' },
+} satisfies Record<string, SpruceHabit>;
+
 /** Norway spruce: whorls of boughs that droop and lift again at the tip, twigs hanging from them like combs. */
-export function heroSpruce(seed: number, crownBase: number, full: boolean): THREE.BufferGeometry {
+export function heroSpruce(seed: number, crownBase: number, full: boolean, habit?: SpruceHabit): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed);
   const lean = V((r() - 0.5) * 0.012, 0, (r() - 0.5) * 0.012);
-  const at = (t: number) => V(lean.x * Math.sin(t * 5), t, lean.z * Math.sin(t * 4 + 1));
+  const at = (t: number) => V(lean.x * Math.sin(t * 5) + (habit?.lean ?? 0) * t * t, t, lean.z * Math.sin(t * 4 + 1));
   const rings = full ? 13 : 5;
+  // the trunk ends early where the top broke off or forks
+  const stem = habit?.top === 'broken' ? 0.85 : habit?.top === 'double' ? 0.76 : 0.985;
+  const window = { a: (seed * 2.4) % 6.283, y: 0.25 + ((seed * 0.37) % 0.4) };
   const pts: THREE.Vector3[] = [], rad: number[] = [];
   for (let i = 0; i <= rings; i++) {
-    const t = i === 0 ? -0.03 : (i / rings) ** 1.15 * 0.985;
+    const t = i === 0 ? -0.03 : (i / rings) ** 1.15 * stem;
     pts.push(at(t));
     rad.push(0.0125 * (1 - Math.max(t, 0)) ** 0.85 + 0.0012);
   }
@@ -96,12 +118,14 @@ export function heroSpruce(seed: number, crownBase: number, full: boolean): THRE
     const rel = (k + r() * 0.5) / whorls;
     const y = crownBase + rel * (0.965 - crownBase);
     // narrow cone, widest a little above the crown base, ragged outline
-    const R = 0.235 * Math.pow(1 - rel, 0.82) * (0.72 + 0.28 * Math.min(1, rel * 7)) + 0.012;
+    if (habit && habit.top !== 'single' && y > stem - 0.01) continue;
+    const R = 0.235 * (habit?.width ?? 1) * Math.pow(1 - rel, habit?.taper ?? 0.82) * (0.72 + 0.28 * Math.min(1, rel * 7)) + 0.012;
     const count = full ? (rel < 0.75 ? 6 : 5) : rel < 0.6 ? 6 : 5;
     const twist = r() * 6.283;
     for (let j = 0; j < count; j++) {
       if (r() < 0.05) continue;
       const a = twist + (j / count) * 6.283 + (r() - 0.5) * 0.5;
+      if (habit && (r() < habit.gap || (habit.gap > 0.1 && Math.abs(rel - window.y) < 0.12 && Math.cos(a - window.a) > 0.35))) continue;
       const out = V(Math.cos(a), 0, Math.sin(a));
       const len = R * (0.68 + r() * 0.5);
       const drop = 0.18 + 0.42 * (1 - rel) + r() * 0.12;
@@ -134,6 +158,30 @@ export function heroSpruce(seed: number, crownBase: number, full: boolean): THRE
       const d = B(1).sub(B(0.8)).normalize();
       spray(b, B(0.72), d, Math.max(size, len * 0.36), Math.max(size, len * 0.36) * 0.5, (r() - 0.5) * 0.4, 0, REGIONS.branch, nrm(1), ao(0.8), 1, 2, 0.35);
     }
+  }
+  if (habit?.top === 'broken') {
+    // snapped stem: a pale splintered stub with a few shards
+    for (let j = 0; j < 4; j++) {
+      const a = j * 1.9 + seed;
+      b.limb(at(stem - 0.02), at(stem).add(V(Math.cos(a) * 0.006, 0.025 + 0.022 * r(), Math.sin(a) * 0.006)), 0.0038, 0.0005, 4, REGIONS.barkLight, 1.0, 1.2);
+    }
+    return b.build();
+  }
+  if (habit?.top === 'double') {
+    for (const s of [-1, 1]) {
+      const from = at(stem - 0.03), tip = from.clone().add(V(s * 0.055, s < 0 ? 0.27 : 0.21, s * 0.02));
+      b.limb(from, tip, 0.0045, 0.001, full ? 5 : 3, REGIONS.barkDark, 0.5, 0.6);
+      const tiers = full ? 9 : 4;
+      for (let k = 0; k < tiers; k++) {
+        const t = (k + 0.5) / tiers, p = from.clone().lerp(tip, t), R = 0.075 * (1 - t) + 0.018;
+        for (let j = 0; j < 4; j++) {
+          const a = j * 1.571 + k * 0.9 + r() * 0.5;
+          spray(b, p, V(Math.cos(a), -0.3, Math.sin(a)).normalize(), R, R * 0.55, (r() - 0.5) * 0.8, 0.15, REGIONS.branch, V(Math.cos(a) * 0.6, 0.7, Math.sin(a) * 0.6).normalize(), 0.65, 0.95, 1, 0.4);
+        }
+      }
+      for (let j = 0; j < 2; j++) spray(b, tip.clone().add(V(0, -0.03, 0)), V(Math.cos(j * 2.1) * 0.14, 1, Math.sin(j * 2.1) * 0.14).normalize(), 0.055, 0.018, j, 0, REGIONS.branch, V(0, 1, 0), 0.8, 1, 1);
+    }
+    return b.build();
   }
   // leader
   for (let j = 0; j < 3; j++) spray(b, V(0, 0.93, 0), V(Math.cos(j * 2.1) * 0.16, 1, Math.sin(j * 2.1) * 0.16).normalize(), 0.065, 0.02, j, 0, REGIONS.branch, V(0, 1, 0), 0.8, 1, 1);

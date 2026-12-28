@@ -27,6 +27,8 @@ import { TerrainShadow } from './TerrainShadow.ts';
 import { buildHoodoos, HOODOO_IN } from './banffRock.ts';
 import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask, terrainUniforms } from './terrainMaterial.ts';
 import { Vegetation } from './Vegetation.ts';
+import { LakeShore } from './lakeShore.ts';
+import { Square } from './wolfgangSquare.ts';
 import { GroundCover } from './GroundCover.ts';
 import { CloudDome } from './CloudDome.ts';
 import { SunShaftsPass } from './sunShafts.ts';
@@ -63,6 +65,8 @@ interface World {
   trees: Vegetation | null;
   buildings: Buildings | null;
   cover: GroundCover | null;
+  shore?: LakeShore;
+  square?: Square;
   rider: Rider;
   ghost: Rider;
   halfWidth: number;
@@ -515,6 +519,11 @@ export class Engine {
       if (leafEdges) road.setLeafEdges(leafEdges);
       world.trees = trees;
       this.scene.add(trees);
+      if (biome.outcrops) world.cover?.replant();
+      if (biome.lakeChurches && biome.paved) {
+        world.square = new Square({ index, heightAt, water: (x, z) => this.coverAt(x, z) === 3, buildings: osm.buildings, paved: biome.paved });
+        this.scene.add(world.square);
+      }
       void world.props
         .build(
           route, index, osm, (x, z) => terrain.groundHeight(x, z), halfWidth, biome,
@@ -591,10 +600,15 @@ export class Engine {
       coverAt: (x, z) => this.coverAt(x, z),
       canopyAt: (x, z) => this.canopyAt(x, z),
       screeAt: (x, z) => this.screeAt(x, z),
+      trunkAt: (x, z, r) => world.trees?.trunkNear(x, z, r) ?? null,
       yardAt: (x, z) => this.yardAt(x, z),
     });
     world.cover = cover;
     this.scene.add(cover);
+    if (this.biome.lakeShore && !world.shore) {
+      world.shore = new LakeShore({ index: world.index, halfWidth: world.halfWidth, groundHeight: (x, z) => world.terrain.groundHeight(x, z), water: (x, z) => this.coverAt(x, z) === 3, moorings: this.biome.lakeShore });
+      this.scene.add(world.shore);
+    }
   }
 
   /** Land mask over the corridor: R water, G meadow/grass, B built-up (terrain shading + ground cover). */
@@ -875,6 +889,14 @@ export class Engine {
     clearTunnels();
     // everything else the ride built; models, atlases and textures cached for the session stay (dispose.ts)
     for (const g of [w.road, w.trees, w.buildings, w.roadside, w.signs, w.props, w.life, w.tunnels, w.bridges, w.landmarks]) g?.dispose();
+    if (w.shore) {
+      this.scene.remove(w.shore);
+      w.shore.dispose();
+    }
+    if (w.square) {
+      this.scene.remove(w.square);
+      w.square.dispose();
+    }
     if (w.marks) {
       this.scene.remove(w.marks);
       w.marks.dispose();

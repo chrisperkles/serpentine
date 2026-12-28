@@ -83,6 +83,20 @@ export interface Biome {
   // The showpiece look, in three parts; a route switches them on in its scene file's "showpiece" block.
   /** Tree shadows out to 170 m, sunbeams through them, volumetric clouds (Engine.sunFar, sunShafts.ts, CloudDome.ts). */
   film?: boolean;
+  /** Fruit and shade trees in the gardens around mapped houses, where OSM forests leave the villages bare. */
+  gardenTrees?: boolean;
+  /** Churches and chapels built in detail, awnings and setts on the square (wolfgangChurch.ts). */
+  lakeChurches?: boolean;
+  /** Shingle, reeds, jetties and moored boats on the waterline near the road (lakeShore.ts); route metres with more boats. */
+  lakeShore?: number[];
+  /** Four spruce habits (slender, broad, double-topped, broken) instead of one cone. */
+  spruceVariety?: boolean;
+  /** Bedded limestone ledges with roots over them in steep cut banks, instead of scattered blocks. */
+  outcrops?: boolean;
+  /** Bent, blunt, finer blades right beside the camera. */
+  softGrass?: boolean;
+  /** Stretches of the route (metres) through paved squares: no blades of grass beside the road. */
+  paved?: [number, number][];
   /** Share of the sunbeams' mist strength (open sea and bright stone wash out at 1). */
   filmMist?: number;
   /** Strength of the film look's sunbeam mist (default 1): open city streets and rivers whited out towards the sun. */
