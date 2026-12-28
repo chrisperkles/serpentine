@@ -540,7 +540,7 @@ export class GroundCover extends THREE.Group {
       },
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
-        if (o.isWater?.(x, z) || onPath?.(x, z) || o.paved?.(x, z) || onFoot(x, z) || ((o.yardAt?.(x, z) ?? 0) > 0.5 && yardFlat(x, z))) return true;
+        if (o.isWater?.(x, z) || onPath?.(x, z) || o.paved?.(x, z) || onFoot(x, z) || ((o.yardAt?.(x, z) ?? 0) > 0.62 && yardFlat(x, z))) return true;
         const paved = this.biome.paved;
         if (paved) {
           const n = o.index.nearest(x, z, o.halfWidth + 25);
