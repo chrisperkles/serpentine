@@ -289,7 +289,7 @@ export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THR
       // right-hand traffic: each kerb's cars face their own direction, the road on their left
       const m4 = new THREE.Matrix4().makeRotationY(Math.atan2(-tx * side, -tz * side)).setPosition(x, route.ele[i] + 0.02, z);
       // every slot gets its asphalt, so the parking lane runs unbroken past the empty ones
-      const bay = parkingBay(-1, 3, 1.2, 6.6).geometry;
+      const bay = parkingBay(-1, 3, 1.2, gap * route.step + 0.1).geometry;
       b.near.push(bay.clone().applyMatrix4(m4));
       b.far.push(bay.clone().applyMatrix4(m4));
       if (r() < 0.3) continue;
