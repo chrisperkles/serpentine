@@ -1,6 +1,7 @@
 // The Marktplatz in St. Wolfgang (biome.lakeChurches, over the biome.paved stretches): setts wall to wall, a fountain,
 // benches, geranium tubs and people standing about. Where each thing stands is an estimate.
 
+import { PAVING_GLSL } from './groundTextures.ts';
 import { reachesRoad } from './Buildings.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -21,9 +22,34 @@ export interface SquareSite {
   paved: [number, number][];
 }
 
-const CELL = 1.1, REACH = 17, ROAD = 3.4;
-// quiet tones: a stronger spread read as a chequerboard
-const TONES = [0x918b81, 0x8b857b, 0x969086, 0x8e887d].map((h) => new THREE.Color(h));
+const CELL = 1.1, REACH = 17;
+const SETT = new THREE.Color(0x918a7f), KERB = 0xbdb8ac;
+
+/** Setts drawn in the shader: courses of small stones with sanded joints, grey here and buff there. */
+function settMaterial() {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vSett;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSett = (modelMatrix * vec4(position, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vSett;\n${PAVING_GLSL}`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  float pix = gPix(vSett);
+  vec2 id;
+  float joint = gJoint(vSett, vec2(0.26, 0.18), 0.028, pix, id);
+  float fine = 1.0 - smoothstep(0.04, 0.16, pix);
+  diffuseColor.rgb *= mix(1.0, 0.72 + 0.56 * gHash(id), fine);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.1, 1.02, 0.9), gHash(floor(vSett / 2.3 + gHash(id) * 0.4)) * 0.7);
+  diffuseColor.rgb *= 1.0 - 0.55 * joint;
+}`,
+      );
+  };
+  return patchMaterial(mat, { key: 'square' });
+}
 
 function inside(ring: Float32Array, x: number, z: number): boolean {
   let hit = false;
@@ -73,7 +99,11 @@ function tub() {
 
 export class Square extends THREE.Group {
   private site: SquareSite;
-  private cells: { x: number; z: number; tone: number }[] = [];
+  private cells: { x: number; z: number }[] = [];
+  /** the edge along the road: quads that follow it, so the paving ends in a line and not in cell corners */
+  private edge: [number, number][][] = [];
+  private kerb: [number, number][][] = [];
+  private kerbs = new THREE.BufferGeometry();
   private standing: { o: THREE.Object3D; lift: number }[] = [];
   private samples: [number, number][] = [];
   private drapedOn: (object | null)[] = [];
@@ -92,6 +122,7 @@ export class Square extends THREE.Group {
     const t = paved.some(([, b]) => b >= (route.n - 1) * route.step - 5) ? route.turnEnd : null;
     if (t) for (let i = 0; i < t.loopN; i++) line.push([t.x[i], t.z[i]]);
     if (!line.length) return;
+    const inner = site.clear - 0.35;
     const near = (x: number, z: number) => index.nearest(x, z, REACH + 4);
     // boxes first: the crossing test alone claimed long strips of open ground as built over
     // Buildings.ts leaves out houses whose footprint reaches the asphalt: that ground is open, so pave it
@@ -102,7 +133,7 @@ export class Square extends THREE.Group {
     const built = (x: number, z: number) => houses.some((h) => x >= h.x0 && x <= h.x1 && z >= h.z0 && z <= h.z1 && inside(h.ring, x, z));
     const onSquare = (x: number, z: number) => {
       const n = near(x, z);
-      return n.index >= 0 && n.dist > ROAD && n.dist < REACH && (n.turn || within(n.f * route.step)) && !water(x, z) && !built(x, z);
+      return n.index >= 0 && n.dist > inner + 0.8 && n.dist < REACH && (n.turn || within(n.f * route.step)) && !water(x, z) && !built(x, z);
     };
 
     const xs = line.map((p) => p[0]), zs = line.map((p) => p[1]);
@@ -112,16 +143,38 @@ export class Square extends THREE.Group {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = x0 + i * CELL, z = z0 + j * CELL;
       if (!onSquare(x + CELL / 2, z + CELL / 2)) continue;
-      // rows of setts, offset in bond
-      this.cells.push({ x, z, tone: (i * 7 + j * 13 + ((i * j) % 5)) % TONES.length });
+      this.cells.push({ x, z });
       free.push([x + CELL / 2, z + CELL / 2]);
     }
     for (let i = 0; i < line.length; i += 12) this.samples.push(line[i]);
-    const mat = patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'square' });
-    const floor = new THREE.Mesh(this.setts, mat);
-    floor.receiveShadow = true;
-    floor.frustumCulled = false;
-    this.add(floor);
+    // a point beside the road at `d` metres, or null where that is road, water or a house
+    const beside = (i: number, side: number, d: number): [number, number] | null => {
+      const a = line[Math.max(0, i - 1)], c = line[Math.min(line.length - 1, i + 1)], len = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+      const x = line[i][0] - ((c[1] - a[1]) / len) * d * side, z = line[i][1] + ((c[0] - a[0]) / len) * d * side;
+      return near(x, z).dist > inner - 0.2 && !water(x, z) && !built(x, z) ? [x, z] : null;
+    };
+    for (let i = 0; i + 1 < line.length; i++) {
+      if (Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]) > 6) continue;
+      for (const side of [-1, 1]) {
+        const strip = (lo: number, hi: number, into: [number, number][][]) => {
+          const q = [beside(i, side, lo), beside(i, side, hi), beside(i + 1, side, hi), beside(i + 1, side, lo)];
+          if (!q.every((p) => p)) return false;
+          // wound so that the face looks up on either side of the road
+          into.push((side > 0 ? q : q.reverse()) as [number, number][]);
+          return true;
+        };
+        // narrower where a house stands close
+        for (let w = 1.6; w > 0.3 && !strip(inner, inner + w, this.edge); w -= 0.15);
+        strip(inner, inner + 0.2, this.kerb);
+      }
+    }
+    const mat = patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'squareProps' });
+    for (const [geo, m] of [[this.setts, settMaterial()], [this.kerbs, mat]] as const) {
+      const floor = new THREE.Mesh(geo, m);
+      floor.receiveShadow = true;
+      floor.frustumCulled = false;
+      this.add(floor);
+    }
 
     let seed = 11;
     const r = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
@@ -195,16 +248,22 @@ export class Square extends THREE.Group {
       }
       return h;
     };
+    const lay = (geo: THREE.BufferGeometry, quads: [number, number][][], lift: number, c: THREE.Color, pos: number[] = [], col: number[] = []) => {
+      for (const quad of quads) {
+        const q = quad.map(([a, b]) => [a, height(a, b) + lift, b]);
+        if (q.some((p) => !Number.isFinite(p[1]))) continue;
+        for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...q[k]); col.push(c.r, c.g, c.b); }
+      }
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.computeVertexNormals();
+    };
     const pos: number[] = [], col: number[] = [];
-    for (const { x, z, tone } of this.cells) {
-      const q = [[x, z], [x, z + CELL], [x + CELL, z + CELL], [x + CELL, z]].map(([a, b]) => [a, height(a, b) + 0.07, b]);
-      if (q.some((p) => !Number.isFinite(p[1]))) continue;
-      const c = TONES[tone];
-      for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...q[k]); col.push(c.r, c.g, c.b); }
-    }
-    this.setts.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    this.setts.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    this.setts.computeVertexNormals();
+    const cells = this.cells.map(({ x, z }): [number, number][] => [[x, z], [x, z + CELL], [x + CELL, z + CELL], [x + CELL, z]]);
+    // the edge strip lies a finger above the cells it overlaps
+    lay(this.setts, cells, 0.13, SETT, pos, col);
+    lay(this.setts, this.edge, 0.15, SETT, pos, col);
+    lay(this.kerbs, this.kerb, 0.19, new THREE.Color(KERB));
     for (const { o, lift } of this.standing) {
       const h = height(o.position.x, o.position.z);
       o.visible = Number.isFinite(h);

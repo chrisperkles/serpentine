@@ -22,3 +22,10 @@
   rest. Turf must be spaced by distance along the surface (a 65 degree face is over twice its plan length), ignore paths
   there, and stand nearly upright so it hides the face.
 - **Turf that looked like broad leaves.** The grass shader already widens blades with distance; do not widen the geometry too.
+- **The square had holes.** Its paving skipped every mapped footprint, but `Buildings.ts` leaves out houses that reach the
+  carriageway. Use the same test (`reachesRoad`) before keeping anything off a footprint.
+- **Untextured setts read as grey sheets.** Cells of different greys are not paving: draw the stones and joints in the
+  shader, and end the paving with a strip and kerb that follow the road, not with square cells.
+- **Ground laid before the fine terrain arrived sank into it.** Re-drape on the drawn mesh when its tiles change.
+- **A plinth with a level per bay is a sawtooth.** One sloped line from end to end of the wall.
+
