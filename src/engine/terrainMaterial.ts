@@ -64,6 +64,10 @@ export const terrainUniforms = {
   uTurf: { value: 0 },
   /** biome.villageStreets: forecourts of asphalt, gravel and paving where the surface mask's blue channel is set. */
   uYards: { value: 0 },
+  uSward: { value: 0 },
+  uTufted: { value: 0 },
+  uVergeA: { value: new THREE.Vector3(0.13, 0.18, 0.08) },
+  uVergeB: { value: new THREE.Vector3(0.13, 0.18, 0.08) },
   /** Height bands: lowland (vegetated banks) fades out over x..y, snow fades in over z..w (Alpine 1450,1900,1500,1950). */
   uBands: { value: new THREE.Vector4(1450, 1900, 1500, 1950) },
   /** Rockies (biome.rockies): layered limestone walls, scree, conifer slopes, glacial lakes. */
@@ -125,6 +129,12 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uCalm.value = b.heroGround ? 1 : 0;
   terrainUniforms.uTurf.value = b.cleanTurf ? 1 : 0;
   terrainUniforms.uYards.value = b.villageStreets && !city ? 1 : 0;
+  terrainUniforms.uTufted.value = b.heroGround ? 1 : 0;
+  const tones = b.heroGround ? b.heroGrass : undefined;
+  terrainUniforms.uVergeA.value.set(...(tones?.green ?? [0.13, 0.18, 0.08])).multiplyScalar(tones ? 0.85 : 1);
+  terrainUniforms.uVergeB.value.set(...(tones?.straw ?? [0.13, 0.18, 0.08])).multiplyScalar(tones ? 0.85 : 1);
+  // the showpiece's blades outside towns: their ground is one opaque sward (see sward below)
+  terrainUniforms.uSward.value = b.heroGround && !city && !b.lawn && !b.streets && !b.londonTrees ? 1 : 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
   terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets || b.townGround ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney
@@ -224,6 +234,10 @@ uniform float uVillage;
 uniform float uCalm;
 uniform float uTurf;
 uniform float uYards;
+uniform float uSward;
+uniform float uTufted;
+uniform vec3 uVergeA;
+uniform vec3 uVergeB;
 uniform vec4 uBands;
 uniform float uRockies;
 uniform vec4 uTill;
@@ -364,7 +378,17 @@ float tBump = 0.0;
   float turf = uTurf * (1.0 - smoothstep(0.3, 0.8, land.b) * (1.0 - uYards)) * (1.0 - scree) * (1.0 - steep) * (1.0 - canopy) * (1.0 - wSnow) * (1.0 - smoothstep(90.0, 260.0, camD));
   turf *= 1.0 - smoothstep(uBands.z - 100.0, uBands.w, vAtmoWorld.y) * wRock;
   float tb = clamp(bl, 0.1, 0.17 + 0.07 * straw);
-  base = mix(base, mix(tb * vec3(0.8, 1.06, 0.5), tb * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint, turf * max(max(wGrass, verge), uYards * land.b) * 0.92);
+  // showpiece ground: never part grass tone, part photo (grey verge and road pixels showed through as soft, milky
+  // blotches). A pixel is sward or it is not, with an edge one pixel wide, and the blades stand over that edge
+  float swardX = max(max(verge, meadow), max(wGrass, uYards * land.b));
+  float swardAA = fwidth(swardX) * 0.7 + 0.02;
+  float sward = uSward * smoothstep(0.35 - swardAA, 0.35 + swardAA, swardX) * (1.0 - step(0.5, scree)) * (1.0 - steep) * (1.0 - wSnow)
+    * (1.0 - smoothstep(uBands.z - 100.0, uBands.w, vAtmoWorld.y) * wRock) * (1.0 - smoothstep(90.0, 260.0, camD));
+  base = mix(base, mix(tb * vec3(0.8, 1.06, 0.5), tb * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint,
+    turf * max(max(wGrass, verge), uYards * land.b) * 0.92);
+  // under the blades the sward takes their warmer tone: a cool ground between them read as milky patches
+  base = mix(base, mix(tb * vec3(0.92, 1.05, 0.38), tb * vec3(1.2, 1.02, 0.48), straw * 0.6) * 1.05, sward);
+  tDetail = mix(tDetail, mix(1.0, gd, near), sward);
   // in the village the blades thin out with distance: a grain keeps the lawn between them from reading as a smooth sheet
   base *= 1.0 + (tNoise(p * 9.0) - 0.5) * 0.55 * turf * uYards * (1.0 - smoothstep(15.0, 45.0, camD));
   // city streets: pavement is warm grey stone, not the photo's teal or the bleached white of its sunlit squares
@@ -426,18 +450,12 @@ float tBump = 0.0;
   if (uYards > 0.5) {
     // one hard border: the same 0.5 contour of the mask that stops the blades (Engine.yardAt), with a kerb inside it
     float aa = fwidth(sfc.b) * 0.7 + 0.01;
-    // only near-level ground is paved: on a bank the paint smears down the face, and half repainted by the cut's turf
-    // it read as bald blotches. Same limit as the blades' (GroundCover yardFlat)
-    float flatW = 1.0 - smoothstep(0.045, 0.055, slope);
+    // only near-level ground is paved; same limit as the blades' (GroundCover yardFlat)
+    float aaS = fwidth(slope) * 0.7 + 0.0005;
+    float flatW = 1.0 - smoothstep(0.05 - aaS, 0.05 + aaS, slope);
     float yard = smoothstep(0.5 - aa, 0.5 + aa, sfc.b) * flatW;
     paved = yard;
     if (yard > 0.0) {
-      // each forecourt of a neighbourhood its own surface: asphalt, gravel or setts
-      float kind = tNoise(p * 0.045 + 17.0);
-      float grain = texture2D(uGravelTex, p * 0.9).r * 2.0;
-      // (grain from the texture: a hashed noise that fine breaks into stripes this far from the world origin)
-      vec3 asphalt = vec3(0.17, 0.17, 0.168) * (0.9 + 0.2 * tNoise(p * 2.3)) * (1.0 + (texture2D(uGravelTex, p * 2.3).r * 2.0 - 1.0) * 0.3 * near);
-      vec3 gravel = vec3(0.36, 0.325, 0.265) * (1.0 + (grain - 1.0) * 0.5 * near);
       // small granite setts in uneven courses, joints worn wider here and packed with sand or dirt there
       vec2 pw = p + (vec2(tNoise(p * 3.1), tNoise(p * 3.1 + 9.0)) - 0.5) * 0.05;
       float row = floor(pw.y / 0.1);
@@ -452,8 +470,8 @@ float tBump = 0.0;
       sett *= 1.0 + (tone - 0.5) * 0.5 * fine;
       vec3 grout = mix(vec3(0.115, 0.1, 0.075), vec3(0.25, 0.215, 0.16), smoothstep(0.3, 0.7, tNoise(p * 0.9)));
       sett = mix(mix(sett, grout, 0.25), mix(sett, grout, joint), fine) * (0.86 + 0.28 * tNoise(p * 0.55));
-      vec3 court = kind < 0.34 ? asphalt : kind < 0.46 ? gravel : sett;
-      base = mix(base, court, yard);
+      // setts on every forecourt (smooth asphalt and gravel read as bald slabs up close), grey or buff by neighbourhood
+      base = mix(base, sett * mix(vec3(0.9, 0.92, 0.95), vec3(1.14, 1.06, 0.92), smoothstep(0.35, 0.65, tNoise(p * 0.045 + 17.0))), yard);
       float kerb = (yard - smoothstep(0.57 - aa, 0.57 + aa, sfc.b) * flatW) * (1.0 - smoothstep(50.0, 130.0, camD));
       base = mix(base, vec3(0.44, 0.42, 0.38) * (0.85 + 0.3 * tHash(floor(p / 0.5))), clamp(kerb, 0.0, 1.0));
       wGrass *= 1.0 - yard;
@@ -536,8 +554,12 @@ float tBump = 0.0;
   base = mix(base, base * min(1.0, soilCap / max(soilL, 1e-3)) * vec3(1.0, 0.95, 0.88), uKarst);
   // the orthophoto's real road is often wider than or offset from our asphalt ribbon: grey,
   // unsaturated photo pixels in the road corridor become verge (grass in the Alps)
-  float photoRoad = verge * smoothstep(0.14, 0.06, sat) * (1.0 - uKarst) * (1.0 - steep) * (1.0 - uStreetL);
-  vec3 vergeGrass = vec3(0.13, 0.18, 0.08) * (0.85 + 0.3 * tNoise(p * 0.8)) * (0.9 + 0.2 * gd);
+  // (never over paving or the showpiece sward, which are grey or toned on purpose: part-repainted they showed as soft
+  // grey-green patches beside the road)
+  float photoRoad = verge * smoothstep(0.14, 0.06, sat) * (1.0 - uKarst) * (1.0 - steep) * (1.0 - uStreetL) * (1.0 - max(paved, sward));
+  // in the blades' own tones (biome.heroGrass) and with a grain, so it does not lie there as a smooth sheet
+  vec3 vergeGrass = mix(uVergeA, uVergeB, smoothstep(0.35, 0.7, tNoise(p * 0.45 + 11.0))) * (0.85 + 0.3 * tNoise(p * 0.8)) * (0.9 + 0.2 * gd);
+  vergeGrass *= 1.0 + (tNoise(p * 9.0) - 0.5) * 0.55 * uTufted * (1.0 - smoothstep(15.0, 45.0, camD));
   // Alpine lowland: the verge carries the bank's own clumps and straw so it does not read as a flat painted strip
   if (lowland > 0.001) {
     float vb = texture2D(uBankTex, p * 0.34).r;
@@ -549,7 +571,7 @@ float tBump = 0.0;
   // a patchy gravel seam where the asphalt meets the ground (verge corridor, any slope): grit washed out of the road, not a ditch line
   {
     float gv2 = texture2D(uGravelTex, p * 1.1).r * 2.0;
-    float seam = lowland * smoothstep(0.55, 0.9, canTex.g) * smoothstep(0.58, 0.78, tNoise(p * 0.8) * 0.6 + tNoise(p * 3.1) * 0.4) * (1.0 - canopy * 0.5);
+    float seam = (1.0 - paved) * lowland * smoothstep(0.55, 0.9, canTex.g) * smoothstep(0.58, 0.78, tNoise(p * 0.8) * 0.6 + tNoise(p * 3.1) * 0.4) * (1.0 - canopy * 0.5);
     base = mix(base, vec3(0.25, 0.23, 0.19) * (0.7 + 0.3 * gv2), seam * 0.4);
   }
   // road verges: grey-brown dirt with pale rubble (not the orthophoto's grey asphalt)
