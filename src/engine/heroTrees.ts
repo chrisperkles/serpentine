@@ -1,4 +1,4 @@
-// The showpiece forest (biome.showpiece): spruces and beeches built from skeletons, limb by limb, with twig-sized
+// The showpiece forest (biome.heroTrees): spruces and beeches built from skeletons, limb by limb, with twig-sized
 // cards (public/textures/foliage-hero.png). Full trees stand within HERO_R of the camera; the same generator with
 // fewer, larger sprays gives the middle distance, and the impostors are rendered from the full trees.
 // Model space as in treeModels.ts: height 1, base at the origin.
@@ -201,6 +201,75 @@ export function heroBeech(seed: number, crownBase: number, width: number, full: 
   for (let k = 0; k < (full ? 16 : 6); k++) {
     const a = k * 2.399, s = 0.05 * Math.sqrt(k / 6);
     leaf(at(top + r() * 0.1).add(V(Math.cos(a) * s, 0, Math.sin(a) * s)), V(Math.cos(a) * 0.7, 0.8, Math.sin(a) * 0.7).normalize(), full ? 0.08 : 0.13, r());
+  }
+  return b.build();
+}
+
+type Park = 'elm' | 'plane' | 'oak';
+
+/** Habit of a park tree. Limb k of n leaves the trunk between `from`, climbs by `rise` and reaches to the outline. */
+const PARK_HABIT: Record<Park, { trunk: number; top: number; from: [number, number]; rise: [number, number]; reg: Region; bark: RGB; cy: number; ry: number; arch: number; hang: number }> = {
+  // a vase: steep limbs from one fork, arching over at the top, twigs that hang
+  elm: { trunk: 0.02, top: 0.66, from: [0.27, 0.56], rise: [0.44, 0.3], reg: REGIONS.barkDark, bark: [0.95, 0.88, 0.8], cy: 0.68, ry: 0.31, arch: 1.7, hang: -0.45 },
+  // a tall, open crown on a bole that runs through; cream and olive bark
+  plane: { trunk: 0.022, top: 0.8, from: [0.26, 0.78], rise: [0.18, 0.15], reg: REGIONS.barkLight, bark: [2.5, 2.35, 1.8], cy: 0.62, ry: 0.36, arch: 1.25, hang: -0.1 },
+  // broad dome on heavy, wide limbs that start low
+  oak: { trunk: 0.024, top: 0.72, from: [0.19, 0.7], rise: [0.16, 0.22], reg: REGIONS.barkDark, bark: [0.85, 0.8, 0.74], cy: 0.57, ry: 0.4, arch: 1.05, hang: 0.05 },
+};
+
+/** Open-grown park trees with a crown nearly as wide as they are tall: elm, plane and oak, limb by limb. */
+export function heroPark(species: Park, seed: number, full: boolean): THREE.BufferGeometry {
+  const H = PARK_HABIT[species], b = new Builder(), r = rng(seed), rx = 0.41;
+  const wob = r() * 6;
+  const at = (t: number) => V((Math.sin(t * 5 + wob) - Math.sin(wob)) * 0.016, t, (Math.cos(t * 4.1 + wob) - Math.cos(wob)) * 0.014);
+  const rings = full ? 9 : 4, pts: THREE.Vector3[] = [], rad: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const t = i === 0 ? -0.03 : (i / rings) * H.top;
+    pts.push(at(t));
+    rad.push(H.trunk * (t < H.from[0] ? 1 - 0.25 * (Math.max(0, t) / H.from[0]) : 0.75 * (1 - (t - H.from[0]) / (H.top - H.from[0])) ** 0.8) + 0.0012);
+  }
+  barkTube(b, pts, rad, full ? 11 : 6, H.reg, H.bark, full ? 0.75 : 0.2);
+  // lumpy crown: a few boughs bulge, others leave a gap where the sky shows
+  const lump = (p: THREE.Vector3) => 0.88 + 0.14 * Math.sin(Math.atan2(p.z, p.x) * 3 + seed) * Math.cos(p.y * 9 + seed);
+  const outline = (y: number) => {
+    const e = (y - H.cy) / H.ry;
+    // the elm is widest near the top, the others in the middle
+    return rx * Math.sqrt(Math.max(0.05, 1 - (species === 'elm' ? (e > 0.25 ? (e - 0.25) / 0.75 : (e - 0.25) * 0.72) : e) ** 2));
+  };
+  const leaf = (p: THREE.Vector3, d: THREE.Vector3, l: number, roll: number) => {
+    const e = V(p.x / rx, (p.y - H.cy) / H.ry, p.z / rx), k = Math.min(1, e.length());
+    const ao = 0.38 + 0.62 * k * k * (0.78 + 0.22 * Math.min(1, Math.max(0, e.y + 0.6)));
+    const n = e.setY(e.y + 0.45).normalize();
+    spray(b, p, d, l, l * 0.52, roll, 0.2, REGIONS.leaves, n, ao * 0.85, ao, full ? 2 : 1, 0.18);
+  };
+  const limbs = full ? 25 : 16;
+  for (let k = 0; k < limbs; k++) {
+    const f = k / (limbs - 1);
+    const t0 = H.from[0] + (H.from[1] - H.from[0]) * f ** 0.9;
+    const a = k * 2.399 + (r() - 0.5) * 0.6, out = V(Math.cos(a), 0, Math.sin(a)), sd0 = V(-out.z, 0, out.x);
+    const yt = Math.min(0.95, t0 + (H.rise[0] + (H.rise[1] - H.rise[0]) * f) * (0.75 + 0.5 * r()));
+    const from = at(t0);
+    const reach = outline(yt) * lump(V(out.x, yt, out.z)) * (k % 3 === 2 ? 0.55 : 0.8 + r() * 0.24);
+    const bend = (r() - 0.5) * 0.09;
+    const L = (t: number) => from.clone().addScaledVector(out, reach * t ** H.arch * 0.75 + reach * 0.25 * t)
+      .add(V(0, (yt - t0) * Math.sin(t * 1.8) * 1.02, 0)).addScaledVector(sd0, bend * Math.sin(t * 3.6) + 0.006 * Math.sin(t * 11 + k));
+    const w0 = (k < 7 ? 0.0125 : 0.0085) * (1 - f * 0.35);
+    barkTube(b, [0, 0.25, 0.5, 0.75, 1].map(L), [w0, w0 * 0.78, w0 * 0.52, w0 * 0.3, w0 * 0.1], full ? 6 : 3, H.reg, H.bark.map((c) => c * 0.82) as RGB);
+    const subs = full ? 9 : 5;
+    for (let s = 0; s < subs; s++) {
+      const t = 0.32 + (0.66 * (s + r() * 0.6)) / subs, p = L(t);
+      const fw = L(Math.min(1, t + 0.1)).sub(p).setY(0).normalize();
+      const d = fw.multiplyScalar(0.7).addScaledVector(sd0, s % 2 ? 0.95 : -0.95).add(V(0, H.hang + r() * 1.2, 0)).normalize();
+      const l = (0.05 + reach * (0.46 - 0.2 * t)) * (0.75 + r() * 0.5), q = p.clone().addScaledVector(d, l);
+      if (full) b.limb(p, q, w0 * 0.32, w0 * 0.07, 3, H.reg, 0.8, 0.9);
+      const leaves = full ? 6 : 2;
+      for (let e = 0; e < leaves; e++) {
+        const c = p.clone().lerp(q, 0.25 + (0.75 * (e + r() * 0.5)) / leaves);
+        const la = Math.atan2(d.z, d.x) + (e % 2 ? 1 : -1) * (0.35 + r() * 0.75);
+        leaf(c, V(Math.cos(la), (r() - 0.5) * 1.4 + H.hang * 0.6, Math.sin(la)).normalize(), full ? 0.06 + r() * 0.034 : 0.125 + r() * 0.05, (r() - 0.5) * 2.4);
+      }
+    }
+    leaf(L(0.88), L(1).sub(L(0.82)).normalize(), full ? 0.085 : 0.14, (r() - 0.5) * 0.8);
   }
   return b.build();
 }

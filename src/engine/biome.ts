@@ -80,8 +80,13 @@ export interface Biome {
   /** People on the pavements and in the parks; traffic stays. */
   streetLife?: boolean;
 
-  /** The showpiece look (heroTrees.ts, heroGround.ts, sunShafts.ts): full trees near the camera, dense grass, sunbeams. */
-  showpiece?: boolean;
+  // The showpiece look, in three parts; a route switches them on in its scene file's "showpiece" block.
+  /** Tree shadows out to 170 m, sunbeams through them, volumetric clouds (Engine.sunFar, sunShafts.ts, CloudDome.ts). */
+  film?: boolean;
+  /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
+  heroTrees?: boolean;
+  /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */
+  heroGround?: boolean;
   /** Day of the year the foliage shows, instead of today's. */
   day?: number;
 

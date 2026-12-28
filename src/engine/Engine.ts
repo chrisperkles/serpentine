@@ -374,7 +374,7 @@ export class Engine {
       ...(new URLSearchParams(location.search).get('showpiece') === '0' ? {} : (sceneDef?.showpiece as Partial<Biome> | undefined)),
     });
     this.biome = biome;
-    if (biome.showpiece) {
+    if (biome.film) {
       this.clouds ??= new CloudDome();
       this.clouds.start(0.5);
     } else {
@@ -1079,7 +1079,7 @@ export class Engine {
 
   /** The wide shadow map moves in steps ahead of the camera, so most frames reuse it. */
   private updateFarSun() {
-    const on = !!this.biome?.showpiece && this.preset !== QUALITY.low;
+    const on = !!this.biome?.film && this.preset !== QUALITY.low;
     this.sunFar.visible = this.shafts.enabled = on;
     if (!on) return;
     const ahead = this.camera.getWorldDirection(this.tmpV).setY(0).normalize().multiplyScalar(FAR_BOX * 0.62).add(this.camera.position);

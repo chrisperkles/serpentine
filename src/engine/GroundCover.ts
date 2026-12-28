@@ -414,6 +414,7 @@ export class GroundCover extends THREE.Group {
       canopyAt: (x, z) => o.canopyAt?.(x, z) ?? 0,
       screeAt: (x, z) => o.screeAt?.(x, z) ?? 0,
       atlas: treeAtlas(this.biome.atlas),
+      lawn: !!this.biome.lawn,
     }, Math.min(1, o.density ?? 1));
     this.add(this.hero);
   }
@@ -431,7 +432,7 @@ export class GroundCover extends THREE.Group {
   }
 
   update(s: number, cam?: THREE.Vector3) {
-    if (this.biome.showpiece && cam && this.o.drawn) {
+    if (this.biome.heroGround && cam && this.o.drawn) {
       if (!this.hero) this.addHero();
       this.hero!.update(cam);
     }
@@ -673,7 +674,7 @@ export class GroundCover extends THREE.Group {
       }
     }
     const slabs: number[] = [];
-    if (B.showpiece) {
+    if (B.heroGround) {
       // the blades of heroGround.ts replace the tuft cards and round bushes
       grass.length = flowers.length = cushions.length = 0;
       // limestone breaking out of the cut banks: slabs half sunk in the slope, gathered in outcrops, never strewn evenly

@@ -1,10 +1,6 @@
 {
- "showpiece": {
-  "showpiece": true,
-  "atlas": "/textures/foliage-hero.png",
-  "day": 297
- },
- "placements": [
+  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 297},
+  "placements": [
   {
    "model": "sender-gaisberg.glb",
    "lon": 13.112097,

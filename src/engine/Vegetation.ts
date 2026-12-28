@@ -16,7 +16,7 @@ import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
-import { HeroTrees, heroBeech, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
+import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
 
@@ -184,6 +184,12 @@ type Kind = 'spruceF' | 'spruceO' | 'beechF' | 'beechO' | 'extraA' | 'extraB';
 const KINDS: Kind[] = ['spruceF', 'spruceO', 'beechF', 'beechO', 'extraA', 'extraB'];
 const STRIDE = 9; // x, y, z, width, height, rot, r, g, b
 
+/** Central Park's six crowns in slot order (KINDS): plane, elm, two oaks, a second elm and plane. */
+const parkModels = (full: boolean): Record<Kind, THREE.BufferGeometry> => ({
+  spruceF: heroPark('plane', 7, full), spruceO: heroPark('elm', 11, full), beechF: heroPark('oak', 3, full), beechO: heroPark('oak', 19, full),
+  extraA: heroPark('elm', 29, full), extraB: heroPark('plane', 41, full),
+});
+
 export class Vegetation extends WorldGroup {
   private buckets: Bucket[] = [];
   private nearDistance = NEAR;
@@ -233,10 +239,10 @@ export class Vegetation extends WorldGroup {
     // Sydney: Norfolk pine (F) and Moreton Bay fig (O) in the conifer slots, a tall gum (F) and a leafy street tree (O),
     // then an angophora (A) and a coastal banksia (B)
     const park = biome.buildings === 'manhattan';
-    const show = !!biome.showpiece;
+    const show = !!biome.heroTrees;
     if (show) this.nearDistance = 120;
     // The full trees now cost more. Switch distant blocks to the six baked silhouettes earlier.
-    if (biome.parkTrees) this.nearDistance = 165;
+    if (biome.parkTrees && !show) this.nearDistance = 165;
     // Rio: coconut palm (F) and imperial palm (O), tropical almond (F) and ficus street tree (O), forest dome (A), fig (B)
     const near4: Record<'spruceF' | 'spruceO' | 'beechF' | 'beechO', THREE.BufferGeometry> & Partial<Record<Kind, THREE.BufferGeometry>> = biome.rioTrees
       ? {
@@ -260,6 +266,8 @@ export class Vegetation extends WorldGroup {
       }
       : biome.londonTrees
       ? londonGeometries()
+      : biome.parkTrees && show
+      ? parkModels(false)
       : biome.parkTrees
       ? {
         spruceF: parkTreeGeometry('plane', 7, 1, true),
@@ -289,7 +297,7 @@ export class Vegetation extends WorldGroup {
         };
     const near: Record<Kind, THREE.BufferGeometry> = { extraA: near4.beechF, extraB: near4.beechF, ...near4 };
     // distant trees: impostor cards rendered from the near models (fallback: simple solids)
-    if (biome.parkTrees && !biome.londonTrees) {
+    if (biome.parkTrees && !biome.londonTrees && !show) {
       near.extraA = parkTreeGeometry('elm', 29, 1, true);
       near.extraB = parkTreeGeometry('plane', 41, 1, true);
     }
@@ -317,14 +325,14 @@ export class Vegetation extends WorldGroup {
     if (!show) lightFoliage(nearMat, !!biome.parkTrees);
     // the full trees near the camera; the simpler ones make room for them (heroTrees.ts)
     const full = show
-      ? [
+      ? biome.parkTrees ? Object.values(parkModels(true)).map((g) => [g]) : [
         [heroSpruce(1, 0.36, true), heroSpruce(21, 0.42, true)], [heroSpruce(5, 0.07, true), heroSpruce(25, 0.12, true)],
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
       ]
       : null;
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, (['spruceF', 'spruceO', 'beechF', 'beechO'] as const).map((k) => all.map((l) => l[k])), atlas);
+      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas);
       this.add(...this.hero.meshes);
     } else heroZone.value.z = 0;
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
@@ -343,7 +351,7 @@ export class Vegetation extends WorldGroup {
       const renderer = o.renderer;
       void treeAtlasReady(biome.atlas).then((tex) => {
         if (this.disposed) return;
-        farMat.map = renderImpostorAtlas(renderer, six ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : full ? full.map((v) => v[0]) : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
+        farMat.map = renderImpostorAtlas(renderer, full ? full.map((v) => v[0]) : six ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
         farMat.needsUpdate = true;
         blank.dispose();
       });
@@ -526,7 +534,7 @@ export class Vegetation extends WorldGroup {
         // pines: crowns as wide as the canopy model says (open, umbrella-like)
         let w = med ? Math.min(Math.max(cr / 0.3, h * 0.45), h * 1.1) : Math.min(Math.max(cr / 0.24, h * 0.42), h * 0.95);
         // beside the lane a spruce is trimmed up: boughs to the ground hung across the road
-        const lane = o.biome?.showpiece === true && near.dist - hw < Math.max(3.2, w * 0.2);
+        const lane = o.biome?.heroTrees === true && near.dist - hw < Math.max(3.2, w * 0.2);
         if (lane) w = Math.min(w, h * 0.5);
         add(edge && !lane ? 'spruceO' : 'spruceF', x, y - 0.4, z, w, h * (larch ? 0.92 : 1), r1 * 6.283, tint);
       } else {

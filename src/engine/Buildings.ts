@@ -2423,7 +2423,7 @@ export class Buildings extends WorldGroup {
     sydneyStreet = style.sydney ? index : null;
     setRioStreet(style.rio ? index : null, style.rio ? osm : undefined);
     if (style.london) setLondonRoute(index);
-    timberService = !!biome.showpiece;
+    timberService = !!biome.heroTrees && biome.buildings === 'flachgau';
     parkIndex = biome.carFree ? index : null;
     banffStreet = style.banff ? (x, z) => { const h = index.nearest(x, z, 160); return h.index >= 0 ? h.dist : 1e9; } : null;
     const mat = facadeMaterial(style);

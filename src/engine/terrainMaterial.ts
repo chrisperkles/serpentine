@@ -58,7 +58,7 @@ export const terrainUniforms = {
   uBankTex: { value: blank as THREE.Texture },
   uBanks: { value: 0 },
   uVillage: { value: 0 },
-  /** The showpiece (biome.showpiece): blades of grass carry the relief, so the ground's own grain is calmer. */
+  /** The showpiece (biome.heroGround): blades of grass carry the relief, so the ground's own grain is calmer. */
   uCalm: { value: 0 },
   /** Height bands: lowland (vegetated banks) fades out over x..y, snow fades in over z..w (Alpine 1450,1900,1500,1950). */
   uBands: { value: new THREE.Vector4(1450, 1900, 1500, 1950) },
@@ -118,7 +118,7 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uRockies.value = b.rockies ? 1 : 0;
   terrainUniforms.uTill.value.w = 0;
   terrainUniforms.uVillage.value = b.buildings === 'danube' || b.buildings === 'seewinkel' ? 1 : 0;
-  terrainUniforms.uCalm.value = b.showpiece ? 1 : 0;
+  terrainUniforms.uCalm.value = b.heroGround ? 1 : 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
   terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets || b.townGround ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney

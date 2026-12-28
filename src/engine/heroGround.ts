@@ -1,4 +1,4 @@
-// The showpiece ground (biome.showpiece): blades of grass up to the asphalt, fallen leaves, beech saplings. World tiles
+// The showpiece ground (biome.heroGround): blades of grass up to the asphalt, fallen leaves, beech saplings. World tiles
 // of 8 m around the camera; each tile's plants are in random order, so distance only lowers the draw count.
 
 import * as THREE from 'three';
@@ -21,6 +21,8 @@ export interface HeroGroundOptions {
   canopyAt: (x: number, z: number) => number;
   screeAt: (x: number, z: number) => number;
   atlas: THREE.Texture;
+  /** Park lawn: mown short and even everywhere, no saplings. */
+  lawn?: boolean;
 }
 
 interface Tile { ground: object | null; meshes: { mesh: THREE.InstancedMesh; n: number; reach: number }[]; cx: number; cz: number }
@@ -240,7 +242,7 @@ export class HeroGround extends THREE.Group {
   }
 
   private build(ti: number, tj: number) {
-    const { drawn, roadEdge, roadHeight, coverAt, canopyAt, screeAt, blocked } = this.o;
+    const { drawn, roadEdge, roadHeight, coverAt, canopyAt, screeAt, blocked, lawn } = this.o;
     const ground = drawn.drawnTile((ti + 0.5) * TILE, (tj + 0.5) * TILE);
     if (!ground) return;
     const tile: Tile = { ground, meshes: [], cx: (ti + 0.5) * TILE, cz: (tj + 0.5) * TILE };
@@ -297,7 +299,7 @@ export class HeroGround extends THREE.Group {
         }
         continue;
       }
-      if (wood > 0.45 && k < 40 && edge > 2 && r() < 0.35) {
+      if (!lawn && wood > 0.45 && k < 40 && edge > 2 && r() < 0.35) {
         const hh = 0.5 + r() * r() * 1.5;
         put(sap, x, y - 0.03, z, 0, 0, rot, hh, hh);
         const y1 = r();
@@ -308,9 +310,9 @@ export class HeroGround extends THREE.Group {
       if (r() < wood * (patch > 0.55 ? 0.6 : 0.96)) continue;
       const verge = edge < 1.4;
       // mown in autumn: low and even, a little rougher in patches and along the foot of the guard rail
-      const h = (verge ? 0.05 + 0.04 * r() : cover === 1 ? 0.06 + 0.05 * r() : 0.08 + 0.07 * r()) * (0.7 + 0.75 * patch) * (1 + 0.25 * wood);
+      const h = lawn ? (0.045 + 0.03 * r()) * (0.85 + 0.35 * patch) : (verge ? 0.05 + 0.04 * r() : cover === 1 ? 0.06 + 0.05 * r() : 0.08 + 0.07 * r()) * (0.7 + 0.75 * patch) * (1 + 0.25 * wood);
       put(grass, x, y - 0.012, z, dx, dz, rot, 0.85 + r() * 0.5, h);
-      const dry = Math.min(1, Math.max(0, noise(x * 0.09 + 31, z * 0.09) * 1.5 - 0.45 + (r() - 0.5) * 0.45)) * (1 - 0.5 * wood);
+      const dry = Math.min(1, Math.max(0, noise(x * 0.09 + 31, z * 0.09) * 1.5 - (lawn ? 0.8 : 0.45) + 0.45 * Math.min(1, Math.max(0, (y - 1350) / 450)) + (r() - 0.5) * 0.45)) * (1 - 0.5 * wood);
       const t = 0.8 + r() * 0.4;
       gc.push((0.15 + 0.17 * dry) * t, (0.235 + 0.035 * dry) * t, (0.05 + 0.035 * dry) * t);
     }

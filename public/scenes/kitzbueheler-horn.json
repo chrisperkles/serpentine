@@ -1,4 +1,5 @@
 {
+  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 283},
   "osmTags": {
     "142759507": {
       "height": "102"
