@@ -32,6 +32,30 @@ export function makeBigBen(): THREE.Group {
     faces(LIGHT, 12.4, 0.75, 0.65, 0, y, 6.15);
     if (y < 42) for (const j of [-2.5, -0.5, 0.5, 2.5]) faces(DARK, 0.5, 3.6, 0.1, j * 1.55, y + 2.2, 6.04);
   }
+  // the foot, which the road passes close by: a moulded base, stepped buttresses, stone surrounds with a mullion and a
+  // pointed head to every low window, and blind tracery over the plain stone between them
+  k.box(LIGHT, 14, 0.5, 14, 0, 3.7, 0);
+  k.box(LIGHT, 14.1, 0.4, 14.1, 0, 0.2, 0);
+  for (let j = -3; j <= 3; j++) {
+    faces(LIGHT, 0.55, 5, 0.6, j * 1.55, -1, 6.75);
+    faces(SHADE, 0.7, 0.3, 0.75, j * 1.55, 2.6, 6.75);
+  }
+  for (const j of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) {
+    const u = j * 1.55;
+    faces(LIGHT, 1, 0.18, 0.2, u, 0.8, 6.75);
+    faces(DARK, 0.62, 1.7, 0.06, u, 1, 6.73);
+    faces(LIGHT, 0.09, 1.7, 0.1, u, 1, 6.76);
+    faces(LIGHT, 0.82, 0.16, 0.14, u, 2.7, 6.76);
+    faces(SHADE, 0.62, 0.45, 0.06, u, 3, 6.73);
+    for (const y of [5.6, 8.6, 13.4, 16.4]) faces(LIGHT, 1.3, 0.22, 0.2, u, y, 6.1);
+    faces(LIGHT, 0.12, 6.6, 0.16, u, 4.4, 6.08);
+  }
+  for (const y of [5.7, 13.2]) for (const j of [-2.5, -0.5, 0.5, 2.5]) {
+    faces(LIGHT, 0.8, 0.16, 0.2, j * 1.55, y + 3.6, 6.1);
+    faces(LIGHT, 0.08, 3.6, 0.14, j * 1.55, y, 6.1);
+  }
+  corners(SHADE, 1.5, 4.5, 6.2, -1, 1.4);
+  corners(LIGHT, 1.35, 0.4, 6.2, 11.3);
   // corbelled out under the clock
   k.box(LIGHT, 13, 0.8, 13, 0, 48.6, 0);
   k.box(STONE, 13.8, 11.8, 13.8, 0, 49.4, 0);

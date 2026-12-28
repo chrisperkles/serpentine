@@ -70,9 +70,9 @@ function phoneGeometry() {
 /** Black bollard with a white reflective band, 0.95 m. */
 function bollardGeometry() {
   return mergeColored([
-    [new THREE.CylinderGeometry(0.09, 0.11, 0.85, 8).translate(0, 0.43, 0), IRON],
-    [new THREE.SphereGeometry(0.09, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.85, 0), IRON],
-    [new THREE.CylinderGeometry(0.092, 0.092, 0.07, 8).translate(0, 0.72, 0), srgb(0.9, 0.9, 0.88)],
+    [new THREE.CylinderGeometry(0.06, 0.075, 0.85, 8).translate(0, 0.43, 0), IRON],
+    [new THREE.SphereGeometry(0.06, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.85, 0), IRON],
+    [new THREE.CylinderGeometry(0.062, 0.062, 0.07, 8).translate(0, 0.72, 0), srgb(0.9, 0.9, 0.88)],
   ]);
 }
 
