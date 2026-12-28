@@ -362,7 +362,7 @@ export class Terrain extends THREE.Group {
         for (let i = 1; i < G - 1; i++) {
           const g = j * G + i;
           const h = src[g];
-          if (h < 1620) continue;
+          if (h < 1560) continue;
           const slope = Math.hypot(src[g + 1] - src[g - 1], src[g + G] - src[g - G]) / run;
           const wx = (mx0 + (i - 1) * stepM - frame.mx0) * k, wz = -(my1 - (j - 1) * stepM - frame.my0) * k;
           heights[g] = h + rockRelief(wx, wz, h, slope, stepM * k);

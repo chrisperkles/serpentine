@@ -336,7 +336,7 @@ export class Vegetation extends WorldGroup {
       : null;
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : undefined);
+      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : undefined, biome.banffTrees ? KINDS.slice(0, full.length).map((k) => near[k]) : undefined);
       this.add(...this.hero.meshes);
       if (rioHero) {
         swayFronds(this.hero.meshes[0].material as THREE.Material);
@@ -894,8 +894,8 @@ export class Vegetation extends WorldGroup {
     return Math.min(1, n / ((Math.PI * (r + BUCKET / 2) ** 2) / 45));
   }
 
-  update(cam: THREE.Vector3, range = 1) {
-    this.hero?.update(cam);
+  update(cam: THREE.Vector3, range = 1, look?: THREE.Vector3) {
+    this.hero?.update(cam, look);
     const nearD = this.nearDistance * range;
     const farD = FAR * range;
     for (const b of this.buckets) {

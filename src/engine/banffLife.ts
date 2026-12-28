@@ -85,13 +85,13 @@ function sheepGeometry(ram: boolean): THREE.BufferGeometry {
   const body = srgb(0.46, 0.35, 0.25), pale = srgb(0.86, 0.8, 0.68), dark = srgb(0.3, 0.22, 0.16), horn = srgb(0.62, 0.52, 0.34);
   const parts: [THREE.BufferGeometry, THREE.Color][] = [];
   parts.push([blob(0.3, 0.32, 0.68, 0, 0.98, 0), body]);
-  parts.push([blob(0.26, 0.26, 0.2, 0, 0.98, 0.62), pale]);
+  parts.push([blob(0.16, 0.17, 0.08, 0, 1.02, 0.62), pale]);
   parts.push([blob(0.24, 0.27, 0.3, 0, 1.08, -0.48), body]);
   parts.push([seg(V(0, 1.12, -0.6), V(0, 1.3, -0.82), 0.14, 0.1, 6), body]);
   parts.push([blob(0.11, 0.12, 0.18, 0, 1.32, -0.92), body]);
   parts.push([blob(0.07, 0.07, 0.1, 0, 1.27, -1.08), pale]);
   for (const [lx, lz] of [[-0.14, -0.4], [0.14, -0.4], [-0.14, 0.48], [0.14, 0.48]]) {
-    parts.push([seg(V(lx, 0.7, lz), V(lx, 0.0, lz), 0.06, 0.035, 5), pale]);
+    parts.push([seg(V(lx, 0.7, lz), V(lx, 0.0, lz), 0.07, 0.038, 5), dark]);
   }
   for (const sx of [-1, 1]) {
     // horns curl back and down round the ear: a ram's are heavy, a ewe's short spikes

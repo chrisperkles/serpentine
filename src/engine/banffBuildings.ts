@@ -128,7 +128,8 @@ export function addBanffBuilding(
 
   const r = (k: number) => rnd(seed * 7.13 + k);
   const base = gmin - 0.6;
-  const shopFronts = !lodge && !house && !utility && nearRoad < 60;
+  // the avenue's hotels have shops at street level too
+  const shopFronts = !house && !utility && nearRoad < (lodge ? 30 : 60);
   // a shop's ground floor is taller than the storeys above it
   const gf = utility ? 3 : shopFronts ? 4.0 : 3.2;
   // the townsite's height limit is three storeys
@@ -226,6 +227,38 @@ export function addBanffBuilding(
       for (const u of [a + 0.24, c - 0.24]) {
         const bracket = Q(u, vf + front * 0.65, y);
         b.box(bracket.x, bracket.z, perp, 0.73, 0.095, y - 0.71, y - 0.52, TIMBERS[1], 3);
+      }
+    }
+    // a hotel's long front gets depth: a gabled pavilion stands out of the middle, timber balconies run beside it
+    // (both long faces: a block lying across the avenue shows either)
+    if ((lodge || area > 600) && !house && !utility && nearRoad < 90 && ub - ua > 8 && bay.floors >= 2) for (const [vw, out1] of [[vf, front], [vb, -front]] as const) {
+      const uc = (ua + ub) / 2, hw = Math.min(2.8, (ub - ua) * 0.2), out = vw + out1 * 1.3;
+      const inner = Q(uc, vw, (base + top) / 2), ridge = top + hw * 0.75;
+      const light = TIMBERS[2 + ((seed + i) % 2) * 5];
+      const wallQ = (u1: number, v1: number, u2: number, v2: number) => {
+        b.quad(Q(u1, v1, base), Q(u2, v2, base), Q(u2, v2, gmax + gf), Q(u1, v1, gmax + gf), stone, BANFF_STONE, inner);
+        b.quad(Q(u1, v1, gmax + gf), Q(u2, v2, gmax + gf), Q(u2, v2, top), Q(u1, v1, top), light, BANFF_TIMBER, inner);
+      };
+      wallQ(uc - hw, out, uc + hw, out);
+      wallQ(uc - hw, vw, uc - hw, out);
+      wallQ(uc + hw, out, uc + hw, vw);
+      b.tri(Q(uc - hw, out, top), Q(uc + hw, out, top), Q(uc, out, ridge), light, BANFF_TIMBER, inner);
+      const eave = top - 0.25, lip = out + out1 * 0.4, back = vw - out1 * 1.5, under = Q(uc, vw, top - 50);
+      for (const s of [-1, 1]) b.quad(Q(uc + s * (hw + 0.4), lip, eave), Q(uc + s * (hw + 0.4), back, eave), Q(uc, back, ridge + 0.1), Q(uc, lip, ridge + 0.1), bay.roofCol, BANFF_METAL, under);
+      for (let k = 0; k < bay.floors - 1; k++) {
+        const y = gmax + gf + k * 3.2;
+        for (const [a, c] of [[ua + 0.5, uc - hw - 0.3], [uc + hw + 0.3, ub - 0.5]] as const) {
+          if (c - a < 1.6) continue;
+          const half = (c - a) / 2;
+          const slab = Q((a + c) / 2, vw + out1 * 0.55, 0), rail = Q((a + c) / 2, vw + out1 * 1.05, 0);
+          b.box(slab.x, slab.z, dir, half, 0.55, y - 0.08, y + 0.1, TIMBERS[0], 3);
+          b.box(rail.x, rail.z, dir, half, 0.05, y + 0.95, y + 1.08, TIMBERS[8], 3);
+          b.box(rail.x, rail.z, dir, half, 0.025, y + 0.45, y + 0.53, TIMBERS[8], 3);
+          for (let u = a; u <= c + 0.01; u += (c - a) / Math.max(1, Math.round((c - a) / 1.5))) {
+            const post = Q(u, vw + out1 * 1.05, 0);
+            b.box(post.x, post.z, dir, 0.055, 0.055, y, y + 0.98, TIMBERS[8], 3);
+          }
+        }
       }
     }
     face([ua, vf], [ub, vf], true, base, top);
@@ -393,7 +426,10 @@ export const BANFF_GLSL = /* glsl */ `
         float ch = fHash(vec2(sseg, bid * 11.0));
         // plain canvas awnings in dark green, wine, navy and ochre: a little lighter at the lip
         vec3 stripe = (ch < 0.3 ? vec3(0.09, 0.22, 0.15) : ch < 0.55 ? vec3(0.26, 0.09, 0.08) : ch < 0.8 ? vec3(0.07, 0.11, 0.2) : vec3(0.45, 0.33, 0.12)) * (0.85 + 0.3 * smoothstep(gf - 1.9, gf - 1.0, hy));
-        vec3 g = base;
+        // river-stone piers between the shop windows
+        float pier = 1.0 - step(0.075, sf) * step(sf, 0.925);
+        float st = fHash(floor(vec2(uc * 4.0 + floor(hy * 5.0) * 0.5, hy * 5.0)));
+        vec3 g = mix(base, vec3(0.3, 0.27, 0.23) * (0.55 + 0.9 * st), pier * step(hy, gf - 1.05));
         g = mix(g, glassCol, glass);
         g = mix(g, vec3(0.095, 0.063, 0.043), mull);
         g = mix(g, signCol, signB);
@@ -422,6 +458,11 @@ export const BANFF_GLSL = /* glsl */ `
       float k2 = fine * inWall;
       col = mix(col, pane, win * k2);
       col = mix(col, trim, max(max(frame, mullion), sill) * k2);
+      // timber framing on the board walls: a floor beam at every storey and a post between each pair of windows
+      if (sid != 22 && fHash(vec2(bid, 9.0)) > 0.35) {
+        float beam = step(abs(fy - 0.03), 0.04) * up + step(abs(fx - 0.5), 0.5) * step(0.94, fx) * up + step(fx, 0.06) * up;
+        col = mix(col, vec3(0.13, 0.085, 0.05), clamp(beam, 0.0, 1.0) * k2);
+      }
       // dark eaves line under the roof edge
       col *= 1.0 - 0.18 * smoothstep(0.9, 0.0, total - hy) * step(hy, total + 0.05);
       col = mix(col, base * 0.85 + sky * 0.02, (1.0 - fine) * wallF * 0.7);

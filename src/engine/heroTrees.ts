@@ -454,9 +454,13 @@ export class HeroTrees {
   private at = new THREE.Vector2(1e9, 1e9);
 
   private radius: number;
+  /** With `lean` models: one per kind, drawn only into the shadow map, for every tree of the zone. */
+  private shadows: THREE.InstancedMesh[] = [];
+  private kindOf: number[] = [];
+  private dir = new THREE.Vector2();
 
   /** `kinds`: per kind the variants of its model; `trees`: per kind x, y, z, width, height, rotation, r, g, b … */
-  constructor(kinds: THREE.BufferGeometry[][], trees: number[][][], map: THREE.Texture, park = false, radius = HERO_R) {
+  constructor(kinds: THREE.BufferGeometry[][], trees: number[][][], map: THREE.Texture, park = false, radius = HERO_R, lean?: THREE.BufferGeometry[]) {
     this.radius = radius;
     const mat = leafMaterial(map, 'inside', 'hero', true, park);
     const depth = leafDepthMaterial(map, 'inside', park);
@@ -469,11 +473,30 @@ export class HeroTrees {
         const m = new THREE.InstancedMesh(g, mat, 700);
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(700 * 3), 3);
         m.count = 0;
-        m.castShadow = m.receiveShadow = true;
+        m.castShadow = !lean;
+        m.receiveShadow = true;
         m.customDepthMaterial = depth;
         m.frustumCulled = false;
+        this.kindOf.push(offset.length - 1);
         this.meshes.push(m);
       }
+    }
+    // A full tree is thousands of triangles and was drawn twice, once for its shadow. The middle model has the same
+    // shape in a tenth of them: it casts instead, and the full ones can then be left out behind the camera.
+    for (const g of lean ?? []) {
+      const m = new THREE.InstancedMesh(g, mat, 1000);
+      m.castShadow = true;
+      m.customDepthMaterial = depth;
+      m.frustumCulled = false;
+      // (the colour attribute only keeps the shared material from recompiling between the two kinds of mesh)
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(1000 * 3), 3);
+      // nothing in the colour pass
+      m.count = 0;
+      m.userData.n = 0;
+      m.onBeforeShadow = () => { m.count = m.userData.n; };
+      m.onAfterShadow = () => { m.count = 0; };
+      this.shadows.push(m);
+      this.meshes.push(m);
     }
     trees.forEach((lists, kind) => {
       for (const arr of lists) {
@@ -488,25 +511,40 @@ export class HeroTrees {
     });
   }
 
-  update(cam: THREE.Vector3) {
+  update(cam: THREE.Vector3, look?: THREE.Vector3) {
     heroZone.value.set(cam.x, cam.z, this.radius);
-    if (Math.hypot(cam.x - this.at.x, cam.z - this.at.y) < 5) return;
+    // looking down steeply, everything round the camera can be in view
+    const flat = look && this.shadows.length ? Math.hypot(look.x, look.z) : 0;
+    const dx = flat > 0.7 ? look!.x / flat : 0, dz = flat > 0.7 ? look!.z / flat : 0;
+    const turned = Math.abs(dx - this.dir.x) + Math.abs(dz - this.dir.y) > 0.12;
+    if (!turned && Math.hypot(cam.x - this.at.x, cam.z - this.at.y) < (this.shadows.length ? 3 : 5)) return;
     this.at.set(cam.x, cam.z);
+    this.dir.set(dx, dz);
     for (const m of this.meshes) m.count = 0;
+    for (const m of this.shadows) m.userData.n = 0;
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = V(), scl = V();
     const R = this.radius + 6;
     for (let cx = Math.floor((cam.x - R) / CELL); cx <= Math.floor((cam.x + R) / CELL); cx++) {
       for (let cz = Math.floor((cam.z - R) / CELL); cz <= Math.floor((cam.z + R) / CELL); cz++) {
         for (const { kind, data: d } of this.cells.get(`${cx},${cz}`) ?? []) {
           const m = this.meshes[kind];
-          if (m.count >= 700 || Math.hypot(d[0] - cam.x, d[2] - cam.z) > R) continue;
+          const rx = d[0] - cam.x, rz = d[2] - cam.z, dist = Math.hypot(rx, rz);
+          if (dist > R) continue;
           mat.compose(pos.set(d[0], d[1], d[2]), q.setFromAxisAngle(UP, d[5]), scl.set(d[3], d[4], d[3]));
+          const s = this.shadows[this.kindOf[kind]];
+          if (s && s.userData.n < 1000) mat.toArray(s.instanceMatrix.array, s.userData.n++ * 16);
+          // behind the camera or far to the side (60 degrees and a crown's width): shadow only
+          if (s && flat > 0.7 && dist > 12 && rx * dx + rz * dz < dist * 0.5 - 5) continue;
+          if (m.count >= 700) continue;
           mat.toArray(m.instanceMatrix.array, m.count * 16);
           m.instanceColor!.array.set([d[6], d[7], d[8]], m.count * 3);
           m.count++;
         }
       }
     }
-    for (const m of this.meshes) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true;
+    for (const m of this.meshes) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
   }
 }

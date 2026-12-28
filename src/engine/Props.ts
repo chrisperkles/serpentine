@@ -4,6 +4,7 @@
 
 import { banffProps } from './banffProps.ts';
 import * as THREE from 'three';
+import { banffStreet } from './banffStreet.ts';
 import type { Building, OsmWorld } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
@@ -107,7 +108,7 @@ export class Props extends WorldGroup {
     this.add(this.wires(osm, poles, groundAt));
     this.add(this.towers(osm, groundAt, models, biome));
     this.add(this.fences(osm, index, groundAt, halfWidth, biome));
-    if (biome?.banffLife && coverAt) this.add(banffProps(route, index, osm, groundAt, coverAt, halfWidth));
+    if (biome?.banffLife && coverAt) this.add(banffProps(route, index, osm, groundAt, coverAt, halfWidth), ...banffStreet(route, osm, halfWidth, groundAt));
     if (biome?.viennaLamps) this.add(viennaLamps(route, index, osm, groundAt, halfWidth));
     if (biome?.id === 'london') this.add(londonFurniture(route, index, osm, groundAt, halfWidth));
     if (biome?.id === 'sydney') this.add(sydneyLandmarks(route, index, osm, groundAt));
