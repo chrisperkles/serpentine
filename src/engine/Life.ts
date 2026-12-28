@@ -18,7 +18,7 @@ import { WorldGroup } from './dispose.ts';
 import { RioLife } from './rioLife.ts';
 import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
 import { banffPavements } from './banffTown.ts';
-import { banffTraffic, buildBanffWildlife } from './banffLife.ts';
+import { banffParked, banffTraffic, buildBanffWildlife } from './banffLife.ts';
 
 const CANOPIES = ['#f5a11a', '#d7263d', '#1b98e0', '#2bb673', '#f4d35e', '#7b2cbf', '#ff6b35', '#e0e0e0'];
 const KITS = ['#e63946', '#1d3557', '#2a9d8f', '#f4a261', '#f1f1ee', '#111214', '#ffb703', '#8338ec'];
@@ -371,6 +371,7 @@ export class Life extends WorldGroup {
             dir: rand() < 0.5 ? 1 : -1, speed: 0.99 + rand() * 0.48, phase: rand() * 6.28, town: true });
         }
       }
+      this.add(...banffParked(route, osm, halfWidth));
       for (const o of buildBanffWildlife(route, index, groundAt, coverAt, halfWidth)) {
         this.add(o);
         this.cows.push({ obj: o, yaw: o.rotation.y, turn: 0, t: r() * 15 });

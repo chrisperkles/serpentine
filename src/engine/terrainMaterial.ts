@@ -701,31 +701,27 @@ float tBump = 0.0;
       float wl = mix(1.0, clamp(dot(wide, vec3(0.3, 0.55, 0.15)) / 0.32, 0.7, 1.35), 0.5);
       // beds: a plane dipping ~38 degrees towards the south-west (+x is east, +z south)
       vec3 nb = normalize(vec3(-0.707 * 0.78, 1.0, 0.707 * 0.78));
-      float warp = (tNoise(q.xz * 0.004) - 0.5) * 110.0 + (tNoise(q.xz * 0.02 + q.y * 0.01) - 0.5) * 22.0;
+      // beds stay near their plane: a strong warp swirled them like marble
+      float warp = (tNoise(q.xz * 0.004) - 0.5) * 42.0 + (tNoise(q.xz * 0.03 + q.y * 0.015) - 0.5) * 16.0;
       float bc = dot(q, nb) + warp;
-      float thick = floor(bc / 46.0);
-      float th = tHash(vec2(thick, 3.7));
-      float thin = tHash(vec2(floor(bc / 9.0), 8.1));
-      float edge = smoothstep(0.0, 0.1, fract(bc / 46.0)) * smoothstep(1.0, 0.9, fract(bc / 46.0));
-      // grey limestone, buff dolomite, dark shale; a few warm rusty beds
-      vec3 grey = vec3(0.2, 0.198, 0.19);
-      vec3 buff = vec3(0.27, 0.245, 0.2);
-      vec3 shale = vec3(0.14, 0.135, 0.128);
-      vec3 rc = mix(grey, buff, smoothstep(0.35, 0.75, th));
-      rc = mix(rc, shale, smoothstep(0.78, 0.9, th) * 0.85);
-      rc *= 0.86 + 0.28 * thin;
-      rc *= 0.85 + 0.15 * edge;
-      // gullies and water stains run down the fall line
-      float fall = tNoise(vec2((q.x + q.z) * 0.035 + tNoise(q.xz * 0.01) * 4.0, q.y * 0.006));
-      float fall2 = tNoise(vec2((q.x - q.z) * 0.12, q.y * 0.02));
-      rc *= (0.74 + 0.5 * fall) * (0.88 + 0.24 * fall2);
-      // Broken buttresses and darker recesses run across the dipping beds.
-      // Fade sub-pixel joints into the rock at long range.
+      // grey limestone with buff dolomite and dark shale; soft boundaries, no repeating period
+      vec3 rc = mix(vec3(0.215, 0.214, 0.208), vec3(0.248, 0.233, 0.203), smoothstep(0.5, 0.75, tNoise(vec2(bc / 52.0, 3.7))) * 0.7);
+      rc = mix(rc, vec3(0.15, 0.148, 0.145), smoothstep(0.64, 0.8, tNoise(vec2(bc / 31.0, 9.3))) * 0.55);
+      rc *= 0.9 + 0.2 * tNoise(vec2(bc / 7.0, q.x * 0.006 + 8.1));
+      // ledges: a shadow line under each, broken off after a few dozen metres
+      float ledge = smoothstep(0.7, 0.96, fract(bc / 27.0 + tNoise(q.xz * 0.011) * 1.7)) * smoothstep(0.38, 0.66, tNoise(q.xz * 0.028 + q.y * 0.01));
+      rc *= 1.0 - 0.24 * ledge * (1.0 - smoothstep(1800.0, 6000.0, camD));
+      // couloirs and water stains run down the fall line and cut across the beds
+      // across the face, whichever way it looks: one fixed diagonal gave horizontal zebra bands on half of them
+      vec3 fn = normalize(vTWNormal);
+      float side = smoothstep(0.35, 0.65, abs(fn.x) / max(abs(fn.x) + abs(fn.z), 1e-3));
+      float fall = mix(tNoise(vec2(q.x * 0.022, q.y * 0.003)), tNoise(vec2(q.z * 0.022 + 7.0, q.y * 0.003)), side);
+      float fall2 = mix(tNoise(vec2(q.x * 0.085, q.y * 0.01)), tNoise(vec2(q.z * 0.085 + 3.0, q.y * 0.01)), side);
+      rc *= (1.0 - 0.45 * smoothstep(0.58, 0.8, fall)) * (0.82 + 0.36 * fall2);
+      // broken buttresses and darker recesses; sub-pixel joints fade into the rock at long range
       vec2 faceUV = vec2((q.x - q.z * 0.62) * 0.018, hh * 0.0045);
-      float joint = tRidge(faceUV + 0.58 * tNoise(p * 0.008));
-      float rib = smoothstep(0.23, 0.84, joint);
-      rc *= (0.63 + 0.66 * rib) * wl;
-      rc *= mix(1.0, 0.78 + 0.32 * tRidge(vec2(bc * 0.30, q.x * 0.034)), 1.0 - smoothstep(450.0,2200.0,camD));
+      float rib = smoothstep(0.23, 0.84, tRidge(faceUV + 0.58 * tNoise(p * 0.008)));
+      rc *= (0.68 + 0.6 * rib) * wl;
       // forest: dark spruce and pine with gold aspen patches in the lower valley sides
       float fN = tNoise(q.xz * 0.012) * 0.6 + tNoise(q.xz * 0.06) * 0.4;
       vec3 forest = mix(vec3(0.024, 0.042, 0.026), vec3(0.042, 0.06, 0.032), fN) * (0.7 + 0.3 * tNoise(q.xz * 0.5) + 0.3 * tNoise(q.xz * 0.13) + 0.2 * tNoise(q.xz * 0.04)) * wl;
@@ -744,11 +740,16 @@ float tBump = 0.0;
       vec3 scree2 = vec3(0.3, 0.285, 0.25) * (0.78 + 0.34 * tNoise(q.xz * 0.35)) * clamp(wl, 0.8, 1.2);
       vec3 mc = mix(vegC, scree2, scW * (1.0 - rockW * 0.6));
       mc = mix(mc, rc, rockW);
+      // fingers of forest climb the gullies and ledges of the walls, ragged and dotted
+      float finger = smoothstep(0.56, 0.7, tNoise(q.xz * 0.014) * 0.4 + fall * 0.35 + tNoise(q.xz * 0.075) * 0.25) * (1.0 - smoothstep(tl - 450.0, tl - 40.0, hh));
+      mc = mix(mc, forest * 1.15, finger * rockW * 0.9);
       // snow: only above the summit band, in patches on ledges and in the gullies of the north faces
       float sn = (tNoise(q.xz * 0.006) - 0.5) * 420.0 + (tNoise(q.xz * 0.03) - 0.5) * 60.0;
       float snowW = smoothstep(uBands.z, uBands.w, hh + sn) * (1.0 - smoothstep(0.4, 0.62, slope) * 0.55);
       vec3 snowC = vec3(0.62, 0.65, 0.7) * (0.9 + 0.2 * tNoise(q.xz * 0.2));
       mc = mix(mc, snowC, snowW);
+      // a low sun turns the pale walls that face it warm (the Cascade evening over Banff Avenue)
+      mc *= mix(vec3(1.0), vec3(1.42, 1.04, 0.7), (1.0 - smoothstep(0.12, 0.32, uSunDir.y)) * smoothstep(0.0, 0.4, dot(normalize(vTWNormal), uSunDir)) * max(rockW, snowW));
       base = mix(base, mc, mtn);
       tDetail = mix(tDetail, 1.0, mtn * max(rockW, scW));
       // facets of the 30 m model break up into rock: ridged relief at three scales across the faces, fading with distance

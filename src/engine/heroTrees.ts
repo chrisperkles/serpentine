@@ -48,7 +48,7 @@ function barkTube(b: Builder, pts: THREE.Vector3[], radii: number[], seg: number
  * A spray of twigs: a card from `at` along `dir`, bent downwards halfway and folded along its stem, so it never
  * shows as one flat plane. `n` is the crown normal (light wraps the whole crown, not the card).
  */
-function spray(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, len: number, wid: number, roll: number, sag: number, reg: Region, n: THREE.Vector3, ao0: number, ao1: number, bends = 2, fold = 0.25) {
+export function spray(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, len: number, wid: number, roll: number, sag: number, reg: Region, n: THREE.Vector3, ao0: number, ao1: number, bends = 2, fold = 0.25) {
   const side = V().crossVectors(dir, UP).normalize();
   if (side.lengthSq() < 0.5) side.set(1, 0, 0);
   const up = V().crossVectors(side, dir).normalize();
@@ -374,8 +374,11 @@ export class HeroTrees {
   private cells = new Map<string, { kind: number; data: number[] }[]>();
   private at = new THREE.Vector2(1e9, 1e9);
 
+  private radius: number;
+
   /** `kinds`: per kind the variants of its model; `trees`: per kind x, y, z, width, height, rotation, r, g, b … */
-  constructor(kinds: THREE.BufferGeometry[][], trees: number[][][], map: THREE.Texture) {
+  constructor(kinds: THREE.BufferGeometry[][], trees: number[][][], map: THREE.Texture, radius = HERO_R) {
+    this.radius = radius;
     const mat = leafMaterial(map, 'inside', 'hero');
     const depth = leafDepthMaterial(map, 'inside');
     const offset: number[] = [];
@@ -407,12 +410,12 @@ export class HeroTrees {
   }
 
   update(cam: THREE.Vector3) {
-    heroZone.value.set(cam.x, cam.z, HERO_R);
+    heroZone.value.set(cam.x, cam.z, this.radius);
     if (Math.hypot(cam.x - this.at.x, cam.z - this.at.y) < 5) return;
     this.at.set(cam.x, cam.z);
     for (const m of this.meshes) m.count = 0;
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = V(), scl = V();
-    const R = HERO_R + 6;
+    const R = this.radius + 6;
     for (let cx = Math.floor((cam.x - R) / CELL); cx <= Math.floor((cam.x + R) / CELL); cx++) {
       for (let cz = Math.floor((cam.z - R) / CELL); cz <= Math.floor((cam.z + R) / CELL); cz++) {
         for (const { kind, data: d } of this.cells.get(`${cx},${cz}`) ?? []) {

@@ -1,6 +1,7 @@
 {
   "biome": "banff",
   "imagery": "esri",
+  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 270},
   "biomeTweaks": {
     "ferns": false
   }

@@ -4,6 +4,8 @@
 // models, no textures.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { OsmWorld } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { mergeColored } from './Road.ts';
@@ -208,7 +210,12 @@ export function buildBanffWildlife(
 function box(w: number, h: number, l: number, x: number, y: number, z: number): THREE.BufferGeometry {
   return new THREE.BoxGeometry(l, h, w).translate(x, y, z);
 }
-const wheel = (x: number, z: number, r = 0.37) => new THREE.CylinderGeometry(r, r, 0.26, 10).rotateX(Math.PI / 2).translate(x, r, z);
+/** A side outline (x along the car, y up), pushed out to width `w` with softened edges. */
+function side(pts: [number, number][], w: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  return new THREE.ExtrudeGeometry(shape, { depth: w - 0.14, bevelThickness: 0.07, bevelSize: 0.06, bevelOffset: -0.06, bevelSegments: 2, curveSegments: 1 }).translate(0, 0, -(w - 0.14) / 2);
+}
+const wheel = (x: number, z: number, r = 0.37) => new THREE.CylinderGeometry(r, r, 0.26, 14).rotateX(Math.PI / 2).translate(x, r, z);
 
 const PICKUP = ['#f2f2ef', '#1f2329', '#8c1c13', '#b8bcc2', '#2d4a6b', '#4a5d3a'];
 
@@ -218,19 +225,24 @@ export function banffVehicle(kind: 'pickup' | 'suv' | 'motorhome', colour: strin
   const glass = srgb(0.07, 0.09, 0.11), black = srgb(0.06, 0.06, 0.06), trim = srgb(0.5, 0.5, 0.5);
   const parts: [THREE.BufferGeometry, THREE.Color][] = [];
   if (kind === 'pickup') {
-    parts.push([box(2.0, 0.75, 5.4, 0, 0.9, 0), body]);
-    parts.push([box(1.9, 0.62, 2.2, 0.45, 1.58, 0), body]);
-    parts.push([box(1.92, 0.4, 2.0, 0.5, 1.6, 0), glass]);
+    // body and cab cut from their side outlines: sloped bonnet and screen instead of stacked boxes
+    parts.push([side([[-2.7, 0.55], [2.62, 0.55], [2.72, 1.05], [2.5, 1.28], [1.45, 1.4], [0.8, 2.02], [-0.55, 2.02], [-0.68, 1.36], [-2.7, 1.36]], 1.98), body]);
+    parts.push([side([[1.28, 1.45], [0.74, 1.93], [0.22, 1.93], [0.22, 1.45]], 2.05), glass]);
+    parts.push([side([[0.1, 1.45], [0.1, 1.93], [-0.46, 1.93], [-0.52, 1.45]], 2.05), glass]);
+    parts.push([side([[1.43, 1.46], [0.83, 2.0], [0.77, 1.96], [1.33, 1.44]], 1.75), glass]);
     // the bed: darker liner inside the walls
-    parts.push([box(1.7, 0.1, 1.9, -1.7, 1.3, 0), black]);
-    parts.push([box(2.04, 0.14, 0.12, -2.7, 1.2, 0), trim]);
-    for (const [x, z] of [[1.7, 0.92], [1.7, -0.92], [-1.6, 0.92], [-1.6, -0.92]]) parts.push([wheel(x, z, 0.42), black]);
+    parts.push([box(1.7, 0.04, 1.9, -1.7, 1.39, 0), black]);
+    parts.push([box(2.04, 0.14, 0.12, -2.72, 0.78, 0), trim]);
+    parts.push([box(1.9, 0.2, 0.1, 2.75, 0.9, 0), black]);
+    for (const [x, z] of [[1.75, 0.94], [1.75, -0.94], [-1.7, 0.94], [-1.7, -0.94]]) parts.push([wheel(x, z, 0.44), black], [wheel(x, z * 1.02, 0.24), trim]);
   } else if (kind === 'suv') {
-    parts.push([box(1.95, 0.85, 4.8, 0, 0.95, 0), body]);
-    parts.push([box(1.8, 0.62, 2.9, -0.2, 1.7, 0), body]);
-    parts.push([box(1.84, 0.42, 2.7, -0.2, 1.72, 0), glass]);
-    parts.push([box(1.4, 0.05, 2.4, -0.2, 2.04, 0), trim]);
-    for (const [x, z] of [[1.5, 0.9], [1.5, -0.9], [-1.5, 0.9], [-1.5, -0.9]]) parts.push([wheel(x, z, 0.4), black]);
+    parts.push([side([[-2.38, 0.55], [2.32, 0.55], [2.42, 1.0], [2.22, 1.24], [1.25, 1.38], [0.55, 2.04], [-2.05, 2.06], [-2.4, 1.4]], 1.92), body]);
+    parts.push([side([[1.05, 1.44], [0.48, 1.94], [-0.25, 1.94], [-0.25, 1.44]], 1.99), glass]);
+    parts.push([side([[-0.38, 1.44], [-0.38, 1.94], [-1.2, 1.95], [-1.2, 1.44]], 1.99), glass]);
+    parts.push([side([[-1.32, 1.44], [-1.32, 1.95], [-1.98, 1.95], [-2.2, 1.46]], 1.99), glass]);
+    parts.push([side([[1.22, 1.44], [0.57, 2.03], [0.5, 1.99], [1.12, 1.41]], 1.7), glass]);
+    parts.push([box(1.4, 0.05, 2.0, -0.7, 2.13, 0), black]);
+    for (const [x, z] of [[1.55, 0.9], [1.55, -0.9], [-1.5, 0.9], [-1.5, -0.9]]) parts.push([wheel(x, z, 0.41), black], [wheel(x, z * 1.02, 0.23), trim]);
   } else {
     // a Class C motorhome: cab-over bunk, a tall white box with a coloured swoosh
     const stripe = srgb(0.16, 0.26, 0.45);
@@ -257,4 +269,45 @@ export function banffTraffic(): THREE.Group[] {
   PICKUP.slice(0, 4).forEach((c, i) => out.push(banffVehicle('pickup', c), i < 3 ? banffVehicle('suv', PICKUP[(i + 2) % PICKUP.length]) : banffVehicle('suv', '#c7c9cc')));
   out.push(banffVehicle('motorhome', '#f2f2ef'), banffVehicle('motorhome', '#e8e4d8'));
   return out;
+}
+
+/** Cars parked along both kerbs of Banff Avenue and the streets back into town, with gaps and clear crossings. */
+export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THREE.Object3D[] {
+  const r = rand(917);
+  const kinds = [...banffTraffic().slice(0, 8), banffVehicle('suv', '#6b1f24'), banffVehicle('suv', '#dfe1e3')];
+  // one mesh for all of them: a hundred parked cars are one draw call
+  const bodies: THREE.BufferGeometry[] = [];
+  const streets = osm.roads.filter((o) => o.kind !== 'path' && o.kind !== 'footway' && o.kind !== 'track' && o.kind !== 'cycleway');
+  const n = route.x.length;
+  /** A side street meets the kerb here: a road running across ours within a few metres. */
+  const crossing = (x: number, z: number, tx: number, tz: number) => streets.some((road) => {
+    const p = road.pts;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], l2 = dx * dx + dz * dz || 1;
+      if (Math.abs(dx * tx + dz * tz) / Math.sqrt(l2) > 0.75) continue;
+      const t = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / l2));
+      if (Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t) < 8) return true;
+    }
+    return false;
+  });
+  const gap = Math.max(1, Math.round(6.4 / route.step));
+  for (let i = 1; i < n - 1; i += gap) {
+    const s = i * route.step;
+    if (s > 750 && s < route.length - 600) continue;
+    const tx0 = route.x[i + 1] - route.x[i - 1], tz0 = route.z[i + 1] - route.z[i - 1], l = Math.hypot(tx0, tz0) || 1;
+    const tx = tx0 / l, tz = tz0 / l;
+    for (const side of [-1, 1]) {
+      if (r() < 0.3) continue;
+      const x = route.x[i] - tz * side * (halfWidth + 1.8), z = route.z[i] + tx * side * (halfWidth + 1.8);
+      if (crossing(x, z, tx, tz)) continue;
+      const car = kinds[Math.floor(r() * kinds.length)].children[0] as THREE.Mesh;
+      bodies.push(car.geometry.clone().rotateY(Math.atan2(-tz * side, tx * side)).translate(x, route.ele[i] - 0.03, z));
+    }
+  }
+  const geo = bodies.length ? mergeGeometries(bodies) : null;
+  for (const g of bodies) g.dispose();
+  if (!geo) return [];
+  const mesh = new THREE.Mesh(geo, (kinds[0].children[0] as THREE.Mesh).material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return [mesh];
 }

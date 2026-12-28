@@ -117,3 +117,10 @@ Rechecked Banff Avenue, Cascade, Bankhead, the dam and the forest return. The to
 footpaths, small aspens, timber canopies and varied shop glazing. On the dam, rock replaces the grass
 on the lake side. Young spruce now grow in groups near existing forest edges. The bluff remains
 difficult to see from the chase camera. Independent review is pending.
+
+## Showpiece look · 2026-12-28
+
+On in `public/scenes/banff.json` (`&showpiece=0` for the old look): film light, twig-built lodgepole and aspen, spruce
+from `heroTrees.ts`, cured blond bunch grass, warm evening rock. Also: cars parked along Banff Avenue, paving only
+along the townsite's streets, calmer cliff beds with forest in the gullies, hoodoos visible from the road at km 24
+(drawn nearer than real). Independent review is pending.
