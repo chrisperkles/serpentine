@@ -251,15 +251,17 @@ export function banffTraffic(): THREE.Group[] {
   return out;
 }
 
+export const PARKED: [CarKind, string][] = [
+  ['pickup', '#f2f2ef'], ['suv', '#8d9298'], ['pickup', '#1f2329'], ['suv', '#f2f2ef'], ['pickup', '#8c1c13'], ['suv', '#1f2329'],
+  ['estate', '#2d4a6b'], ['hatch', '#b8bcc2'], ['suv', '#6b1f24'], ['van', '#f2f2ef'], ['pickup', '#b8bcc2'], ['estate', '#4a5d3a'],
+];
+
 /** Cars parked along both kerbs of Banff Avenue and the streets back into town, with gaps and clear crossings. */
 export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THREE.Object3D[] {
   const r = rand(917);
-  const kinds: [CarKind, string][] = [
-    ['pickup', '#f2f2ef'], ['suv', '#8d9298'], ['pickup', '#1f2329'], ['suv', '#f2f2ef'], ['pickup', '#8c1c13'], ['suv', '#1f2329'],
-    ['estate', '#2d4a6b'], ['hatch', '#b8bcc2'], ['suv', '#6b1f24'], ['van', '#f2f2ef'], ['pickup', '#b8bcc2'], ['estate', '#4a5d3a'],
-  ];
+  const kinds = PARKED;
   // merged per 100 m of street, so each block switches to the far models on its own and is culled on its own
-  const blocks = new Map<number, { near: THREE.BufferGeometry[]; far: THREE.BufferGeometry[]; shade: THREE.BufferGeometry[] }>();
+  const blocks = new Map<number, ParkedBlock>();
   const mat = carMaterial();
   let shade: THREE.Material | undefined;
   const streets = osm.roads.filter((o) => o.kind !== 'path' && o.kind !== 'footway' && o.kind !== 'track' && o.kind !== 'cycleway');
@@ -289,19 +291,30 @@ export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THR
       // right-hand traffic: each kerb's cars face their own direction, the road on their left
       const m4 = new THREE.Matrix4().makeRotationY(Math.atan2(-tx * side, -tz * side)).setPosition(x, route.ele[i] + 0.02, z);
       // every slot gets its asphalt, so the parking lane runs unbroken past the empty ones
-      const bay = parkingBay(-1, 3, 1.2, 6.6).geometry;
+      const bay = parkingBay(-1, 3, 1.2, gap * route.step + 0.1).geometry;
       b.near.push(bay.clone().applyMatrix4(m4));
       b.far.push(bay.clone().applyMatrix4(m4));
       if (r() < 0.3) continue;
       const [kind, colour] = kinds[Math.floor(r() * kinds.length)];
-      const paint = new THREE.Color(colour);
-      b.near.push(carGeometry(kind, false, paint).clone().applyMatrix4(m4));
-      b.far.push(carGeometry(kind, true, paint).clone().applyMatrix4(m4));
-      const sm = contactShadow(kind);
-      shade = sm.material as THREE.Material;
-      b.shade.push(sm.geometry.clone().applyMatrix4(m4));
+      shade = parkCar(b, kind, colour, m4);
     }
   }
+  return mergeParked(blocks, mat, shade);
+}
+
+export type ParkedBlock = { near: THREE.BufferGeometry[]; far: THREE.BufferGeometry[]; shade: THREE.BufferGeometry[] };
+
+/** Puts one car into its block, `m4` standing it in its bay; returns the contact shadow's material. */
+export function parkCar(b: ParkedBlock, kind: CarKind, colour: string, m4: THREE.Matrix4): THREE.Material {
+  const paint = new THREE.Color(colour), sm = contactShadow(kind);
+  b.near.push(carGeometry(kind, false, paint).clone().applyMatrix4(m4));
+  b.far.push(carGeometry(kind, true, paint).clone().applyMatrix4(m4));
+  b.shade.push(sm.geometry.clone().applyMatrix4(m4));
+  return sm.material as THREE.Material;
+}
+
+/** One mesh per block and distance, so a street of parked cars costs a handful of draw calls. */
+export function mergeParked(blocks: Map<number, ParkedBlock>, mat: THREE.Material, shade: THREE.Material | undefined): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
   for (const b of blocks.values()) {
     const merged = [b.near, b.far, b.shade].map((list) => {

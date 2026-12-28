@@ -6,10 +6,10 @@
 import * as THREE from 'three';
 import type { OsmWorld } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { patchMaterial } from './atmosphere.ts';
-import { banffTraffic } from './banffLife.ts';
+import { mergeParked, PARKED, parkCar, type ParkedBlock } from './banffLife.ts';
 import { banffTownRanges } from './banffTown.ts';
+import { carMaterial } from './cars.ts';
 import { mergeColored } from './Road.ts';
 
 /** From the road edge: parking lane, kerb stone, walk. */
@@ -144,10 +144,11 @@ function grain(): THREE.DataTexture {
 }
 
 /** Cars in the bays along the avenue, where banffParked (banffLife.ts) does not already park them. */
-function bayCars(route: Route, osm: OsmWorld, halfWidth: number): THREE.Mesh | null {
-  const kinds = banffTraffic().slice(0, 8), streets = sideStreets(osm);
+function bayCars(route: Route, osm: OsmWorld, halfWidth: number): THREE.Object3D[] {
+  const streets = sideStreets(osm);
   const gap = Math.max(1, Math.round(6.4 / route.step));
-  const bodies: THREE.BufferGeometry[] = [];
+  const blocks = new Map<number, ParkedBlock>();
+  let shade: THREE.Material | undefined;
   let seed = 41;
   const r = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   for (const [i0, i1] of banffTownRanges(route, osm)) {
@@ -160,17 +161,15 @@ function bayCars(route: Route, osm: OsmWorld, halfWidth: number): THREE.Mesh | n
         if (r() < 0.45) continue;
         const x = route.x[i] - tz * side * (halfWidth + 3), z = route.z[i] + tx * side * (halfWidth + 3);
         if (crosses(streets, x, z, tx, tz, 8)) continue;
-        const car = kinds[Math.floor(r() * kinds.length)].children[0] as THREE.Mesh;
-        bodies.push(car.geometry.clone().rotateY(Math.atan2(-tz * side, tx * side)).translate(x, route.ele[i] - 0.03, z));
+        const key = Math.floor(s / 100);
+        let b = blocks.get(key);
+        if (!b) blocks.set(key, (b = { near: [], far: [], shade: [] }));
+        const [kind, colour] = PARKED[Math.floor(r() * PARKED.length)];
+        shade = parkCar(b, kind, colour, new THREE.Matrix4().makeRotationY(Math.atan2(-tx * side, -tz * side)).setPosition(x, route.ele[i] - 0.03, z));
       }
     }
   }
-  const geo = bodies.length ? mergeGeometries(bodies) : null;
-  for (const g of bodies) g.dispose();
-  if (!geo) return null;
-  const mesh = new THREE.Mesh(geo, (kinds[0].children[0] as THREE.Mesh).material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
+  return mergeParked(blocks, carMaterial(), shade);
 }
 
 export function banffStreet(route: Route, osm: OsmWorld, halfWidth: number, groundAt: (x: number, z: number) => number): THREE.Object3D[] {
@@ -300,6 +299,5 @@ export function banffStreet(route: Route, osm: OsmWorld, halfWidth: number, grou
   furniture?.dispose();
   const mesh = new THREE.Mesh(geo, patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, map: grain() }), { key: 'banff-street' }));
   mesh.castShadow = mesh.receiveShadow = true;
-  const cars = bayCars(route, osm, halfWidth);
-  return cars ? [mesh, cars] : [mesh];
+  return [mesh, ...bayCars(route, osm, halfWidth)];
 }

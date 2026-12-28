@@ -1,6 +1,7 @@
 // The Marktplatz in St. Wolfgang (biome.lakeChurches, over the biome.paved stretches): setts wall to wall, a fountain,
 // benches, geranium tubs and people standing about. Where each thing stands is an estimate.
 
+import { reachesRoad } from './Buildings.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patchMaterial } from './atmosphere.ts';
@@ -13,6 +14,8 @@ export interface SquareSite {
   heightAt: (x: number, z: number) => number;
   /** The drawn terrain mesh: the fine heights arrive after the square is laid out, so it is re-draped on it. */
   drawn: { drawnTile(x: number, z: number): object | null; drawnHeight(tile: object, x: number, z: number): number };
+  /** half the asphalt width plus a margin, as Buildings gets it */
+  clear: number;
   water: (x: number, z: number) => boolean;
   buildings: { ring: Float32Array }[];
   paved: [number, number][];
@@ -90,9 +93,16 @@ export class Square extends THREE.Group {
     if (t) for (let i = 0; i < t.loopN; i++) line.push([t.x[i], t.z[i]]);
     if (!line.length) return;
     const near = (x: number, z: number) => index.nearest(x, z, REACH + 4);
+    // boxes first: the crossing test alone claimed long strips of open ground as built over
+    // Buildings.ts leaves out houses whose footprint reaches the asphalt: that ground is open, so pave it
+    const houses = site.buildings.filter((b) => !reachesRoad(b.ring, index, site.clear)).map((b) => {
+      const x = [...b.ring].filter((_, i) => !(i & 1)), z = [...b.ring].filter((_, i) => i & 1);
+      return { ring: b.ring, x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) };
+    });
+    const built = (x: number, z: number) => houses.some((h) => x >= h.x0 && x <= h.x1 && z >= h.z0 && z <= h.z1 && inside(h.ring, x, z));
     const onSquare = (x: number, z: number) => {
       const n = near(x, z);
-      return n.index >= 0 && n.dist > ROAD && n.dist < REACH && (n.turn || within(n.f * route.step)) && !water(x, z) && !site.buildings.some((b) => inside(b.ring, x, z));
+      return n.index >= 0 && n.dist > ROAD && n.dist < REACH && (n.turn || within(n.f * route.step)) && !water(x, z) && !built(x, z);
     };
 
     const xs = line.map((p) => p[0]), zs = line.map((p) => p[1]);
