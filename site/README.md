@@ -8,6 +8,7 @@ new road in the app appears here by itself, with its own page, once it has a cli
 | --- | --- |
 | Start page | `src/index.html`, `src/style.css`, `src/main.js` |
 | The page of each road | `src/road.html`, filled from `public/routes` |
+| Longer texts: a road's story, and the pages under `/guides` | `text/roads/<id>.md`, `text/guides/<address>.md`; the Markdown they can use is in `text.mjs`. The gradient and time tables of the climbs are worked out by the build |
 | Questions and answers | `faq.json`; the only markup is `[text](address)` |
 | Opening film | `scenes.json` lists the shots: road, km, light, seconds, camera, caption. `scripts/bake-hero.mjs` records them from the 3D engine into `shots/hero` (one shot again by its id, `--still` for a picture), `node hero.mjs` cuts them into `src/hero*` (needs ffmpeg). Commit the result, and keep the AV1 level in `src/index.html` the same as ffprobe reports |
 | For search engines and agents: structured data, `sitemap.xml`, `robots.txt`, `llms.txt`, a Markdown copy of every page | written by `build.mjs` from the same data |

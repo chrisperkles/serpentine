@@ -161,6 +161,20 @@ details a { text-underline-offset: 3px; }
 .others a { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; min-height: 48px; padding-block: 12px; border-top: 1px solid var(--ink-3); text-decoration: none; font: 600 21px/1.15 var(--cond); }
 .others a:hover span { text-decoration: underline; text-underline-offset: 4px; }
 .others small { flex: none; font: 400 14px/1.2 Barlow, sans-serif; color: var(--mist); }
+.road h1.long { font-size: clamp(38px, 5.4vw, 66px); max-width: 17em; }
+.prose { max-width: 760px; }
+.prose h2 { margin-top: 48px; font-size: clamp(28px, 3vw, 36px); }
+.prose > p, .prose ul, .prose ol, .scroll { margin-top: 14px; }
+.prose > p:first-child { margin-top: 32px; }
+.prose ul, .prose ol { padding-left: 1.3em; }
+.prose li + li { margin-top: 8px; }
+.prose a { text-decoration-color: var(--signal); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.scroll { overflow-x: auto; }
+.prose table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.prose tr { border-bottom: 1px solid var(--ink-3); }
+.prose th, .prose td { padding: 9px 20px 9px 0; text-align: left; vertical-align: top; }
+.prose thead th { color: var(--mist); font-weight: 400; font-size: 14px; }
+.after { margin-top: 40px; }
 footer { background: #091319; padding-block: 36px 44px; }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; margin-bottom: 14px; }
 .links a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }

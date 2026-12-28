@@ -6,6 +6,9 @@ import { dmgUrl } from '../site/api/download.js';
 import { POST, signups } from '../site/api/notify.js';
 // @ts-expect-error plain JavaScript, as Vercel runs it
 import middleware from '../site/middleware.js';
+// @ts-expect-error plain JavaScript, as the build runs it
+import { minutes, toHtml, toMarkdown } from '../site/text.mjs';
+import { DEFAULT_PHYSICS, steadySpeed } from '../src/sim/physics.ts';
 
 // 1. /download names the newest .dmg, and gives up on anything that isn't a release tag
 {
@@ -77,6 +80,17 @@ import middleware from '../site/middleware.js';
   assert.equal(lost.status, 404);
   assert.match(await lost.text(), /llms\.txt/);
   globalThis.fetch = real;
+}
+
+// 6. the longer texts: times on the climbs match the app's own physics, tables survive as HTML and Markdown
+{
+  const ramp = { from: 0, to: 1000, low: 500, high: 580, grade: 8 };
+  const speed = steadySpeed(250, 8, 540, { ...DEFAULT_PHYSICS, mass: 83 });
+  assert.ok(Math.abs(minutes([ramp], 250, 83) - 1000 / speed / 60) < 0.02);
+  const table = '| A | B |\n| 1 | [x](/y) |';
+  assert.match(toHtml(table), /<th scope="col">A<\/th>.*<a href="\/y">x<\/a>/);
+  assert.equal(toMarkdown(table), '| A | B |\n| --- | --- |\n| 1 | [x](/y) |');
+  assert.equal(toHtml('a < b'), '<p>a &lt; b</p>');
 }
 
 console.log('site: ok');
