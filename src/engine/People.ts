@@ -434,7 +434,7 @@ function hairGeometry(long: boolean): THREE.BufferGeometry {
   const skull = HEAD.slice(3, 9).map(([y, w, d, z = 0]): Ring => [y, w * 1.1 + 0.004, d * 1.09 + 0.004, z + 0.004]);
   const rings: Ring[] = [...(long ? [[1.43, 0.06, 0.03, 0.09], [1.47, 0.115, 0.06, 0.07], [1.54, 0.1, 0.08, 0.035]] as Ring[] : []), ...skull, [1.803, 0, 0, 0.012]];
   const low = long ? 3 : 0;
-  return shell(0, rings, 12, (p, a, j) => {
+  return shell(0, rings, 10, (p, a, j) => {
     const front = -Math.sin(a), y = p[1];
     // the hairline: high on the forehead, lower at the temples, down to the nape behind
     const line = front > 0.8 ? 1.735 : front > 0.3 ? 1.7 : front > -0.3 ? (long ? 1.4 : 1.66) : 0;
@@ -447,26 +447,23 @@ function hairGeometry(long: boolean): THREE.BufferGeometry {
 
 function body(): Raw {
   const leg = (s: number) => shell(s * 0.092, [
-    [0.07, 0.04, 0.043], [0.14, 0.04, 0.045], [0.24, 0.047, 0.055, 0.008], [0.36, 0.058, 0.068, 0.012], [KNEE, 0.05, 0.054],
-    [0.57, 0.057, 0.064], [0.69, 0.07, 0.079], [0.83, 0.084, 0.092], [0.94, 0.088, 0.1], [1.01, 0.062, 0.076],
-  ]);
+    [0.07, 0.04, 0.043], [0.22, 0.045, 0.052, 0.006], [0.36, 0.058, 0.068, 0.012], [KNEE, 0.05, 0.054],
+    [0.66, 0.068, 0.076], [0.85, 0.085, 0.093], [1.01, 0.062, 0.076],
+  ], 7);
   const shoe = (s: number) => shell(s * 0.092, [
     [0, 0, 0, -0.04], [0.004, 0.052, 0.126, -0.045], [0.032, 0.056, 0.132, -0.045], [0.07, 0.049, 0.108, -0.03],
     [0.108, 0.044, 0.058, -0.002], [0.116, 0, 0],
-  ]);
+  ], 6);
   const arm = (s: number) => shell(s * SHOULDER_X, [
-    [0.915, 0.022, 0.027], [0.99, 0.029, 0.033], [1.09, 0.041, 0.045], [ELBOW, 0.037, 0.041],
+    [0.915, 0.022, 0.027], [1.09, 0.041, 0.045], [ELBOW, 0.037, 0.041],
     [1.26, 0.043, 0.048], [1.37, 0.046, 0.054], [1.43, 0.046, 0.054], [1.462, 0.03, 0.038], [1.474, 0, 0],
-  ], 7);
-  const hand = (s: number) => mergeGeometries([
-    new THREE.SphereGeometry(1, 7, 5).scale(0.024, 0.058, 0.036).translate(s * SHOULDER_X, 0.87, -0.006),
-    new THREE.SphereGeometry(1, 5, 3).scale(0.012, 0.03, 0.013).rotateX(0.6).translate(s * (SHOULDER_X - 0.012), 0.89, -0.037),
-  ])!;
+  ], 6);
+  const hand = (s: number) => new THREE.SphereGeometry(1, 6, 4).scale(0.025, 0.06, 0.037).translate(s * SHOULDER_X, 0.87, -0.006);
   return {
     torso: shell(0, [
-      [0.9, 0, 0], [0.915, 0.15, 0.104], [0.97, 0.17, 0.118], [1.04, 0.156, 0.106], [1.12, 0.146, 0.098], [1.22, 0.163, 0.112, -0.008],
-      [1.32, 0.19, 0.126, -0.012], [1.4, 0.21, 0.11, -0.004], [1.448, 0.186, 0.092], [1.488, 0.106, 0.07], [1.505, 0.05, 0.05],
-    ], 12),
+      [0.915, 0, 0], [0.97, 0.17, 0.118], [1.04, 0.156, 0.106], [1.12, 0.146, 0.098], [1.22, 0.163, 0.112, -0.008],
+      [1.32, 0.19, 0.126, -0.012], [1.4, 0.21, 0.11, -0.004], [1.448, 0.186, 0.092], [1.5, 0.06, 0.055],
+    ], 10),
     head: shell(0, HEAD, 12),
     // a rucksack: flat against the back, squared at the bottom, rounded at the top
     pack: shell(0, [[1.075, 0, 0, 0.14], [1.085, 0.11, 0.05, 0.155], [1.2, 0.125, 0.068, 0.165], [1.34, 0.115, 0.062, 0.158], [1.405, 0.08, 0.045, 0.14], [1.42, 0, 0, 0.13]], 10),
@@ -507,7 +504,7 @@ export class PersonKit {
   private looks: Look[] = [];
   private byKind: Record<LookKind, number[]> = { run: [], walk: [], city: [], beach: [] };
   private cache = new Map<string, THREE.BufferGeometry>();
-  private mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }), { key: 'parkperson' });
+  private mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }), { key: 'parkperson' });
   readonly material = this.mat;
 
   private constructor(raw: Raw, seed = 31) {
@@ -554,7 +551,7 @@ export class PersonKit {
       ];
       const hair = (g: THREE.BufferGeometry) => parts.push(paint(g, lk.hair, 0, strands));
       const hat = (g: THREE.BufferGeometry) => parts.push(paint(g, lk.hat));
-      for (const s of [-1, 1]) parts.push(paint(new THREE.SphereGeometry(1, 6, 4).scale(0.011, 0.026, 0.017).translate(s * 0.079, 1.657, 0.006), lk.skin, 0, () => 0.9));
+      for (const s of [-1, 1]) parts.push(paint(new THREE.SphereGeometry(1, 5, 3).scale(0.011, 0.026, 0.017).translate(s * 0.079, 1.657, 0.006), lk.skin, 0, () => 0.9));
       if (lk.style !== 'bald') hair(hairGeometry(lk.style === 'long'));
       if (lk.style === 'pony') {
         hair(shell(0, [[1.5, 0, 0, 0.13], [1.56, 0.028, 0.03, 0.145], [1.64, 0.04, 0.042, 0.135], [1.7, 0.03, 0.032, 0.11], [1.725, 0.012, 0.012, 0.085]], 7));
@@ -571,16 +568,16 @@ export class PersonKit {
       }
       if (!bare) {
         // collar, and the shirt in the open front of a jacket
-        parts.push(paint(new THREE.CylinderGeometry(0.052, 0.066, 0.03, 9, 1, true).translate(0, 1.498, 0.002), lk.shirt ?? lk.top, 0, () => (lk.shirt ? 1 : 0.7)));
+        parts.push(paint(new THREE.CylinderGeometry(0.052, 0.066, 0.03, 7, 1, true).translate(0, 1.498, 0.002), lk.shirt ?? lk.top, 0, () => (lk.shirt ? 1 : 0.7)));
         if (lk.shirt) {
           const f = lk.fem ? -0.018 : 0;
           parts.push(paint(facet([[0, 1.2, -0.128 + f], [-0.024, 1.33, -0.141 + f], [-0.046, 1.46, -0.1], [0.046, 1.46, -0.1], [0.024, 1.33, -0.141 + f]]), lk.shirt, 0, (_x, y) => 0.75 + (y - 1.2)));
         }
       }
-      if (lk.scarf) parts.push(paint(new THREE.TorusGeometry(0.058, 0.022, 5, 10).rotateX(Math.PI / 2).translate(0, 1.492, -0.004), lk.scarf, 0, strands));
+      if (lk.scarf) parts.push(paint(new THREE.TorusGeometry(0.058, 0.022, 4, 8).rotateX(Math.PI / 2).translate(0, 1.492, -0.004), lk.scarf, 0, strands));
       if (lk.hem) {
         const len = lk.hem.len;
-        const skirt = new THREE.CylinderGeometry(0.162, 0.175 + len * 0.22, len, 16, 3, true).scale(1, 1, 0.76);
+        const skirt = new THREE.CylinderGeometry(0.162, 0.175 + len * 0.22, len, 14, 2, true).scale(1, 1, 0.76);
         parts.push(paint(skirt.translate(0, 1.04 - len / 2, 0), lk.hem.col, 0, (x, y, z) => (0.86 + 0.14 * Math.sin(Math.atan2(z, x) * 9) * (1.04 - y) * 2.4) * (y < 1.06 - len ? 0.78 : 1)));
       }
       if (lk.pack) {
@@ -604,16 +601,16 @@ export class PersonKit {
       if (long) {
         up.push(paint(upper, lk.top, 0, inner));
         // the cuff stands off the wrist
-        lower.push(paint(new THREE.CylinderGeometry(0.035, 0.033, 0.04, 8, 1, true).translate(side * SHOULDER_X, 0.945, 0), lk.top, 0, () => 0.72));
+        lower.push(paint(new THREE.CylinderGeometry(0.035, 0.033, 0.04, 6, 1, true).translate(side * SHOULDER_X, 0.945, 0), lk.top, 0, () => 0.72));
       } else {
         const end = lk.sleeve === 'short' ? 1.29 : 1.4;
         const [lo, hi] = splitY(upper, end);
         up.push(paint(hi, lk.top, 0, inner), paint(lo, lk.skin, 0, inner));
-        if (!lk.top.equals(lk.skin)) up.push(paint(new THREE.CylinderGeometry(0.051, 0.053, 0.026, 7, 1, true).translate(side * SHOULDER_X, end, 0), lk.top, 0, () => 0.8));
+        if (!lk.top.equals(lk.skin)) up.push(paint(new THREE.CylinderGeometry(0.051, 0.053, 0.026, 6, 1, true).translate(side * SHOULDER_X, end, 0), lk.top, 0, () => 0.8));
       }
       lower.push(paint(fore, long ? lk.top : lk.skin, 0, inner), paint(side < 0 ? r.handL : r.handR, lk.skin));
       const lowerBent = bendAt(mergeGeometries(lower.map((g) => (g.index ? g.toNonIndexed() : g)))!, ELBOW, bend);
-      const joint = paint(new THREE.SphereGeometry(0.038, 6, 4).translate(side * SHOULDER_X, ELBOW, 0), long ? lk.top : lk.skin, 0, inner);
+      const joint = paint(new THREE.SphereGeometry(0.038, 5, 3).translate(side * SHOULDER_X, ELBOW, 0), long ? lk.top : lk.skin, 0, inner);
       return mergeGeometries([...up, lowerBent, joint].map((g) => (g.index ? g.toNonIndexed() : g)))!.translate(-side * SHOULDER_X, -SHOULDER_Y, 0);
     });
   }
@@ -642,7 +639,7 @@ export class PersonKit {
     const [under, upper] = splitY(boot, 0.026);
     const shin = mergeGeometries([
       dress(pick(pants, (v) => cy(v) < KNEE)), paint(upper, lk.shoe), paint(under, sole),
-      paint(new THREE.SphereGeometry(long ? 0.056 : 0.05, 6, 4).translate(side * 0.092, KNEE, 0), kneeCol, 0, tight ? trouser : bareShade),
+      paint(new THREE.SphereGeometry(long ? 0.056 : 0.05, 5, 3).translate(side * 0.092, KNEE, 0), kneeCol, 0, tight ? trouser : bareShade),
     ].map((g) => (g.index ? g.toNonIndexed() : g)))!;
     this.cache.set(key + 't', thigh);
     this.cache.set(key + 's', shin);

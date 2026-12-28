@@ -24,3 +24,5 @@
 - **Mannequin people.** New rounded body for every city route (Rio included): face
   facets, hair shells, collars, cuffs, soles, rucksack, baked tone. Per-vertex fold noise on a coarse mesh reads as a
   check pattern; keep tone gradients smooth (`People.ts`).
+- **Richer figures cost 52 % more triangles.** London pools hundreds. Fix: 6 to 10 sides and fewer rings, spheres
+  5 x 3; 1466 triangles against 1334 before (`People.ts`). Frame ms alone swung too much to judge; count triangles.
