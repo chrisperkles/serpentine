@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import type { OsmWorld } from '../geo/osm.ts';
-import type { Route } from '../geo/route.ts';
+import type { Route, RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { banffTownRanges } from './banffTown.ts';
 import { mergeColored } from './Road.ts';
@@ -12,9 +12,18 @@ import { mergeColored } from './Road.ts';
 /** From the road edge: parking lane, kerb stone, walk. */
 const LANE = 4.3, KERB = 0.22, WALK = 8.6, LIFT = 0.13;
 
+/** Whether a point lies on the built lane or walk: no grass grows there. */
+export function banffPaved(route: Route, index: RouteIndex, osm: OsmWorld, halfWidth: number): (x: number, z: number) => boolean {
+  const ranges = banffTownRanges(route, osm), reach = halfWidth + WALK + 0.3;
+  return (x, z) => {
+    const n = index.nearest(x, z, reach);
+    return n.index >= 0 && n.dist < reach && ranges.some(([a, b]) => n.index >= a && n.index <= b);
+  };
+}
+
 export function banffStreet(route: Route, osm: OsmWorld, halfWidth: number): THREE.Mesh {
   const col = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
-  const asphalt = col(0.25, 0.26, 0.27), kerb = col(0.7, 0.68, 0.64), iron = col(0.1, 0.13, 0.12), wood = col(0.45, 0.3, 0.18);
+  const asphalt = col(0.43, 0.43, 0.44), kerb = col(0.7, 0.68, 0.64), iron = col(0.1, 0.13, 0.12), wood = col(0.45, 0.3, 0.18);
   const pavers = [col(0.62, 0.57, 0.5), col(0.57, 0.53, 0.47), col(0.65, 0.59, 0.51), col(0.55, 0.49, 0.43)];
   const banners = [col(0.08, 0.36, 0.4), col(0.72, 0.5, 0.14), col(0.5, 0.1, 0.13)];
   const petals = [col(0.75, 0.1, 0.12), col(0.85, 0.3, 0.55), col(0.95, 0.75, 0.1), col(0.9, 0.9, 0.85)];
@@ -64,10 +73,10 @@ export function banffStreet(route: Route, osm: OsmWorld, halfWidth: number): THR
         const e = halfWidth;
         const strip = (d0: number, u0: number, d1: number, u1: number, normal: [number, number, number], c: THREE.Color) =>
           quad([at(f, side, d0, u0), at(g, side, d0, u0), at(g, side, d1, u1), at(f, side, d1, u1)], normal, c);
-        strip(e - 0.05, -0.012, e + LANE, -0.012, [0, 1, 0], asphalt);
+        strip(e - 0.02, -0.004, e + LANE, -0.004, [0, 1, 0], asphalt);
         const [mx, , mz] = at(f, side, e + 6, 0);
         if (crossing(mx, mz, f.tx, f.tz)) continue;
-        strip(e + LANE, -0.012, e + LANE, LIFT, [f.tz * side, 0, -f.tx * side], kerb);
+        strip(e + LANE, -0.004, e + LANE, LIFT, [f.tz * side, 0, -f.tx * side], kerb);
         strip(e + LANE, LIFT, e + LANE + KERB, LIFT, [0, 1, 0], kerb);
         const rows = 3, w = (WALK - LANE - KERB) / rows;
         for (let k = 0; k < rows; k++) strip(e + LANE + KERB + k * w + 0.015, LIFT, e + LANE + KERB + (k + 1) * w - 0.015, LIFT, [0, 1, 0], pavers[(n * 7 + k * 3 + (side > 0 ? 1 : 0)) % pavers.length]);

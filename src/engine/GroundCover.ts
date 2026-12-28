@@ -197,6 +197,8 @@ export interface GroundCoverOptions {
   roads?: Line[];
   fields?: Fields;
   isWater?: (x: number, z: number) => boolean;
+  /** Built paving beyond the road (Banff's town walk). */
+  paved?: (x: number, z: number) => boolean;
   density?: number;
   /** The drawn terrain mesh, for the showpiece's grass. */
   drawn?: HeroGroundOptions['drawn'];
@@ -457,7 +459,7 @@ export class GroundCover extends THREE.Group {
       },
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
-        if (o.isWater?.(x, z) || onPath?.(x, z)) return true;
+        if (o.isWater?.(x, z) || onPath?.(x, z) || o.paved?.(x, z)) return true;
         // the townsite's pavements carry no blades (banffTown.ts)
         if (this.biome.townGround && o.coverAt?.(x, z) === 2) return true;
         // a city's blades grow on park lawns only: never on the pavement, a footpath, a square or a yard
@@ -569,7 +571,7 @@ export class GroundCover extends THREE.Group {
           if (near.index >= 0 && near.dist < halfWidth + 0.5) continue;
           if (B.streets && d < halfWidth + STREET_LEDGE + 0.1) continue;
           if (this.onOtherRoad(x, z)) continue;
-          if (isWater?.(x, z)) continue;
+          if (isWater?.(x, z) || this.o.paved?.(x, z)) continue;
           const cover = this.o.coverAt?.(x, z) ?? 0;
           const canopy = this.o.canopyAt?.(x, z) ?? 0;
           // Broken rock faces on the water side of the earth dam. Use the

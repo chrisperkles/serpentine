@@ -45,6 +45,7 @@ import type { RemoteRider } from '../sim/session.ts';
 import type { Segment } from '../sim/segments.ts';
 import { loadMarkFonts, SegmentMarks } from './SegmentMarks.ts';
 import { banffTownRanges, paintBanffTown } from './banffTown.ts';
+import { banffPaved } from './banffStreet.ts';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -576,6 +577,7 @@ export class Engine {
       halfWidth: world.halfWidth,
       groundHeight: (x, z) => world.terrain.groundHeight(x, z),
       drawn: world.terrain,
+      paved: this.biome.townGround && osm ? banffPaved(world.route, world.index, osm, world.halfWidth) : undefined,
       roads: osm?.roads,
       isWater: mask
         ? (x, z) => {
@@ -1089,12 +1091,15 @@ export class Engine {
   }
 
   private ridgeAt = new THREE.Vector2(1e9, 1e9);
+  private ridgeAge = 0;
 
   /** The skyline around the camera for the lakes' mirror (terrainMaterial uRidge), measured again every 150 m. */
   private updateRidge() {
     const c = this.camera.position, t = this.world?.terrain;
-    if (!t || Math.hypot(c.x - this.ridgeAt.x, c.z - this.ridgeAt.y) < 150) return;
+    // (also every few seconds: at the start the far elevation tiles are still on their way)
+    if (!t || (this.ridgeAge-- > 0 && Math.hypot(c.x - this.ridgeAt.x, c.z - this.ridgeAt.y) < 150)) return;
     this.ridgeAt.set(c.x, c.z);
+    this.ridgeAge = 90;
     const out = terrainUniforms.uRidge.value;
     for (let k = 0; k < out.length; k++) {
       const a = (k / out.length) * Math.PI * 2;

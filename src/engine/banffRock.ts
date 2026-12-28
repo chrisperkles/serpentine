@@ -85,20 +85,20 @@ export function buildHoodoos(cx: number, cz: number, dirX: number, dirZ: number,
       let b: number, h: number;
       if (face) {
         const cut = Math.sin(Math.PI * Math.min(1, u * 1.15));
-        b = 6 + u * 13 - (rill * 4.5 + fine * 1.2) * cut + (vnoise(a * 0.03, 2) - 0.5) * 9;
+        b = 6 + u * 13 - (rill * 7 + fine * 2) * cut + (vnoise(a * 0.03, 2) - 0.5) * 9;
         h = H * Math.pow(u, 1.45) * (1 - 0.12 * (1 - rill) * cut);
       } else {
         b = 19 + u * 24 + (vnoise(a * 0.03, 2) - 0.5) * 9 * (1 - u);
         h = H * (1 - u * u);
       }
       const [x, z] = at(a, b);
-      const band = 0.9 + 0.2 * vnoise(h * 0.9, a * 0.015);
+      const band = 0.72 + 0.56 * vnoise(h * 0.75, a * 0.015);
       if (face) {
         c.copy(buff).lerp(pale, rill * 0.8);
         if (u > 0.93) c.lerp(grass, 0.7);
         if (u < 0.2) c.lerp(grass, (0.2 - u) * 4 * vnoise(a * 0.3, u * 9));
       } else c.copy(grass).lerp(buff, Math.max(0, 0.5 - u * 2));
-      vert(x, ground(x, z) - 0.6 + h + (j === 0 ? -0.4 : 0), z, c, band * (face ? 0.7 + 0.45 * rill : 0.9 + 0.3 * hash(i, j)));
+      vert(x, ground(x, z) - 0.6 + h + (j === 0 ? -0.4 : 0), z, c, band * (face ? 0.45 + 0.7 * rill + 0.15 * fine : 0.9 + 0.3 * hash(i, j)));
     }
   }
   for (let i = 0; i < COLS; i++) {
@@ -112,20 +112,20 @@ export function buildHoodoos(cx: number, cz: number, dirX: number, dirZ: number,
   const SIDES = 9, RINGS = 10;
   for (let k = 0; k < 14; k++) {
     const ca = (rnd() - 0.5) * 80, cb = (rnd() - 0.45) * 14;
-    const spires = 2 + Math.floor(rnd() * 3), big = 8 + rnd() * 11;
+    const spires = 3 + Math.floor(rnd() * 3), big = 8 + rnd() * 10;
     for (let j = 0; j < spires; j++) {
-      const [x, z] = at(ca + (rnd() - 0.5) * 7, cb + (rnd() - 0.5) * 5);
+      const [x, z] = at(ca + (rnd() - 0.5) * 6, cb + (rnd() - 0.5) * 4);
       const y = ground(x, z);
       const hgt = big * (j === 0 ? 1 : 0.4 + rnd() * 0.45);
-      const r0 = 0.9 + hgt * (0.14 + rnd() * 0.05);
+      const r0 = 1.1 + hgt * (0.17 + rnd() * 0.06);
       const base = pos.length / 3;
       const tone = 0.88 + rnd() * 0.24;
       const lean = (rnd() - 0.5) * 0.08;
-      const capped = j === 0 || rnd() < 0.35;
+      const capped = rnd() < (j === 0 ? 0.75 : 0.25);
       for (let i = 0; i <= RINGS; i++) {
         const t = i / RINGS;
         // a broad skirt, a column, a thin neck under the cap
-        const r = r0 * (0.2 + 0.8 * Math.pow(1 - t, 1.6)) * (capped && i === RINGS ? 0.8 : i === RINGS ? 0.2 : 1);
+        const r = r0 * (capped ? 0.34 + 0.66 * Math.pow(1 - t, 1.3) : 0.08 + 0.92 * Math.pow(1 - t, 1.1));
         for (let s = 0; s < SIDES; s++) {
           const ang = (s / SIDES) * Math.PI * 2 + k;
           // flutes run the whole height: the same side of each ring stands out
@@ -142,7 +142,7 @@ export function buildHoodoos(cx: number, cz: number, dirX: number, dirZ: number,
       }
       if (!capped) continue;
       // the boulder on top, wider than the neck that carries it
-      const cr = r0 * (0.3 + rnd() * 0.14) + 0.35, ch = cr * 1.1;
+      const cr = r0 * (0.34 + rnd() * 0.1), ch = cr * 0.95;
       const tx = x + lean * hgt, tz = z, ty = y - 0.8 + hgt;
       const top = vert(tx, ty + ch, tz, cap, 1.25), bot = vert(tx, ty - 0.3, tz, cap, 0.7), ring: number[] = [];
       for (let s = 0; s < 7; s++) {

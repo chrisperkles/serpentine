@@ -773,6 +773,8 @@ float tBump = 0.0;
       vec3 forest = mix(vec3(0.024, 0.042, 0.026), vec3(0.042, 0.06, 0.032), fN) * (0.7 + 0.3 * tNoise(q.xz * 0.5) + 0.3 * tNoise(q.xz * 0.13) + 0.2 * tNoise(q.xz * 0.04)) * wl;
       float aspen = smoothstep(0.66, 0.78, tNoise(q.xz * 0.011 + 5.0)) * smoothstep(0.55, 0.75, tNoise(q.xz * 0.09)) * (1.0 - smoothstep(1700.0, 1950.0, hh));
       forest = mix(forest, vec3(0.2, 0.14, 0.035) * wl, aspen * 0.8);
+      // crowns of 7 m and stands of 30 m: far forest is grain, not a lawn
+      forest *= mix(1.0, (0.45 + 1.1 * smoothstep(0.3, 0.72, tNoise(q.xz * 0.14))) * (0.75 + 0.5 * tNoise(q.xz * 0.033 + 4.0)), 1.0 - smoothstep(2500.0, 6500.0, camD));
       // the tree line wanders with aspect and soil (uBands.y is the tree line); above it a band of meadow and
       // krummholz, then scree and bare rock
       float tl = uBands.y + (tNoise(q.xz * 0.004) - 0.5) * 260.0;
@@ -791,7 +793,7 @@ float tBump = 0.0;
       mc = mix(mc, forest * 1.15, finger * rockW * 0.9);
       // couloirs cut deep enough to read from kilometres off, pale scree cones spilling from their mouths
       float gully = smoothstep(0.6, 0.74, fall + (tNoise(q.xz * 0.02) - 0.5) * 0.25);
-      mc *= 1.0 - 0.34 * gully * rockW * smoothstep(tl - 500.0, tl, hh);
+      mc *= 1.0 - 0.5 * gully * rockW * smoothstep(tl - 500.0, tl, hh);
       float cone = smoothstep(0.55, 0.8, fall) * smoothstep(1580.0, 1680.0, hh) * (1.0 - smoothstep(1780.0, 2000.0, hh + (tNoise(q.xz * 0.03) - 0.5) * 160.0));
       mc = mix(mc, scree2 * 0.95, cone * smoothstep(0.05, 0.12, slope) * 0.85);
       // the first autumn snow lies on the ledges and in the gullies well below the summits
@@ -809,7 +811,8 @@ float tBump = 0.0;
       // facets of the 30 m model break up into rock: ridged relief at three scales across the faces, fading with distance
       float rr = tRidge(q.xz * 0.045 + q.y * 0.03) * 0.5 + tRidge(q.xz * 0.15 + q.y * 0.1) * 0.3 + tRidge(q.xz * 0.5 + q.y * 0.3) * 0.2;
       float rfade = 1.0 - smoothstep(1500.0, 9000.0, camD);
-      tBump = mix(tBump, (rr - 0.5) * 4.0 * rfade * (0.3 + 0.7 * rockW), mtn);
+      // the couloirs are cut in, so the low sun models them
+      tBump = mix(tBump, (rr - 0.5) * 4.0 * rfade * (0.3 + 0.7 * rockW) - gully * rockW * 3.5, mtn);
     }
   }
   // bare buff till and sandstone under the hoodoos: pale, streaked down the slope, with a ragged edge
@@ -956,11 +959,11 @@ float tBump = 0.0;
     vec3 mtn = mix(vec3(0.012, 0.03, 0.022), rock, smoothstep(0.34, 0.58, rel + (grain - 0.5) * 0.45));
     mtn = mix(mtn, atmoSky(normalize(vec3(rf.x, 0.05, rf.z))), 0.22);
     vec3 mirror = mix(mtn, atmoSky(normalize(vec3(rf.x, rf.y + 0.03, rf.z))), smoothstep(-0.008, 0.008, te - ridge));
-    water = mix(body * (0.9 + 0.2 * ripple), mirror, clamp(fr * (0.8 + 0.5 * slick) + 0.1 * slick, 0.0, 0.82));
+    water = mix(body * (0.9 + 0.2 * ripple), mirror, clamp(fr * (0.62 + 0.45 * slick) + 0.08 * slick, 0.0, 0.66));
     // glitter: sparks on the ripple faces under the sun, a soft road below them
     float sg = max(dot(rf, uSunDir), 0.0);
     float spark = smoothstep(0.55, 0.82, tNoise(wp * vec2(1.6, 2.7) + vec2(t * 0.7, -t * 0.5)) * 0.6 + ripple * 0.4);
-    water += uSunColor * (pow(sg, 400.0) * 7.0 * a2 + pow(sg, 45.0) * (0.06 + 1.3 * spark * a2));
+    water += uSunColor * (pow(sg, 400.0) * 7.0 * a2 + pow(sg, 45.0) * (0.03 + 0.7 * spark * a2));
   } else if (uMurk > 0.5) {
     // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
     float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
