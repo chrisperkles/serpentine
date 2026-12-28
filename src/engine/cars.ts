@@ -194,7 +194,7 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
       }
       for (const f of faces) {
         const k = k0 + f[0][1];
-        const [c, s]: [THREE.Color | null, Surf] = k <= (kind === 'suv' ? 1 : 0) || (k === 1 && kind !== 'cab') ? [DARK, TRIM] : [null, PAINT];
+        const [c, s]: [THREE.Color | null, Surf] = k <= 1 ? [DARK, TRIM] : [null, PAINT];
         const p = f.map(([i, j]) => P[i][j]), n = f.map(([i, j]) => N[i][j]);
         const hint = n[0].map((x, j) => x + n[2][j]) as V;
         out.tri([p[0], p[1], p[2]], c, s, hint, [n[0], n[1], n[2]]);
@@ -224,6 +224,15 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
   const pane = (p: V[], out_: V) => {
     for (const t of [[0, 1, 2], [0, 2, 3]]) out.tri(t.map((i) => p[i]), t.map((i) => glassAt(p[i][1])), GLASS, out_);
   };
+  // the roof is shaded smooth across its stations and over the crown
+  const lean = (i: number): number => {
+    const j0 = Math.max(1, i - 1), j1 = Math.min(kind === 'van' ? 4 : 3, i + 1);
+    return -(rail[j1].y - rail[j0].y) / (rail[j1].u - rail[j0].u || 1);
+  };
+  const roofNormal = (i: number, x: number): V => {
+    const z = i === 4 ? 0 : lean(i), l = Math.hypot(x, 1, z);
+    return [x / l, 1 / l, z / l];
+  };
   for (let i = 0; i + 1 < rail.length; i++) {
     const screen = i === 0 || i === 3, panel = S.glassTo !== undefined && i >= 2;
     for (const side of [1, -1]) {
@@ -232,7 +241,11 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
       const am: V = [0, a[1] + 0.035, a[2]], bm: V = [0, b[1] + 0.035, b[2]];
       const hint: V = [side * 0.15, 1, i === 0 ? -0.6 : i === 3 ? 0.6 : 0];
       if (screen && !(panel && i === 3)) pane([a, am, bm, b], hint);
-      else out.quad(a, am, bm, b, null, PAINT, hint);
+      else {
+        const na = roofNormal(i, side * 0.22), nb = roofNormal(i + 1, side * 0.22), ma = roofNormal(i, 0), mb = roofNormal(i + 1, 0);
+        out.tri([a, am, bm], null, PAINT, hint, [na, ma, mb]);
+        out.tri([a, bm, b], null, PAINT, hint, [na, mb, nb]);
+      }
       // the flank
       const p = [foot(i, side), at(i, side), at(i + 1, side), foot(i + 1, side)];
       if (panel) out.quad(p[0], p[1], p[2], p[3], null, PAINT, [side, 0.3, 0]);
@@ -351,12 +364,9 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
       round(side * hw * 0.74, nose - 0.18, 0.11, ALU, ALLOY, 0.008);
       round(side * hw * 0.74, nose - 0.18, 0.085, HEAD, LAMP, 0.013);
     } else {
-      end(-1, side * hw * 0.5, side * hw * 0.98, nose - 0.17, nose - 0.03, HEAD, LAMP);
-      // the lamps wrap round the corner
-      band(0.02, nose - 0.1, 0.24, nose - 0.07, 0.09, HEAD, LAMP, side);
+      end(-1, side * hw * 0.5, side * hw * 0.93, nose - 0.17, nose - 0.03, HEAD, LAMP);
     }
-    end(1, side * tw * 0.7, side * tw * 0.96, tail - (tall ? 0.42 : 0.24), tail - 0.04, TAIL, LAMP);
-    band(len - 0.2, tail - 0.14, len - 0.02, tail - 0.14, 0.13, TAIL, LAMP, side);
+    end(1, side * tw * 0.66, side * tw * 0.93, tail - (tall ? 0.42 : 0.24), tail - 0.04, TAIL, LAMP);
   }
   if (kind === 'cab') {
     // the upright chrome-framed grille of a London cab
