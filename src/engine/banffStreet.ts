@@ -207,10 +207,11 @@ export function banffStreet(route: Route, osm: OsmWorld, halfWidth: number, grou
         const lay = (h: F, d: number): [number, number, number] => {
           const p = at(h, side, d, LIFT);
           const y = groundAt(p[0], p[2]);
-          if (d > e + WALK + 0.1 && Number.isFinite(y)) p[1] = Math.max(p[1] - 0.25, y + 0.07);
+          // (clear of the drawn mesh, which is coarser than the height it is drawn from)
+          if (d > e + WALK + 0.1 && Number.isFinite(y)) p[1] = Math.max(p[1] - 0.05, y + 0.22);
           return p;
         };
-        const PARTS = 4;
+        const PARTS = 8;
         for (let k = 0; k < PARTS; k++) {
           const da = (w: number, far: number) => e + WALK - 0.02 + ((far - e - WALK) * w) / PARTS;
           quad([lay(f, da(k, fa)), lay(g, da(k, fb)), lay(g, da(k + 1, fb)), lay(f, da(k + 1, fa))], [0, 1, 0], court[(n + k) % 2]);

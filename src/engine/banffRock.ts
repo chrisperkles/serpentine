@@ -114,10 +114,10 @@ export function buildHoodoos(cx: number, cz: number, dirX: number, dirZ: number,
     const ca = (rnd() - 0.5) * 80, cb = (rnd() - 0.45) * 14;
     const spires = 3 + Math.floor(rnd() * 3), big = 8 + rnd() * 10;
     for (let j = 0; j < spires; j++) {
-      const [x, z] = at(ca + (rnd() - 0.5) * 6, cb + (rnd() - 0.5) * 4);
+      const [x, z] = at(ca + (rnd() - 0.5) * 9, cb + (rnd() - 0.5) * 6);
       const y = ground(x, z);
       const hgt = big * (j === 0 ? 1 : 0.4 + rnd() * 0.45);
-      const r0 = 1.1 + hgt * (0.17 + rnd() * 0.06);
+      const r0 = 0.9 + hgt * (0.145 + rnd() * 0.06);
       const base = pos.length / 3;
       const tone = 0.88 + rnd() * 0.24;
       const lean = (rnd() - 0.5) * 0.08;
