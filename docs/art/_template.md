@@ -48,7 +48,7 @@ Write "unknown" for anything no source shows.
 
 ## Feedback log
 
-| Date | Chris said | Reason | Status |
+| Date | Feedback | Reason | Status |
 |---|---|---|---|
 
 ## Status

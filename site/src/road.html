@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{summary}} Free, on your smart trainer.">
+{{head}}
+<script type="application/ld+json">{{jsonld}}</script>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="/">Serpentine</a>
+  <nav aria-label="Main"><a href="/#roads">All roads</a> <a href="/#faq">Questions</a></nav>
+</header>
+<main class="wrap road">
+  <h1>{{name}}</h1>
+  <p class="lead">{{lead}}</p>
+  <figure>
+    <video src="/clips/{{id}}.webm" poster="/clips/{{id}}.jpg" controls muted loop playsinline preload="none" aria-label="A short ride on {{name}}, as it looks in Serpentine"></video>
+    <svg class="profile" viewBox="0 0 1000 100" role="img" aria-label="Elevation profile of {{name}}" preserveAspectRatio="none">{{profile}}</svg>
+    {{key}}
+  </figure>
+  <dl class="facts">
+{{facts}}
+  </dl>
+  <div class="actions">
+    <a class="btn mac" href="/download" data-event="Download" data-from="road">Download for Mac</a>
+    <a class="btn line" href="/">What is Serpentine?</a>
+  </div>
+  <p class="fine note">Free and open source, for Macs with Apple silicon and macOS 12 or newer. Length, climbing and gradients are measured on the course the app uses, so they can differ slightly from the road signs.</p>
+  <h2>More roads</h2>
+  <ul class="others">
+{{others}}
+  </ul>
+</main>
+{{footer}}
+<script src="/count.js"></script>
+</body>
+</html>

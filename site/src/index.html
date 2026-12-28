@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serpentine: the free, open-source Zwift alternative</title>
+<meta name="description" content="Free indoor cycling for the Mac, made by its community. Ride {{count}} real roads in 3D on your smart trainer. Open source, no account, no subscription.">
+{{head}}
+<link rel="preload" href="/hero.jpg" as="image" fetchpriority="high">
+<script type="application/ld+json">{{jsonld}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="hero">
+  <video id="hero-clip" class="fill" poster="/hero.jpg" muted loop playsinline preload="metadata" aria-label="A rider on {{sceneCount}} of the roads in Serpentine, one after the other">
+    <source src="/hero-av1.mp4" type="video/mp4; codecs=&quot;av01.0.05M.08&quot;">
+    <source src="/hero.mp4" type="video/mp4">
+  </video>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="/">Serpentine</a>
+    <a href="#roads">Roads</a>
+    <a href="#riding">Riding</a>
+    <a href="#community">Community</a>
+    <a href="#faq">Questions</a>
+    <a href="https://github.com/chrisperkles/serpentine">GitHub</a>
+  </nav>
+  <div class="wrap pitch" id="top">
+    <h1>The free Zwift alternative</h1>
+    <p>Serpentine puts {{count}} real roads on your smart trainer, in 3D and with their real gradients. It's an open-source community project: no account, no subscription.</p>
+    <div class="actions">
+      <a class="btn mac" href="/download" data-event="Download" data-from="top">Download for Mac</a>
+      <a class="btn other" href="#devices">On iPhone, iPad or Windows?</a>
+    </div>
+    <p class="fine">For Macs with Apple silicon, macOS 12 or newer. Best with a Bluetooth smart trainer.</p>
+  </div>
+  <div class="wrap caption">
+    <span>In the app: <span id="hero-place" data-scenes="{{scenes}}">{{firstPlace}}</span></span>
+    <button id="hero-pause" type="button">Pause video</button>
+  </div>
+</header>
+
+<main id="main">
+<section id="roads" class="routes">
+  <div class="wrap">
+    <h2>{{count}} real roads, from Alpe d'Huez to Central Park</h2>
+    <p class="lead">Roads and heights come from open map and elevation data. Pick one and look at what's waiting for you.</p>
+    <div class="stage">
+      <figure>
+        <video id="clip" muted loop playsinline preload="none" poster="/clips/{{firstId}}.jpg" aria-label="A short ride on {{firstName}}, as it looks in Serpentine"></video>
+        <figcaption>
+          <div>
+            <h3 id="route-name">{{firstName}}</h3>
+            <p><span id="route-region">{{firstRegion}}</span></p>
+          </div>
+          <dl>
+            <div><dd id="route-km">{{firstKm}}</dd><dt>long</dt></div>
+            <div><dd id="route-gain">{{firstGain}}</dd><dt>climbing</dt></div>
+            <div><dd id="route-top">{{firstTop}}</dd><dt>highest point</dt></div>
+          </dl>
+        </figcaption>
+        <svg id="profile" class="profile" viewBox="0 0 1000 100" role="img" aria-label="Elevation profile of {{firstName}}" preserveAspectRatio="none">{{firstProfile}}</svg>
+        {{key}}
+        <p class="more"><a id="route-more" href="/roads/{{firstId}}">More about {{firstName}}</a></p>
+      </figure>
+      <div id="list" class="list">
+{{list}}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="riding" class="riding">
+  <div class="wrap">
+    <h2>What's in the app</h2>
+    <div class="features">
+      <div><h3>Climb or train</h3><p>Let the road set the resistance, or let the trainer hold your watts. 20 workouts, a ramp test for your FTP and four plans over several weeks are built in.</p></div>
+      <div><h3>Your own gears</h3><p>24 virtual gears, or the chainrings and cassette of your real bike.</p></div>
+      <div><h3>Ride with friends</h3><p>Send a link and start together, as a group or as a race. You can keep everyone together, however strong each one is.</p></div>
+      <div><h3>Someone to chase</h3><p>Follow a pacer from 2 to 4 W/kg, or race your own fastest time up the climb.</p></div>
+      <div><h3>Any road you like</h3><p>Drop in a GPX file or draw a route on the map, and ride your local hill the same evening.</p></div>
+      <div><h3>Your rides stay yours</h3><p>Every ride is saved on your Mac, with a FIT file ready for Strava. There's no account and no subscription.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="trainers" class="trainers">
+  <div class="wrap two">
+    <div>
+      <h2>Works with the trainer you have</h2>
+      <p>Most smart trainers made since about 2020 speak the Bluetooth standard that Serpentine uses (FTMS).</p>
+      <p>No trainer yet? You can look around every route with the keyboard.</p>
+    </div>
+    <ul>
+      <li><b>Trainers</b> Wahoo, Tacx, Elite, Saris, Zwift Hub and others with FTMS, and older Tacx models with FE-C over Bluetooth</li>
+      <li><b>Sensors</b> Bluetooth power meters and heart-rate straps</li>
+      <li><b>Controllers</b> Zwift Ride, for shifting, camera and pause</li>
+    </ul>
+  </div>
+</section>
+
+<section id="community" class="community">
+  <div class="wrap">
+    <div class="two">
+      <div>
+        <h2>Made by riders, open to everyone</h2>
+        <p class="lead">Serpentine began as one rider's home-made app in Salzburg. Today all of it is open source, and everybody who rides it can make it better.</p>
+        <p class="actions"><a class="btn line" href="https://github.com/chrisperkles/serpentine/blob/main/CONTRIBUTING.md" data-event="Contribute">Join in on GitHub</a></p>
+        <p class="actions support"><a class="btn mac" href="/coffee" rel="nofollow" data-event="Coffee" data-from="community">Buy the developer a coffee</a> <a class="btn mac" href="/coffee" rel="nofollow" data-event="Tokens" data-from="community">Buy the developer more tokens</a></p>
+        <p class="fine">The tokens feed the coding agents that help build the app. You choose the amount, €5 is just a suggestion, and you get an invoice. Serpentine stays free either way.</p>
+      </div>
+      <img src="/clips/gaisberg.jpg" width="960" height="540" loading="lazy" alt="A rider on the Gaisberg road above Salzburg, as it looks in Serpentine">
+    </div>
+    <ul class="ways">
+      <li><h3><a href="https://github.com/chrisperkles/serpentine/blob/main/docs/adding-a-route.md" data-event="Route guide">Add your road</a></h3><p>Know a climb that belongs in here? The guide goes from picking the road to sending it in, with or without a coding agent.</p></li>
+      <li><h3><a href="https://github.com/chrisperkles/serpentine/issues">Test your trainer</a></h3><p>Tell us which model you ride and what worked. We can only try the trainers we own.</p></li>
+      <li><h3><a href="https://github.com/chrisperkles/serpentine/issues">Say what's missing</a></h3><p>Report a problem or suggest an idea. A road, a GPX file or a map link is a good start.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="devices" class="devices">
+  <div class="wrap two">
+    <div>
+      <h2>iPhone, iPad or Windows?</h2>
+      <p>Both are next on the list. Say which one you want, and you get one email when it's ready.</p>
+      <p>Comfortable with a terminal? On Windows and Linux it already runs <a href="https://github.com/chrisperkles/serpentine/blob/main/CONTRIBUTING.md#set-up">from the source code</a>.</p>
+    </div>
+    <form id="notify" novalidate>
+      <fieldset>
+        <legend>I ride with</legend>
+        <label><input type="checkbox" name="device" id="want-ios" value="ios"> iPhone or iPad</label>
+        <label><input type="checkbox" name="device" id="want-windows" value="windows"> Windows</label>
+      </fieldset>
+      <label class="field" for="email">Email</label>
+      <div class="send">
+        <input type="email" id="email" name="email" autocomplete="email" required>
+        <button class="btn dark" type="submit">Tell me</button>
+      </div>
+      <div class="trap" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <p id="notify-status" role="status"></p>
+      <p class="fine">Used for this one email and nothing else. <a href="/privacy">Privacy</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="faq" class="faq">
+  <div class="wrap">
+    <h2>Questions and answers</h2>
+    <div class="answers">
+{{faq}}
+    </div>
+  </div>
+</section>
+</main>
+
+{{footer}}
+<script src="/count.js"></script>
+<script src="/main.js"></script>
+</body>
+</html>

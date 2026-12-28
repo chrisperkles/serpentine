@@ -1,6 +1,8 @@
 # Serpentine
 
-Personal indoor cycling app. Ride real roads in 3D on a smart trainer: real elevation, aerial photos, forests and villages from OpenStreetMap, structured workouts with ERG, Strava-ready `.fit` export. A Mac app, or locally in Chrome. No subscription.
+**[rideserpentine.com](https://rideserpentine.com)** · The free, open-source Zwift alternative, made by its community.
+
+Ride real roads in 3D on a smart trainer: real elevation, aerial photos, forests and villages from OpenStreetMap, structured workouts with ERG, Strava-ready `.fit` export. A Mac app, or locally in Chrome. No subscription.
 
 ## Install
 
@@ -9,6 +11,8 @@ Requires a Mac with Apple Silicon and macOS 12 or newer.
 Download `Serpentine-<version>.dmg` from the [latest release](https://github.com/chrisperkles/serpentine/releases/latest), open it and drag Serpentine into Applications. On the first start it asks for your name, weight and FTP (not sure? keep the estimate and take the ramp test later). The first time you connect a trainer, macOS asks for Bluetooth access.
 
 New versions arrive in the app. On start, Serpentine checks GitHub and installs a new version straight away, before you ride: a progress screen, then it restarts by itself (**Skip, update later** if you want to ride first). While it's open it checks every few hours; what it finds then downloads in the background and installs when you quit, never in the middle of a ride. **Serpentine ▸ Check for Updates…** checks right away.
+
+**Windows and Linux:** there is no app yet, but it runs from the source in Chrome or Edge ([how](CONTRIBUTING.md#set-up)). **iPhone and iPad:** in the works, to build yourself with Xcode ([docs/ios.md](docs/ios.md)). Both are high on the [roadmap](docs/ROADMAP.md).
 
 Something not working? **Help ▸ Copy Diagnostics** copies the app and macOS versions, your saved Bluetooth devices and the end of the log, ready to paste into a message.
 
@@ -86,7 +90,7 @@ Note: textures are painted on software 2D canvases (`willReadFrequently`) — GP
 
 ## Contributing
 
-Everyone is welcome, with or without an AI agent: start with [CONTRIBUTING.md](CONTRIBUTING.md). To add a route, follow [docs/adding-a-route.md](docs/adding-a-route.md); most routes need no engine code.
+Everyone is welcome, with or without an AI agent: start with [CONTRIBUTING.md](CONTRIBUTING.md). Agents read [AGENTS.md](AGENTS.md). To add a route, follow [docs/adding-a-route.md](docs/adding-a-route.md); most routes need no engine code.
 
 ## Licence
 
@@ -146,4 +150,19 @@ A lead-in is baked in four steps: `python3 -I scripts/bake-leadin.py gaisberg` (
 
 Layout: `src/geo` (projection, DEM, imagery, OSM, routes), `src/engine` (Three.js terrain LOD, road, trees, buildings, rider, sky, camera), `src/devices` (Web Bluetooth), `src/workouts`, `src/training` (plans, ramp test), `src/sim` (physics, session, stats, FIT, storage), `src/audio`, `src/ui`, `electron` (the Mac app: local server, Bluetooth chooser and reconnect, updates, icon). Releasing the app: [docs/releasing.md](docs/releasing.md). What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Visual work follows a brief-first, separate-reviewer loop: see [CLAUDE.md](CLAUDE.md) for the rules, [docs/art/](docs/art/README.md) for the art direction, per-route briefs and the review scorecard, and [docs/lessons.md](docs/lessons.md) for what past fixes taught us.
+Visual work follows a brief-first, separate-reviewer loop: see [AGENTS.md](AGENTS.md) for the rules, [docs/art/](docs/art/README.md) for the art direction, per-route briefs and the review scorecard, and [docs/lessons.md](docs/lessons.md) for what past fixes taught us.
+
+### Coding agents
+
+Edit [AGENTS.md](AGENTS.md) to change the shared instructions. `CLAUDE.md` imports it and adds a few lines only Claude Code needs.
+
+For personal preferences, create `AGENTS.override.md` in the project root. Codex loads it instead of the shared file, so start it with:
+
+```md
+Read and follow AGENTS.md before starting work.
+```
+
+- Claude Code reads `CLAUDE.local.md` alongside the shared instructions. To reuse the example, run `ln -s AGENTS.override.md CLAUDE.local.md` in the project root (on Windows, copy the file).
+- For [OpenCode](https://opencode.ai/docs/instructions/), add `"instructions": ["AGENTS.override.md"]` to your local `opencode.jsonc`. If the config is personal, add `/opencode.jsonc` to `.git/info/exclude` in the main checkout.
+
+Git ignores both personal Markdown files. When creating a worktree, follow the [worktree instructions](AGENTS.md#local-instructions-in-git-worktrees) to copy your overrides and preserve symlinks. Git won't copy them for you.

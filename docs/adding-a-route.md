@@ -99,6 +99,42 @@ Useful tweaks: `buildings` (`flachgau`, `danube`, `seewinkel`, `mallorca`, `savo
 `sydney`, `banff`, `london` and `rio` are built for one place and bring its trees, traffic or landmarks along. Don't use
 them for another city.
 
+### Outside Europe
+
+Without a `biome`, every route outside the Mediterranean gets the Alps: Austrian road markings, Salzburg farmhouses, and a
+tree line and snow line that are far too low for most other mountains. Set these for a start.
+
+**North America, for example Colorado:**
+
+```json
+{
+  "biomeTweaks": {
+    "yellowCentre": true, "centreLine": true, "dash": [3, 9], "posts": "es",
+    "lowlandBand": [3300, 3700], "snowBand": [3900, 4300],
+    "meadowPush": 0, "ferns": false
+  }
+}
+```
+
+| Setting | Why |
+| --- | --- |
+| `yellowCentre`, `centreLine`, `dash` | Yellow centre line: solid double on bends, 3 m dashes with 9 m gaps elsewhere |
+| `posts` | `"es"` drops the Austrian marker posts |
+| `lowlandBand` | From where to where (metres) green banks turn into bare mountain. Put the real tree line inside it, about 3,500 m in Colorado. The Alps have `[1450, 1900]`. |
+| `snowBand` | From where pale ground counts as snow. The Alps have `[1500, 1950]`, so pale rock and gravel near Denver would turn into snow. |
+| `meadowPush` | `0` keeps dry grass the colour of the aerial photo instead of mown green |
+
+Known gaps there, all fine to list in the PR as open:
+
+- Forests filled from OpenStreetMap get smaller above 1,500 m, down to less than half. That is tuned to the Alps and needs
+  a change in the engine. Baked trees (`scripts/bake-trees.py`) keep their real height.
+- Houses: no North American style that fits everywhere yet. `savoie` and `flachgau` are European.
+- `banffTrees` (lodgepole pine, spruce, aspen) and `banffLife` (elk, pickups, motorhomes) can be switched on in
+  `biomeTweaks` too. They were built and checked for Banff only, so look closely.
+
+Heights come from the free AWS Terrain Tiles and photos from Esri, both without any setup. For finer terrain the USGS 3DEP
+lidar is public domain; that is a later PR.
+
 Then write a short brief from `docs/art/_template.md`: two or three hero moments with their km, and sources. Write
 "unknown" where you don't know. Half a page is enough.
 
@@ -114,8 +150,19 @@ PORT=5299 node scripts/shots-set.mjs r1 "<15%>:chase:noon" "<50%>:chase:noon" "<
 Replace the `<...>` with metres along the route. The files land in `shots/my-climb/`. If the log shows `pending` above 0,
 take that shot again.
 
-The capture scripts start Chrome with `--use-angle=metal`, which only exists on a Mac. Elsewhere, change that flag locally,
-or take the five screenshots by hand at `http://localhost:5299/?ride=my-climb&sim=1&at=<metres>&cam=chase&time=noon`.
+On Windows, start the server in one PowerShell window and take the shots from another:
+
+```powershell
+$env:SERPENTINE_DATA="$env:TEMP\serpentine-test"; npx vite --port 5299 --strictPort
+```
+
+```powershell
+$env:PORT="5299"; node scripts/shots-set.mjs r1 "<15%>:chase:noon" "<50%>:chase:noon" "<90%>:chase:noon" "<60%>:drone:noon" "<end-30>:drone:noon" --route=my-climb --extra=nobt=1
+```
+
+`shots-set.mjs` uses the installed Chrome; `CHROME_PATH` points it at another Chromium. It needs a real GPU: a cloud agent
+without one gets no picture. Then a person takes the five screenshots by hand, at
+`http://localhost:5299/?ride=my-climb&sim=1&nobt=1&at=<metres>&cam=chase&time=noon`.
 
 Give the five shots and the brief to the reviewer. Fix blockers first, then the two worst findings. Take the same shots
 again, review once more, and stop there.
@@ -145,6 +192,17 @@ Each of these is its own PR, after the route is in:
 - **Finer terrain** from open lidar: `scripts/bake-dem.py`. Check first that the data really covers the road.
 - **A landmark model** as a `.glb` in `public/models/`, made by you or under a free licence
 - **A new region** (trees, houses, light): this needs engine code, so open an issue first
+
+## You already have a route with its own art
+
+Split it, so the route gets in quickly:
+
+1. **First PR: the route as data only**, exactly as above. Take your extra models and engine code out for now.
+2. **Then the art,** one topic per PR: a model with its `placements`, a new kind of tree, a building style. New settings are
+   optional fields in `src/engine/biome.ts` that do nothing when absent, so the other routes don't change.
+3. **Fixes that help everyone** (another platform, a rendering bug) are their own PR and can go first.
+
+Several routes? One PR each.
 
 ## Prompt for your agent
 
