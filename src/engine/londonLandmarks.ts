@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { patchMaterial } from './atmosphere.ts';
 import { Kit, lam, srgb } from './londonKit.ts';
+import { makeBigBen } from './londonBigBen.ts';
 import { makeStPauls } from './londonStPauls.ts';
 import { makeLondonTower } from './londonTower.ts';
 import { makeLondonEye } from './londonEye.ts';
@@ -176,6 +177,7 @@ export function makeLondonLandmark(kind: string): THREE.Group | null {
     case 'gallery': return gallery();
     case 'walkie': return walkie();
     case 'stpauls': return makeStPauls();
+    case 'bigben': return makeBigBen();
     case 'tower': return makeLondonTower();
     case 'eye': return makeLondonEye();
     default: return null;

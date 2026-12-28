@@ -364,6 +364,11 @@ export class Road extends WorldGroup {
         pos[v * 3 + 2] = r.z[i] + rz * col - origin.z;
         uv[v * 2] = col;
         uv[v * 2 + 1] = along0 + i * r.step;
+        // Rio's tight corners: the inner pavement folds back over the carriageway (its own, or the other leg's) and lay
+        // across the road as a wedge of paving. Any pavement vertex inside the asphalt goes under it.
+        if (this.biome.rioSea && Math.abs(cols[c]) > halfWidth + 0.02 && onAsphalt(r, i, r.x[i] + rx * col, r.z[i] + rz * col, halfWidth - 0.1)) {
+          pos[v * 3 + 1] -= dr + 0.09;
+        }
         nor[v * 3] = -Math.sin(h) * Math.sin(slope);
         nor[v * 3 + 1] = Math.cos(slope);
         nor[v * 3 + 2] = Math.cos(h) * Math.sin(slope);
@@ -540,4 +545,15 @@ export function mergeColored(parts: [THREE.BufferGeometry, THREE.Color][]): THRE
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return out;
+}
+
+/** Whether a point lies on the carriageway of the samples around i (some 120 m of road either way). */
+function onAsphalt(r: Strip, i: number, x: number, z: number, half: number): boolean {
+  const reach = Math.ceil(120 / r.step);
+  for (let j = Math.max(0, i - reach); j < Math.min(r.n - 1, i + reach); j++) {
+    const ax = r.x[j], az = r.z[j], dx = r.x[j + 1] - ax, dz = r.z[j + 1] - az;
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 < half * half) return true;
+  }
+  return false;
 }

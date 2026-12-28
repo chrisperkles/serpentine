@@ -83,8 +83,6 @@ export interface Biome {
   // The showpiece look, in three parts; a route switches them on in its scene file's "showpiece" block.
   /** Tree shadows out to 170 m, sunbeams through them, volumetric clouds (Engine.sunFar, sunShafts.ts, CloudDome.ts). */
   film?: boolean;
-  /** Strength of the sunbeams away from woods (0..1); unset leaves them at full strength everywhere. */
-  openShafts?: number;
   /** Fruit and shade trees in the gardens around mapped houses, where OSM forests leave the villages bare. */
   gardenTrees?: boolean;
   /** Churches and chapels built in detail, awnings and setts on the square (wolfgangChurch.ts). */
@@ -99,6 +97,10 @@ export interface Biome {
   softGrass?: boolean;
   /** Stretches of the route (metres) through paved squares: no blades of grass beside the road. */
   paved?: [number, number][];
+  /** Share of the sunbeams' mist strength (open sea and bright stone wash out at 1). */
+  filmMist?: number;
+  /** Strength of the film look's sunbeam mist (default 1): open city streets and rivers whited out towards the sun. */
+  beams?: number;
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
   heroTrees?: boolean;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */
@@ -130,6 +132,11 @@ export interface Biome {
   yellowCentre?: boolean;
   /** Pavement instead of meadow inside the townsite only (banffTown.ts): the `streets` ground, gated by the built-up mask. */
   townGround?: boolean;
+  /** Colours of the showpiece's grass blades (linear): green and straw, how far it leans to straw, and whether
+   * beech saplings stand under the trees. Default: the Alpine October meadow. */
+  heroGrass?: { green: [number, number, number]; straw: [number, number, number]; dry: number; tall: number; saplings: boolean; density: number };
+  /** Sunbeam haze against the default: thin in dry mountain air, where it washed out every view towards the sun. */
+  shaftGain?: number;
   // (Banff fields go above this line)
   // ----- London Parks & Thames: fields -----
   /** The route lies well above the sea: no sea-level water in the terrain shader and no ocean plane. */
@@ -152,6 +159,8 @@ export interface Biome {
   promenade?: { spans: [number, number, 1 | 2][]; width: number };
   /** Sun [elevation°, azimuth°] for a time preset on this route (the presets are Salzburg's October sun). */
   sunTimes?: Record<string, [number, number]>;
+  /** Added to the cumulus coverage (negative: scattered fair-weather clouds). */
+  cloudShift?: number;
   // (Rio fields go above this line)
 }
 
@@ -252,6 +261,8 @@ export const BANFF: Biome = {
   banffLife: true,
   yellowCentre: true,
   townGround: true,
+  heroGrass: { green: [0.2, 0.22, 0.065], straw: [0.56, 0.4, 0.14], dry: 0.45, tall: 1.6, saplings: false, density: 0.6 },
+  shaftGain: 0.4,
   dash: [3, 9],
 };
 

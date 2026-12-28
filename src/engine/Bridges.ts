@@ -464,7 +464,13 @@ export class Bridges extends WorldGroup {
           if (len > 1e-3) {
             const fx = (px - lx) / len, fz = (pz - lz) / len;
             const y0 = (last.y + s.y) / 2;
-            if (solid && b.balustrade) {
+            if (b.name === 'Westminster Bridge') {
+              // green cast iron, pierced: a stone plinth, slim uprights and a broad rail, not a solid green wall
+              q.box(mx, mz, fx, fz, len / 2 + 0.02, 0.26, y0, y0 + 0.28, PALETTE.stone);
+              for (const k of [-0.375, -0.125, 0.125, 0.375]) q.box(mx + fx * len * k, mz + fz * len * k, fx, fz, 0.035, 0.07, y0 + 0.28, y0 + h - 0.12, colour);
+              q.box(mx, mz, fx, fz, len / 2 + 0.02, 0.09, y0 + 0.62, y0 + 0.7, colour);
+              q.box(mx, mz, fx, fz, len / 2 + 0.02, 0.2, y0 + h - 0.12, y0 + h, colour);
+            } else if (solid && b.balustrade) {
               // a stone balustrade: plinth, square balusters two to a metre, a deep coping on top
               q.box(mx, mz, fx, fz, len / 2 + 0.02, 0.25, y0, y0 + 0.42, colour);
               for (const k of [-0.25, 0.25]) q.box(mx + fx * len * k, mz + fz * len * k, fx, fz, 0.09, 0.09, y0 + 0.42, y0 + h - 0.2, colour);
