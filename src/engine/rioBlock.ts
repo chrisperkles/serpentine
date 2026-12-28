@@ -400,6 +400,12 @@ export const RIO_GLSL = /* glsl */ `
         float door = step(0.84, fHash(vec2(floor(uc / bay), bid * 9.0))) * step(0.36, fx) * step(fx, 0.64) * step(hy, 2.2) * step(0.0, hy);
         col = mix(col, pane, win * (1.0 - door) * k);
         col = mix(col, vec3(0.92, 0.9, 0.85), frame * (1.0 - door) * k);
+        // depth: the pane sits back in shadow under the lintel and along one jamb, the sill stands out and throws a line
+        float reveal = win * (1.0 - frame) * min(step(0.67, fyh) + step(fx, 0.5 - ww + 0.08), 1.0);
+        col *= 1.0 - 0.5 * reveal * (1.0 - door) * k;
+        float sillW = step(0.5 - ww - 0.03, fx) * step(fx, 0.5 + ww + 0.03) * step(0.5, wy) * (1.0 - door);
+        col = mix(col, vec3(0.86, 0.83, 0.77), sillW * step(0.27, fyh) * step(fyh, 0.3) * k);
+        col *= 1.0 - 0.3 * sillW * step(0.22, fyh) * step(fyh, 0.27) * k;
         col = mix(col, vec3(0.2, 0.12, 0.08), door * k);
       }
       col = mix(col, base * 0.82 + sky * 0.03, (1.0 - fine) * wallF * 0.9 * (ty > 1.5 && ty < 2.5 ? 0.3 : 1.0));

@@ -33,3 +33,8 @@
 - **A lane line lay across the road where the route doubles back (km 13).** Both passes are drawn on the same ground.
   Fix: rows of samples that lie on another pass carry no paint (`Road.ts`, `roadOver`).
 - **`toNonIndexed(): already non-indexed`.** `ExtrudeGeometry` has no index (`rioLandmarks.ts`).
+- **The line at km 13 survived that fix, because it was not paint.** It was the pale lip of the other pass's kerb. Tinting
+  paint, kerb lip and edge row in the shader for one frame showed it at once. Fix: `roadOver` carries one flag for the
+  carriageway and one for each pavement side. Flagging the whole row also blanked our own good pavement.
+- **A plinth painted from `hy` landed three storeys up.** On a slope a block's walls carry on below its ground level
+  (see above), so the shader cannot tell where a wall meets the ground. Town houses got reveals and sills, no plinth.

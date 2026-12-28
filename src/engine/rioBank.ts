@@ -94,7 +94,10 @@ export function rioBank(route: Route, index: RouteIndex, osm: OsmWorld, groundAt
           const y = groundAt(x, z);
           if (!Number.isFinite(y) || y < 1) continue;
           const dx = groundAt(x + 1.2, z) - groundAt(x - 1.2, z), dz = groundAt(x, z + 1.2) - groundAt(x, z - 1.2);
-          if (!(Math.hypot(dx, dz) > 0.8)) continue;
+          // the foot of a bank eases out into a gentle apron: plant that too where the ground behind still climbs
+          const climbs = (r: number) => groundAt(x + rx * side * r, z + rz * side * r) - y;
+          const foot = d < halfWidth + 8 && (climbs(2.5) > 0.4 || climbs(5) > 0.9);
+          if (!foot && !(Math.hypot(dx, dz) > 0.8)) continue;
           if (index.nearest(x, z, halfWidth + 2.4).index >= 0 || built(x, z)) continue;
           const ck = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
           let c = chunks.get(ck);

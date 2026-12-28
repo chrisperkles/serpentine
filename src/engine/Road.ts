@@ -96,7 +96,7 @@ function roadMaterial(halfWidth: number, biome: Biome, contact: THREE.Vector4, t
     shader.uniforms.uKerbCol = { value: new THREE.Vector3(...(biome.suburb ? [0.42, 0.4, 0.36] : biome.streets ? [0.34, 0.33, 0.31] : [0.36, 0.35, 0.33])) };
     shader.uniforms.uPaveCol = { value: new THREE.Vector3(0.32, 0.29, 0.245) };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nattribute float vergeLeaves;\nvarying float vLeaves;\nattribute vec2 roadZ;\nvarying vec2 vRoad;\nvarying vec2 vZ;\nattribute float roadFlag;\nvarying float vNoPass;\nattribute float roadOver;\nvarying float vOver;')
+      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nattribute float vergeLeaves;\nvarying float vLeaves;\nattribute vec2 roadZ;\nvarying vec2 vRoad;\nvarying vec2 vZ;\nattribute float roadFlag;\nvarying float vNoPass;\nattribute vec3 roadOver;\nvarying vec3 vOver;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv; vLeaves = vergeLeaves;\nvZ = roadZ;\nvNoPass = roadFlag;\nvOver = roadOver;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -112,7 +112,7 @@ ${biome.carFree || autumn ? 'uniform sampler2D uParkDrive; uniform float uLeafFa
 uniform float uStreet;
 uniform float uYellow;
 varying float vNoPass;
-varying float vOver;
+varying vec3 vOver;
 uniform float uKerbYellow;
 uniform float uKerb;
 uniform float uOuter;
@@ -171,7 +171,9 @@ float rn(vec2 p) {
   centre = mix(centre, mix(centre, dbl, step(0.5, vNoPass)), uYellow);
   float lane = step(abs(across + uLane), 0.06) * step(0.01, uLane);
   // where another leg of the route lies over this one (a tight hook) neither carries its lines across the other
-  float clear = 1.0 - step(0.001, vOver);
+  float clear = 1.0 - step(0.001, vOver.x);
+  // kerb and pavement of this side lie across another pass: plain asphalt there
+  float kerbClear = 1.0 - step(0.001, across < 0.0 ? vOver.y : vOver.z);
   edge *= clear; centre *= clear; lane *= clear;
   gPaint = max(max(edge, centre), lane) * wear;
   vec3 col = mix(asphalt, paint * wear, max(max(edge, centre), lane));
@@ -229,7 +231,7 @@ float rn(vec2 p) {
       kc = mix(kc, uKerbCol * 0.36, face);
     }
     kc *= 1.0 - 0.4 * seam;
-    col = mix(col, kc, smoothstep(-0.005, 0.02, d));
+    col = mix(col, kc, smoothstep(-0.005, 0.02, d) * kerbClear);
     ${biome.carFree ? PARK_DRIVE_GLSL : ''}
     diffuseColor.rgb = col;
     diffuseColor.a = 1.0 - smoothstep(mix(uOuter, vZ.x, uRio) - 0.005, mix(uOuter, vZ.x, uRio) + 0.005, d);
@@ -322,7 +324,7 @@ export class Road extends WorldGroup {
     }
     // rural delineator posts and guard rails need the terrain: Roadside.ts
     // Vienna's lamps stand where OSM maps them (Props), not on a regular row
-    if (route.category === 'city' && !biome.viennaLamps && biome.id !== 'london') this.add(biome.parkLamps ? parkLamps(route, halfWidth) : lamps(route, halfWidth));
+    if (route.category === 'city' && !biome.viennaLamps && biome.id !== 'london') this.add(biome.parkLamps ? parkLamps(route, halfWidth) : lamps(route, halfWidth, !!biome.rioSea));
   }
 
   /** Asphalt ribbon along a polyline, in chunks so frustum culling works on long routes. */
@@ -378,7 +380,8 @@ export class Road extends WorldGroup {
         nor[v * 3 + 2] = Math.cos(h) * Math.sin(slope);
       }
     }
-    const over = new Float32Array(n * cols.length);
+    // per row: x = the carriageway lies on another pass (no paint), y / z = the left / right pavement does
+    const over = new Float32Array(n * cols.length * 3);
     if (this.biome.rioSea) {
       // a whole row at a time, and its neighbours: the samples are 4 m apart and a line survived between flagged points.
       // Stretches less than halfWidth + 3 m further along are this road itself
@@ -386,9 +389,9 @@ export class Road extends WorldGroup {
       for (let i = 0; i < n; i++) {
         for (let c = 0; c < cols.length; c++) {
           const v = i * cols.length + c;
-          if (Math.abs(cols[c]) > halfWidth + 0.02 || !onAsphalt(r, i, pos[v * 3] + origin.x, pos[v * 3 + 2] + origin.z, halfWidth - 0.2, skip)) continue;
-          over.fill(1, Math.max(0, i - 1) * cols.length, Math.min(n, i + 2) * cols.length);
-          break;
+          const part = Math.abs(cols[c]) <= halfWidth + 0.02 ? 0 : cols[c] < 0 ? 1 : 2;
+          if (!onAsphalt(r, i, pos[v * 3] + origin.x, pos[v * 3 + 2] + origin.z, halfWidth - 0.2, skip)) continue;
+          for (let k = Math.max(0, i - 1) * cols.length; k < Math.min(n, i + 2) * cols.length; k++) over[k * 3 + part] = 1;
         }
       }
     }
@@ -432,7 +435,7 @@ export class Road extends WorldGroup {
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('vergeLeaves', vergeLeaves);
       geo.setAttribute('roadUv', new THREE.BufferAttribute(uv, 2));
-      geo.setAttribute('roadOver', new THREE.BufferAttribute(over, 1));
+      geo.setAttribute('roadOver', new THREE.BufferAttribute(over, 3));
       if (this.yellow) geo.setAttribute('roadFlag', new THREE.BufferAttribute(flag, 1));
       geo.setAttribute('roadZ', new THREE.BufferAttribute(zed, 2));
       geo.setAttribute('uv', uvTex);
@@ -466,21 +469,22 @@ function parkLamps(route: Route, halfWidth: number): THREE.Group {
 }
 
 /** Street lamps every 32 m, alternating sides (city routes). */
-function lamps(route: Route, halfWidth: number): THREE.Group {
-  const pole = new THREE.CylinderGeometry(0.06, 0.09, 6, 8).translate(0, 3, 0);
+function lamps(route: Route, halfWidth: number, slim = false): THREE.Group {
+  // Rio: slimmer galvanised masts; the dark metal read as thick black bars against its low sun
+  const pole = new THREE.CylinderGeometry(slim ? 0.04 : 0.06, slim ? 0.065 : 0.09, 6, 8).translate(0, 3, 0);
   const arm = new THREE.BoxGeometry(0.08, 0.08, 1.4).translate(0, 5.95, -0.65);
   const head = new THREE.BoxGeometry(0.34, 0.14, 0.6).translate(0, 5.85, -1.3);
-  const metal = new THREE.Color().setRGB(0.18, 0.2, 0.22, THREE.SRGBColorSpace);
+  const metal = slim ? new THREE.Color().setRGB(0.5, 0.52, 0.53, THREE.SRGBColorSpace) : new THREE.Color().setRGB(0.18, 0.2, 0.22, THREE.SRGBColorSpace);
   return lampRow(route, halfWidth + 1.2, 32, mergeColored([
     [pole, metal],
     [arm, metal],
     [head, new THREE.Color(0.25, 0.26, 0.27)],
-  ]));
+  ]), slim ? 0.2 : 0.6);
 }
 
-function lampRow(route: Route, off: number, every: number, geo: THREE.BufferGeometry): THREE.Group {
+function lampRow(route: Route, off: number, every: number, geo: THREE.BufferGeometry, metalness = 0.6): THREE.Group {
   const g = new THREE.Group();
-  const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.6 }), { key: 'lamp' });
+  const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness }), { key: 'lamp' });
   const spacing = Math.round(every / route.step);
   const count = Math.ceil(route.n / spacing);
   const mesh = new THREE.InstancedMesh(geo, mat, count);
@@ -570,7 +574,7 @@ export function mergeColored(parts: [THREE.BufferGeometry, THREE.Color][]): THRE
 function onAsphalt(r: Strip, i: number, x: number, z: number, half: number, skip = 0): boolean {
   const reach = Math.ceil(120 / r.step);
   for (let j = Math.max(0, i - reach); j < Math.min(r.n - 1, i + reach); j++) {
-    if (skip && Math.abs(j - i) < skip) continue;
+    if (skip && (j >= i ? j - i : i - j - 1) < skip) continue;
     const ax = r.x[j], az = r.z[j], dx = r.x[j + 1] - ax, dz = r.z[j + 1] - az;
     const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
     if ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 < half * half) return true;
