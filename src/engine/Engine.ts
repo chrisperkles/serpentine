@@ -1060,7 +1060,7 @@ export class Engine {
       this.rig.update(this.camera, dt, route, this.riderS, this.riderDir, this.lateral, (x, z) => (inTunnel ? NaN : w.terrain.groundHeight(x, z)), inTunnel);
       this.cameraOverride?.(this.camera);
       w.terrain.update(this.camera);
-      w.trees?.update(this.camera.position, this.preset.trees);
+      w.trees?.update(this.camera.position, this.preset.trees, this.camera.getWorldDirection(this.tmpV));
       w.cover?.update(this.riderS, this.camera.position);
       w.life.update(dt, this.riderS, this.riderDir, this.riderSpeed, atmo.uTime.value);
       w.shadow.update(this.renderer);
