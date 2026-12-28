@@ -70,6 +70,21 @@ new IntersectionObserver(([e]) => {
   clip.play().catch(() => {});
 }, { threshold: 0.4 }).observe(clip);
 
+// the prompts for coding agents: copy one, or select it where the browser won't let us copy
+for (const b of document.querySelectorAll('[data-copy]')) {
+  b.addEventListener('click', async () => {
+    const text = $(b.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(text.textContent);
+      b.textContent = 'Copied';
+    } catch {
+      getSelection().selectAllChildren(text);
+      b.textContent = 'Selected';
+    }
+    setTimeout(() => (b.textContent = 'Copy'), 2000);
+  });
+}
+
 // "tell me when it's ready"
 const form = $('notify');
 const status = $('notify-status');

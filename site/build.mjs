@@ -279,6 +279,7 @@ const GUIDES = `- [Source code and full manual](${REPO}): features, trainers, ke
 const FACTS = `- Price: free, no account, no subscription, no advertising
 - Support: voluntary, any amount from €1 at ${url}/coffee. It unlocks nothing
 - Licence: MIT, source code at ${REPO}
+- For coding agents: AGENTS.md in the source code leads to the one guide for each job (set it up, add a road, fix a bug, connect a device), and npm run check tests the result
 - Runs on: Macs with Apple silicon and macOS 12 or newer. Windows and Linux from the source code in Chrome or Edge. No app for iPhone, iPad, Windows, Android or Apple TV yet
 - Trainers: Bluetooth FTMS (Wahoo, Tacx, Elite, Saris, Zwift Hub and others), older Tacx through FE-C over Bluetooth. No ANT+
 - Sensors and controllers: Bluetooth power meters, heart-rate straps, Zwift Ride

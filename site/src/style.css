@@ -114,6 +114,17 @@ input[type='email'] { flex: 1; min-height: 52px; padding: 0 16px; border: 2px so
 .ways a { text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: var(--signal); }
 .ways p { color: var(--mist); }
 
+.agents { background: var(--ink-2); }
+.agents .two { align-items: start; }
+.agents .two p + p { margin-top: 16px; }
+.agents a { text-decoration-color: var(--signal); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.prompts { list-style: none; display: grid; gap: 12px; }
+.prompts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 16px 20px 20px; background: var(--ink); border-radius: 6px; }
+.prompts .btn:not(:hover) { background: none; }
+.prompts .btn { width: auto; min-width: 104px; min-height: 44px; padding: 6px 18px; font-size: 19px; }
+.prompts p { grid-column: 1 / -1; color: var(--mist); overflow-wrap: anywhere; }
+.prompts mark { background: none; color: var(--signal); }
+
 .faq { background: var(--snow); color: var(--ink); }
 .answers { margin-top: 28px; max-width: 860px; }
 details { border-top: 1px solid #c5d1d6; }

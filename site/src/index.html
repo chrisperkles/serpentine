@@ -118,6 +118,25 @@
   </div>
 </section>
 
+<section id="agents" class="agents">
+  <div class="wrap two">
+    <div>
+      <h2>Ready for your coding agent</h2>
+      <p class="lead">Want your own road in here? You don't have to know the code. Give one of these prompts to Claude Code, Codex, OpenCode or another coding agent.</p>
+      <p>The source code comes with instructions for agents. They lead to the one guide each job needs, say which files to leave alone, and come with tests that show whether the app still works.</p>
+      <p><a href="https://github.com/chrisperkles/serpentine/blob/main/AGENTS.md" data-event="Agent guide">Read what agents read</a></p>
+    </div>
+    <ul class="prompts">
+      <li><h3>Set it up</h3><button class="btn line" type="button" data-copy="prompt-setup" data-event="Copy prompt" data-from="setup">Copy</button>
+        <p id="prompt-setup">Clone github.com/chrisperkles/serpentine and read AGENTS.md. Install it, start it and open a ride with the simulator in Chrome. Then tell me how to connect my trainer.</p></li>
+      <li><h3>Add a road</h3><button class="btn line" type="button" data-copy="prompt-road" data-event="Copy prompt" data-from="road">Copy</button>
+        <p id="prompt-road">Clone github.com/chrisperkles/serpentine and add this road: <mark>[name and place, or a GPX file]</mark>. Follow docs/adding-a-route.md step by step. Stop after step 3 and show me length, climbing, steepest part and anything odd.</p></li>
+      <li><h3>Change something</h3><button class="btn line" type="button" data-copy="prompt-change" data-event="Copy prompt" data-from="change">Copy</button>
+        <p id="prompt-change">Clone github.com/chrisperkles/serpentine and read AGENTS.md. Then change this: <mark>[what happens, and what should happen]</mark>. Run npm run check and show me the diff before you open a pull request.</p></li>
+    </ul>
+  </div>
+</section>
+
 <section id="devices" class="devices">
   <div class="wrap two">
     <div>
