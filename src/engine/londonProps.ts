@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { OsmWorld } from '../geo/osm.ts';
 import { pointAt, type Route, type RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
+import { londonOnWater } from './londonTrees.ts';
 import { mergeColored } from './Road.ts';
 
 type Ground = (x: number, z: number) => number;
@@ -130,6 +131,47 @@ function flagTextures(): THREE.CanvasTexture[] {
   tri(['#d52b1e', '#ffffff', '#0039a6'], false);
   tri(['#009739', '#fedd00', '#012169'], false);
   return out;
+}
+
+/** The granite river walls: a parapet with a paler coping along every bank of the Thames near the ride. */
+function riverWalls(index: RouteIndex, osm: OsmWorld, groundAt: Ground, hw: number): THREE.Object3D | null {
+  const onWater = londonOnWater(osm);
+  const up = new THREE.Vector3(0, 1, 0);
+  const at = (x: number, z: number, y: number, yaw: number) =>
+    new THREE.Matrix4().makeRotationAxis(up, yaw).setPosition(x, y, z);
+  const wall: THREE.Matrix4[] = [];
+  for (const w of osm.water) {
+    // the Thames and not the park lakes
+    if (Math.max(w.bbox[2] - w.bbox[0], w.bbox[3] - w.bbox[1]) < 900) continue;
+    for (const r of [w.outer, ...w.holes]) {
+      for (let i = 0; i < r.length; i += 2) {
+        const ax = r[i], az = r[i + 1], bx = r[(i + 2) % r.length], bz = r[(i + 3) % r.length];
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.3 || len > 400) continue;
+        const ex = (bx - ax) / len, ez = (bz - az) / len, n = Math.ceil(len / 4);
+        for (let j = 0; j < n; j++) {
+          const u = ((j + 0.5) / n) * len, x = ax + ex * u, z = az + ez * u;
+          const near = index.nearest(x, z, 90);
+          if (near.index < 0 || near.dist < hw + 3) continue;
+          // one side water, the other land: seams between water polygons get no wall
+          const left = onWater(x - ez * 2, z + ex * 2);
+          if (left === onWater(x + ez * 2, z - ex * 2)) continue;
+          const side = left ? -1 : 1;
+          const y = groundAt(x - ez * 3 * side, z + ex * 3 * side);
+          if (!Number.isFinite(y) || Math.abs(y - index.route.ele[near.index]) > 3.5) continue;
+          wall.push(at(x, z, y, -Math.atan2(ez, ex)).multiply(new THREE.Matrix4().makeScale(len / n + 0.1, 1, 1)));
+        }
+      }
+    }
+  }
+  if (!wall.length) return null;
+  const geo = mergeColored([
+    [new THREE.BoxGeometry(1, 3.4, 0.55).translate(0, -0.75, 0), srgb(0.55, 0.53, 0.49)],
+    [new THREE.BoxGeometry(1, 0.18, 0.72).translate(0, 1.04, 0), srgb(0.74, 0.72, 0.67)],
+  ]);
+  const g = new THREE.Group();
+  instanced(g, geo, 'londonriverwall', wall);
+  return g;
 }
 
 export function londonFurniture(route: Route, index: RouteIndex, osm: OsmWorld, groundAt: Ground, hw: number): THREE.Object3D {
@@ -256,6 +298,31 @@ export function londonFurniture(route: Route, index: RouteIndex, osm: OsmWorld, 
     }
   }
   instanced(g, poleGeo, 'londonpole', poles, 0.2);
+  const walls = riverWalls(index, osm, groundAt, hw);
+  if (walls) g.add(walls);
+  // Regent Street dressed for an occasion: Union Jacks strung across it from Oxford Circus down the Quadrant
+  const bunting: THREE.Matrix4[] = [], wires: THREE.Matrix4[] = [];
+  for (let s = 12230; s < 12960; s += 34) {
+    const p = pointAt(route, s);
+    const rx = Math.cos(p.heading), rz = Math.sin(p.heading), yaw = -p.heading;
+    for (let o = -7.2; o <= 7.3; o += 2.4) {
+      // the wire sags towards the middle of the street
+      bunting.push(at(p.x + rx * o, p.z + rz * o, p.ele + 8.6 + (o * o) / 90, yaw));
+    }
+    for (let o = -9; o < 9; o += 2) {
+      const h0 = (o * o) / 90, h1 = ((o + 2) * (o + 2)) / 90;
+      wires.push(at(p.x + rx * (o + 1), p.z + rz * (o + 1), p.ele + 8.6 + (h0 + h1) / 2, yaw)
+        .multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(h1 - h0, 2))));
+    }
+  }
+  if (bunting.length) {
+    const flag = new THREE.PlaneGeometry(2.0, 1.25).translate(0, -0.66, 0);
+    const mesh = new THREE.InstancedMesh(flag, patchMaterial(new THREE.MeshLambertMaterial({ map: flagTex[0], side: THREE.DoubleSide }), { key: 'londonbunting', wind: true }), bunting.length);
+    bunting.forEach((m, j) => mesh.setMatrixAt(j, m));
+    mesh.computeBoundingSphere();
+    g.add(mesh);
+    instanced(g, mergeColored([[new THREE.BoxGeometry(2.04, 0.03, 0.03), srgb(0.1, 0.1, 0.11)]]), 'londonwire', wires);
+  }
   flagTex.forEach((tex, i) => {
     if (!flags[i].length) return;
     // hangs from the arm in a plane across the road, so a rider looking along it sees the flag face on

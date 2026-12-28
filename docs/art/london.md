@@ -148,3 +148,10 @@ Checked Hyde Park, Regent Street, Ludgate Hill, Tower Bridge and the South Bank 
 awnings, painted trim and bracket signs add depth to the shopping streets. These are representative
 details. The ground floor and upper floor now use the same window grid, even when the stone darkens
 below the mezzanine. People spread across more nearby paths. Independent review is pending.
+
+## Showpiece look, 2026-12-28
+
+`showpiece` in scenes/london.json: film (sunbeams at 0.2), full planes, limes, horse chestnuts and oaks
+(`heroLondon.ts`), lawn blades in the parks, foliage pinned to day 302 (late October). Also: the Elizabeth Tower from
+code, a rippled Thames with granite walls, Union Jacks over Regent Street, honey stone at Westminster, a pierced
+parapet on Westminster Bridge, single-storey park lodges. Checked in chase frames; no independent review yet.

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { OsmWorld } from '../geo/osm.ts';
 import { lonLatToWorld } from '../geo/mercator.ts';
 import type { Route } from '../geo/route.ts';
+import { HOODOO_IN } from './banffRock.ts';
 import { Builder, REGIONS, rng, spruceGeometry, type RGB } from './treeModels.ts';
 
 /** Tree slots the Banff biome fills (Vegetation.ts: the six near models and impostors, in this order). */
@@ -204,8 +205,19 @@ export function banffGround(route: Route, osm: OsmWorld, margin: number): BanffG
   const water = ctx.getImageData(0, 0, W, H).data;
   // Bare bluff at the viewpoint. Preserve the trees either side of the opening.
   const [hx, hz] = lonLatToWorld(route.frame, -115.520055, 51.18854);
+  // and a view window from the road to the pillars, from 180 m before the viewpoint
+  let near = 0;
+  for (let i = 1; i < route.n; i++) if ((route.x[i] - hx) ** 2 + (route.z[i] - hz) ** 2 < (route.x[near] - hx) ** 2 + (route.z[near] - hz) ** 2) near = i;
+  const dl = Math.hypot(hx - route.x[near], hz - route.z[near]) || 1;
+  const px = hx - ((hx - route.x[near]) / dl) * HOODOO_IN, pz = hz - ((hz - route.z[near]) / dl) * HOODOO_IN;
+  const from = Math.max(0, near - Math.round(170 / route.step));
+  const window = (x: number, z: number) => {
+    const ax = route.x[from], az = route.z[from], dx = px - ax, dz = pz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - ax - dx * t, z - az - dz * t) < 8 + 30 * t;
+  };
   return {
-    bluff: (x, z) => (x - hx) ** 2 + (z - hz) ** 2 < 78 ** 2,
+    bluff: (x, z) => (x - px) ** 2 + (z - pz) ** 2 < 50 ** 2 || (x - hx) ** 2 + (z - hz) ** 2 < 78 ** 2 || window(x, z),
     nearWater: (x, z) => {
       const c = Math.floor((x - x0) / CELL), r = Math.floor((z - z0) / CELL);
       return c >= 0 && r >= 0 && c < W && r < H && water[(r * W + c) * 4] > 128;

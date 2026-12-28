@@ -24,7 +24,7 @@ import { ASPHALT_LIFT, Road } from './Road.ts';
 import { Sky } from './Sky.ts';
 import { Terrain } from './Terrain.ts';
 import { TerrainShadow } from './TerrainShadow.ts';
-import { buildHoodoos } from './banffRock.ts';
+import { buildHoodoos, HOODOO_IN } from './banffRock.ts';
 import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask } from './terrainMaterial.ts';
 import { Vegetation } from './Vegetation.ts';
 import { GroundCover } from './GroundCover.ts';
@@ -108,6 +108,7 @@ export class Engine {
   private ao: N8AOPostPass;
   /** Showpiece routes: tree shadows out to 170 m (a shadow map, not a light), sunbeams through them, cumulus. */
   private sunFar = new THREE.DirectionalLight(0x000000, 0);
+  private beamStrength = 0;
   private farAge = 0;
   private shafts: SunShaftsPass;
   private clouds: CloudDome | null = null;
@@ -335,8 +336,8 @@ export class Engine {
     // valley-fog inversions sit a fixed height above the valley floor of the route
     atmo.uFogTop.value = t.fogAbove !== undefined && this.world ? this.world.route.minEle + t.fogAbove : -1e4;
     this.farAge = 0;
-    this.shafts.strength.value = t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052;
-    this.clouds?.start(Math.min(0.56, 0.32 + t.cloudCover * 0.42));
+    this.beamStrength = (t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052) * (this.biome?.filmMist ?? 1) * (this.biome?.shaftGain ?? 1);
+    this.clouds?.start(Math.min(0.56, 0.32 + t.cloudCover * 0.42) + (this.biome?.cloudShift ?? 0));
     this.sun.color.setRGB(...t.sun);
     this.sun.intensity = t.sunIntensity;
     this.hemi.color.setRGB(...t.ambientSky);
@@ -376,7 +377,7 @@ export class Engine {
     this.biome = biome;
     if (biome.film) {
       this.clouds ??= new CloudDome();
-      this.clouds.start(0.5);
+      this.clouds.start(0.5 + (biome.cloudShift ?? 0));
     } else {
       this.clouds?.dispose();
       this.clouds = null;
@@ -468,7 +469,8 @@ export class Engine {
         if (rn.index >= 0) {
           const dx = hx - route.x[rn.index], dz = hz - route.z[rn.index];
           const dl = Math.hypot(dx, dz) || 1;
-          landmarks.add(buildHoodoos(hx + (dx / dl) * 40, hz + (dz / dl) * 40, dx / dl, dz / dl, (x, z) => terrain.groundHeight(x, z)));
+          // drawn nearer than the real ones (120 m and more down the bluff, which the 30 m model lacks): seen from the saddle
+          landmarks.add(buildHoodoos(hx - (dx / dl) * HOODOO_IN, hz - (dz / dl) * HOODOO_IN, dx / dl, dz / dl, (x, z) => terrain.groundHeight(x, z)));
         }
       }
       if (this.world !== world) return;
@@ -632,6 +634,10 @@ export class Engine {
     // city streets: lawn only inside the parks (Stadtpark, Burggarten, Volksgarten …); the shader and the tufts read it
     if (this.biome.streets || this.biome.townGround) ctx.fill(pathOf(osm.parks), 'evenodd');
     ctx.fillStyle = '#0000ff';
+    // Banff's townsite is paved along its streets only (paintBanffTown): the built-up polygons are whole blocks of
+    // yards and lawns, and paving them made grey plazas of them
+    // there the yards read as lawn, not as the photo's grey
+    if (this.biome.townGround) ctx.fillStyle = '#00ff00';
     ctx.fill(pathOf(osm.cover.filter((c) => c.cls === 'built').map((c) => c.poly)), 'evenodd');
     if (this.biome.buildings === 'danube' || this.biome.buildings === 'seewinkel') {
       // Small village yards often fall outside the mapped residential area.
@@ -1130,6 +1136,7 @@ export class Engine {
   private updateFarSun() {
     const on = !!this.biome?.film && this.preset !== QUALITY.low;
     this.sunFar.visible = this.shafts.enabled = on;
+    this.shafts.strength.value = this.beamStrength * (this.biome?.beams ?? 1);
     if (!on) return;
     const ahead = this.camera.getWorldDirection(this.tmpV).setY(0).normalize().multiplyScalar(FAR_BOX * 0.62).add(this.camera.position);
     if (this.farAge-- > 0 && ahead.distanceTo(this.sunFar.target.position) < 9) return;

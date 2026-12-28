@@ -653,6 +653,28 @@ float tBump = 0.0;
       vec3 asphC = vec3(0.098, 0.1, 0.105) * (0.82 + 0.3 * gv) * (0.85 + 0.3 * m1) * mix(1.0, 0.8, smoothstep(0.62, 0.72, tNoise(p * 0.3 + 5.0)));
       pc = mix(pc, asphC, asph);
       vec3 cityCol = mix(pc, lc, wlaw);
+      // Rio: the open ground inland is pedra portuguesa (pale limestone cubes, black basalt waves in places) broken up by
+      // kerbed planting beds, not one grey slab
+      if (uRioSea > 0.5) {
+        // (not on the shore ramp down to the water)
+        vec2 mq = (p - uMaskOrigin) / uMaskSize, mr = 14.0 / uMaskSize;
+        float byWater = max(max(texture2D(uWaterMask, mq + vec2(mr.x, mr.y)).r, texture2D(uWaterMask, mq - mr).r),
+          max(texture2D(uWaterMask, mq + vec2(mr.x, -mr.y)).r, texture2D(uWaterMask, mq + vec2(-mr.x, mr.y)).r));
+        float open = (1.0 - roadM) * (1.0 - wlaw) * (1.0 - smoothstep(0.012, 0.05, slope)) * smoothstep(1.3, 1.9, vAtmoWorld.y) * (1.0 - smoothstep(0.1, 0.5, byWater));
+        float fine = 1.0 - smoothstep(0.03, 0.1, gpix);
+        float cube = mix(1.0, 0.72 + 0.56 * gHash(floor(p * 9.0)), fine);
+        float wf = 1.0 - smoothstep(0.25, 0.8, gpix);
+        float ph = (p.x * 0.8 + p.y * 0.6) * 0.42 + 0.55 * sin((p.x * 0.6 - p.y * 0.8) * 0.9);
+        float wave = mix(0.3, smoothstep(0.62, 0.68, fract(ph)) * (1.0 - smoothstep(0.94, 1.0, fract(ph))), wf) * smoothstep(0.55, 0.62, tNoise(p * 0.028 + 2.0));
+        vec3 stone = mix(vec3(0.44, 0.39, 0.31), vec3(0.11, 0.1, 0.088), wave) * cube * (0.9 + 0.2 * m1);
+        float bn = tNoise(p * 0.085 + 4.0);
+        float bed = smoothstep(0.6, 0.615, bn);
+        float kerbB = smoothstep(0.575, 0.59, bn) * (1.0 - bed);
+        float tuft = tNoise(p * 1.7) * 0.6 + tNoise(p * 6.0) * 0.4;
+        vec3 plant = mix(vec3(0.03, 0.075, 0.018), vec3(0.12, 0.2, 0.05), tuft) * (0.85 + 0.3 * m2);
+        stone = mix(mix(stone, vec3(0.5, 0.48, 0.43), kerbB), plant, bed);
+        cityCol = mix(cityCol, stone, open);
+      }
       // a pale edge stone where a park's lawn meets the pavement (Vienna)
       if (vienna) {
         float sd = (land.g - 0.5) * 3.0;
@@ -716,12 +738,33 @@ float tBump = 0.0;
   // through the canopy where the domes become too steep for trees.
   if (uGranite > 0.5 && q.y > 28.0) {
     float canopyN = 0.65 * tNoise(p * 0.068) + 0.35 * tNoise(p * 0.24);
-    float dome = smoothstep(0.14, 0.39, slope + 0.12 * (canopyN - 0.5));
+    float dome = smoothstep(0.22, 0.52, slope + 0.16 * (canopyN - 0.5));
     float flow = tNoise(vec2(dot(p, vec2(0.13,0.07)), q.y * 0.015));
     vec3 rain = mix(vec3(0.022,0.051,0.027), vec3(0.088,0.155,0.044), canopyN);
     vec3 faceC = mix(vec3(0.087,0.077,0.067), vec3(0.30,0.27,0.235), flow);
     float forestW = smoothstep(28.0,90.0,q.y) * (1.0 - max(land.b, verge)) * (1.0 - sfc.b);
     base = mix(base, mix(rain, faceC, dome), 0.8 * forestW);
+  }
+  // Rio: nothing sloping is paved. The banks and hillsides beside the streets are thick with growth, granite
+  // showing through where they are steepest (they read as grey heaps of paving slabs).
+  if (uRioSea > 0.5) {
+    float bankG = smoothstep(0.012, 0.055, slope + 0.03 * (tNoise(p * 0.3) - 0.5)) * (1.0 - sfc.b * (1.0 - smoothstep(0.07, 0.12, slope)));
+    if (bankG > 0.001) {
+      // noise along the face, not down the map (seen from above, a vertical bank drew its clumps out into stripes). The two
+      // projections are blended as values: blending the coordinates, kilometres against metres, drew contour lines
+      float face = smoothstep(0.15, 0.4, slope);
+      vec2 fq = vec2(p.x + p.y, q.y * 2.0), mq = vec2(p.x + p.y, p.x - p.y);
+      // the fine octave fades with distance, or it wove a moire over the bank
+      float fade2 = 1.0 - smoothstep(18.0, 70.0, camD);
+      float c1 = mix(tNoise(mq * 0.5), tNoise(fq * 0.5), face);
+      float c2 = mix(0.5, mix(tNoise(mq * 1.3 + 3.0), tNoise(fq * 1.3 + 3.0), face), fade2), c3 = tNoise(p * 0.11 + 8.0);
+      vec3 growth = mix(vec3(0.018, 0.045, 0.014), vec3(0.11, 0.2, 0.045), smoothstep(0.3, 0.75, c1 * 0.65 + c2 * 0.35)) * (0.75 + 0.5 * c3);
+      vec3 rockG = mix(vec3(0.09, 0.08, 0.07), vec3(0.27, 0.24, 0.2), tNoise(vec2((q.x + q.z) * 0.4, q.y * 0.06)));
+      growth = mix(growth, rockG, 0.6 * smoothstep(0.35, 0.55, slope) * smoothstep(0.5, 0.75, c3));
+      base = mix(base, growth, bankG);
+      tDetail = mix(tDetail, 1.0, bankG);
+      tBump = mix(tBump, (c2 - 0.5) * 0.3, bankG * (1.0 - smoothstep(60.0, 200.0, camD)));
+    }
   }
   if (uVillage > 0.5) {
     // Pale stone aprons along the village street, fading back into the garden.
@@ -753,31 +796,27 @@ float tBump = 0.0;
       float wl = mix(1.0, clamp(dot(wide, vec3(0.3, 0.55, 0.15)) / 0.32, 0.7, 1.35), 0.5);
       // beds: a plane dipping ~38 degrees towards the south-west (+x is east, +z south)
       vec3 nb = normalize(vec3(-0.707 * 0.78, 1.0, 0.707 * 0.78));
-      float warp = (tNoise(q.xz * 0.004) - 0.5) * 110.0 + (tNoise(q.xz * 0.02 + q.y * 0.01) - 0.5) * 22.0;
+      // beds stay near their plane: a strong warp swirled them like marble
+      float warp = (tNoise(q.xz * 0.004) - 0.5) * 42.0 + (tNoise(q.xz * 0.03 + q.y * 0.015) - 0.5) * 16.0;
       float bc = dot(q, nb) + warp;
-      float thick = floor(bc / 46.0);
-      float th = tHash(vec2(thick, 3.7));
-      float thin = tHash(vec2(floor(bc / 9.0), 8.1));
-      float edge = smoothstep(0.0, 0.1, fract(bc / 46.0)) * smoothstep(1.0, 0.9, fract(bc / 46.0));
-      // grey limestone, buff dolomite, dark shale; a few warm rusty beds
-      vec3 grey = vec3(0.2, 0.198, 0.19);
-      vec3 buff = vec3(0.27, 0.245, 0.2);
-      vec3 shale = vec3(0.14, 0.135, 0.128);
-      vec3 rc = mix(grey, buff, smoothstep(0.35, 0.75, th));
-      rc = mix(rc, shale, smoothstep(0.78, 0.9, th) * 0.85);
-      rc *= 0.86 + 0.28 * thin;
-      rc *= 0.85 + 0.15 * edge;
-      // gullies and water stains run down the fall line
-      float fall = tNoise(vec2((q.x + q.z) * 0.035 + tNoise(q.xz * 0.01) * 4.0, q.y * 0.006));
-      float fall2 = tNoise(vec2((q.x - q.z) * 0.12, q.y * 0.02));
-      rc *= (0.74 + 0.5 * fall) * (0.88 + 0.24 * fall2);
-      // Broken buttresses and darker recesses run across the dipping beds.
-      // Fade sub-pixel joints into the rock at long range.
+      // grey limestone with buff dolomite and dark shale; soft boundaries, no repeating period
+      vec3 rc = mix(vec3(0.215, 0.214, 0.208), vec3(0.248, 0.233, 0.203), smoothstep(0.5, 0.75, tNoise(vec2(bc / 52.0, 3.7))) * 0.7);
+      rc = mix(rc, vec3(0.15, 0.148, 0.145), smoothstep(0.64, 0.8, tNoise(vec2(bc / 31.0, 9.3))) * 0.55);
+      rc *= 0.9 + 0.2 * tNoise(vec2(bc / 7.0, q.x * 0.006 + 8.1));
+      // ledges: a shadow line under each, broken off after a few dozen metres
+      float ledge = smoothstep(0.7, 0.96, fract(bc / 27.0 + tNoise(q.xz * 0.011) * 1.7)) * smoothstep(0.38, 0.66, tNoise(q.xz * 0.028 + q.y * 0.01));
+      rc *= 1.0 - 0.24 * ledge * (1.0 - smoothstep(1800.0, 6000.0, camD));
+      // couloirs and water stains run down the fall line and cut across the beds
+      // across the face, whichever way it looks: one fixed diagonal gave horizontal zebra bands on half of them
+      vec3 fn = normalize(vTWNormal);
+      float side = smoothstep(0.35, 0.65, abs(fn.x) / max(abs(fn.x) + abs(fn.z), 1e-3));
+      float fall = mix(tNoise(vec2(q.x * 0.022, q.y * 0.003)), tNoise(vec2(q.z * 0.022 + 7.0, q.y * 0.003)), side);
+      float fall2 = mix(tNoise(vec2(q.x * 0.085, q.y * 0.01)), tNoise(vec2(q.z * 0.085 + 3.0, q.y * 0.01)), side);
+      rc *= (1.0 - 0.45 * smoothstep(0.58, 0.8, fall)) * (0.82 + 0.36 * fall2);
+      // broken buttresses and darker recesses; sub-pixel joints fade into the rock at long range
       vec2 faceUV = vec2((q.x - q.z * 0.62) * 0.018, hh * 0.0045);
-      float joint = tRidge(faceUV + 0.58 * tNoise(p * 0.008));
-      float rib = smoothstep(0.23, 0.84, joint);
-      rc *= (0.63 + 0.66 * rib) * wl;
-      rc *= mix(1.0, 0.78 + 0.32 * tRidge(vec2(bc * 0.30, q.x * 0.034)), 1.0 - smoothstep(450.0,2200.0,camD));
+      float rib = smoothstep(0.23, 0.84, tRidge(faceUV + 0.58 * tNoise(p * 0.008)));
+      rc *= (0.68 + 0.6 * rib) * wl;
       // forest: dark spruce and pine with gold aspen patches in the lower valley sides
       float fN = tNoise(q.xz * 0.012) * 0.6 + tNoise(q.xz * 0.06) * 0.4;
       vec3 forest = mix(vec3(0.024, 0.042, 0.026), vec3(0.042, 0.06, 0.032), fN) * (0.7 + 0.3 * tNoise(q.xz * 0.5) + 0.3 * tNoise(q.xz * 0.13) + 0.2 * tNoise(q.xz * 0.04)) * wl;
@@ -796,11 +835,16 @@ float tBump = 0.0;
       vec3 scree2 = vec3(0.3, 0.285, 0.25) * (0.78 + 0.34 * tNoise(q.xz * 0.35)) * clamp(wl, 0.8, 1.2);
       vec3 mc = mix(vegC, scree2, scW * (1.0 - rockW * 0.6));
       mc = mix(mc, rc, rockW);
+      // fingers of forest climb the gullies and ledges of the walls, ragged and dotted
+      float finger = smoothstep(0.56, 0.7, tNoise(q.xz * 0.014) * 0.4 + fall * 0.35 + tNoise(q.xz * 0.075) * 0.25) * (1.0 - smoothstep(tl - 450.0, tl - 40.0, hh));
+      mc = mix(mc, forest * 1.15, finger * rockW * 0.9);
       // snow: only above the summit band, in patches on ledges and in the gullies of the north faces
       float sn = (tNoise(q.xz * 0.006) - 0.5) * 420.0 + (tNoise(q.xz * 0.03) - 0.5) * 60.0;
       float snowW = smoothstep(uBands.z, uBands.w, hh + sn) * (1.0 - smoothstep(0.4, 0.62, slope) * 0.55);
       vec3 snowC = vec3(0.62, 0.65, 0.7) * (0.9 + 0.2 * tNoise(q.xz * 0.2));
       mc = mix(mc, snowC, snowW);
+      // a low sun turns the pale walls that face it warm (the Cascade evening over Banff Avenue)
+      mc *= mix(vec3(1.0), vec3(1.42, 1.04, 0.7), (1.0 - smoothstep(0.12, 0.32, uSunDir.y)) * smoothstep(0.0, 0.4, dot(normalize(vTWNormal), uSunDir)) * max(rockW, snowW));
       base = mix(base, mc, mtn);
       tDetail = mix(tDetail, 1.0, mtn * max(rockW, scW));
       // facets of the 30 m model break up into rock: ridged relief at three scales across the faces, fading with distance
@@ -942,7 +986,22 @@ float tBump = 0.0;
     // tidal Thames: silt-brown with a green cast; the sky shows only at grazing angles and the sun glint is dull
     float sw = 0.5 + 0.5 * tNoise(wp * 0.7 + vec2(t * 0.05, 0.0));
     vec3 mud = mix(vec3(0.062, 0.058, 0.034), vec3(0.052, 0.062, 0.04), sw) * (0.5 + 0.9 * max(uSunDir.y, 0.12));
-    water = mix(mud, refl * 0.55, fres * 0.55) + uSunColor * glint * 0.06;
+    // ripples in three sizes, each gone before it would shimmer; long wind slicks break up the far reach
+    float a0 = 1.0 - smoothstep(700.0, 2600.0, wd);
+    vec2 q1 = wp * vec2(0.13, 0.19) + vec2(t * 0.11, t * 0.07), q2 = wp * 0.62 - vec2(t * 0.34, -t * 0.12), q3 = wp * 2.1 + vec2(t * 0.7, t * 0.45);
+    vec2 sl = (vec2(tNoise(q1), tNoise(q1 + 17.0)) - 0.5) * 0.13 * a0
+      + (vec2(tNoise(q2), tNoise(q2 + 31.0)) - 0.5) * 0.17 * a2
+      + (vec2(tNoise(q3), tNoise(q3 + 47.0)) - 0.5) * 0.13 * a3;
+    vec3 tn = normalize(vec3(sl.x, 1.0, sl.y));
+    vec3 tr = reflect(v, tn);
+    tr.y = abs(tr.y);
+    float tf = 0.03 + 0.97 * pow(1.0 - max(dot(-v, tn), 0.0), 4.0);
+    float slick = smoothstep(0.42, 0.68, tNoise(wp * vec2(0.008, 0.035) + vec2(t * 0.006, 0.0)));
+    // tipped wave faces see higher, bluer sky; the near-horizon rays see the far bank
+    vec3 sky2 = atmoSky(normalize(vec3(tr.x, tr.y * 1.6 + 0.05, tr.z)));
+    water = mix(mud, sky2 * vec3(0.6, 0.62, 0.55), clamp(tf * (0.65 + 0.5 * slick), 0.0, 0.55));
+    float sg = max(dot(tr, uSunDir), 0.0);
+    water += uSunColor * (pow(sg, 500.0) * 9.0 * a2 + pow(sg, 60.0) * 0.22);
   } else if (uRioSea > 0.5) {
     // surf: breaker lines parallel to the shore (the sea floor is a 3 % ramp, so depth is distance), a trailing wash, a lace of swash
     float sd = rDepth / 0.03;
@@ -954,6 +1013,11 @@ float tBump = 0.0;
     float swash = (1.0 - smoothstep(0.3, swashW, sd)) * (0.55 + 0.45 * tNoise(wp * 1.7));
     float foam = clamp(lines * 0.9 + swash * 0.8, 0.0, 1.0) * (1.0 - tLagoon) * (1.0 - smoothstep(250.0, 700.0, wd));
     water = mix(water, vec3(0.8, 0.86, 0.86) * (0.35 + 0.7 * clamp(uSunDir.y * 1.6, 0.0, 1.0)), foam);
+    // low sun: a broad broken road of glitter under it, sparks on the ripple faces
+    float low = 1.0 - smoothstep(0.18, 0.4, uSunDir.y);
+    float spark = smoothstep(0.55, 0.8, tNoise(wp * vec2(1.7, 3.1) + vec2(t * 0.6, -t * 0.45)) * 0.6 + ripple * 0.4);
+    float path = pow(max(dot(normalize(r.xz), normalize(uSunDir.xz)), 0.0), 40.0);
+    water += uSunColor * low * path * (0.1 + 1.6 * spark * (1.0 - smoothstep(300.0, 2500.0, wd)) + 0.18 * smoothstep(300.0, 2500.0, wd));
   }
   if (uPhotoSea > 0.5) {
     // far out: converge to the open-sea plane's shading (Ocean.ts) so the hand-over is invisible
