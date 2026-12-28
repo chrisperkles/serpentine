@@ -413,6 +413,9 @@ varying vec3 vAtmoWorld;`,
 #ifdef USE_INSTANCING
 atmoWp = instanceMatrix * atmoWp;
 #endif
+#ifdef USE_BATCHING
+atmoWp = batchingMatrix * atmoWp;
+#endif
 atmoWp = modelMatrix * atmoWp;
 ${
   opts.wind

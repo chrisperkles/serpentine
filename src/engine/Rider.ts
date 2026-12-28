@@ -90,6 +90,9 @@ export class Rider extends THREE.Group {
     style: RiderStyle;
   } | null = null;
 
+  /** Resolves once the model has replaced the primitive shapes (or has failed to load). */
+  readonly ready: Promise<void>;
+
   constructor(style: RiderStyle) {
     super();
     const ghost = !!style.ghost;
@@ -226,7 +229,7 @@ export class Rider extends THREE.Group {
     if (ghost) this.traverse((o) => ((o as THREE.Mesh).castShadow = false));
     this.update(0, 0, 0);
     this.parts = { bike: bikeProcedural, head, torso: [torso, stripe, shorts], style };
-    void this.upgrade(bike, ghost).catch((e) => console.warn('rider model unavailable', e));
+    this.ready = this.upgrade(bike, ghost).catch((e) => console.warn('rider model unavailable', e));
   }
 
   /** Swap the primitive shapes for the Blender-built bike and body parts (public/models/rider.glb). */

@@ -17,6 +17,7 @@ import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
 import { RioLife, rioMotorbike } from './rioLife.ts';
+import { batchMeshes } from './batch.ts';
 import { LON_CARS, londonBusGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
 import { banffPavements } from './banffTown.ts';
 import { banffParked, banffTraffic, buildBanffWildlife } from './banffLife.ts';
@@ -322,7 +323,14 @@ export class Life extends WorldGroup {
   /** Rio's Sunday seafront, taxis, lagoon and birds (rioLife.ts). */
   private rio: RioLife | null = null;
 
-  async build(
+  async build(...args: Parameters<Life['populate']>) {
+    await this.populate(...args);
+    // the cyclists swap in their model when it has loaded: batched before, they would keep the primitive shapes
+    await Promise.all(this.children.map((o) => (o instanceof Rider ? o.ready : null)));
+    batchMeshes(this);
+  }
+
+  private async populate(
     route: Route,
     index: RouteIndex,
     osm: OsmWorld,

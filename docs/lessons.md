@@ -1119,3 +1119,17 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   carriageway and one for each pavement side. Flagging the whole row also blanked our own good pavement.
 - **A plinth painted from `hy` landed three storeys up.** On a slope a block's walls carry on below its ground level
   (see above), so the shader cannot tell where a wall meets the ground. Town houses got reveals and sills, no plinth.
+
+## 2026-12-28 · Draw calls on the city routes
+
+- **City routes stuttered, 5,000 draw calls in London.** Cause: each walker was five to seven meshes, each cyclist some
+  sixty, every bus stop four, and each 250 m bucket of trees one mesh per species; most cast a shadow too. Fix:
+  `batch.ts` draws look-alike meshes as one `BatchedMesh` (the originals stay, move and hide as before, on an unseen
+  layer), distant trees are drawn a tile of 4 × 4 buckets at a time, and what never moves has its matrix updates off.
+  Where: `batch.ts`, `Props.ts`, `Life.ts`, `Vegetation.ts`.
+- **A custom vertex hook must know batching.** `patchMaterial` replaces `project_vertex`, so it applies
+  `batchingMatrix` itself; without it every batched mesh sits at the world origin. Where: `atmosphere.ts`.
+- **A batch is filled once.** A mesh whose geometry is swapped later (the cyclists' model loading) must be batched after
+  the swap (`Rider.ready`), and a mirrored mesh needs a mirrored batch, or its faces are culled inside out.
+- **A material drawn both batched and plain is rebuilt at every switch**, so a batch takes its own copy, with the
+  `onBeforeCompile` hook that `Material.copy` leaves behind.

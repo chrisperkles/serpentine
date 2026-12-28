@@ -69,6 +69,8 @@ export function disposeObject(root: THREE.Object3D) {
     }
     // instance buffers are freed only on the InstancedMesh's own dispose event
     if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    // and a batch holds its matrices in a texture of its own
+    if ((o as THREE.BatchedMesh).isBatchedMesh) (o as THREE.BatchedMesh).dispose();
   });
 }
 
