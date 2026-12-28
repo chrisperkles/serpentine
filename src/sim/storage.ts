@@ -1,5 +1,6 @@
 import { del, get, set } from 'idb-keyval';
 import type { RouteData } from '../geo/route.ts';
+import { host } from '../native/host.ts';
 import type { ActivePlan } from '../training/plans.ts';
 import type { Workout } from '../workouts/types.ts';
 import { DEFAULT_CUSTOM_DRIVETRAIN } from './drivetrain.ts';
@@ -72,6 +73,8 @@ const SETTINGS_KEY = 'serpentine.settings';
 export function loadSettings(): AppSettings {
   // settings saved before the name was a setting take it from the rider's profile
   const defaults = { ...DEFAULT_SETTINGS, name: activeProfileName() ?? DEFAULT_SETTINGS.name };
+  // a tablet has less memory and cooling than a Mac: start one step down
+  if (host.ios) defaults.quality = 'medium';
   try {
     const raw = localStorage.getItem(profileKey(SETTINGS_KEY));
     if (raw) return { ...defaults, ...JSON.parse(raw) };
@@ -133,7 +136,7 @@ function hasApi(): Promise<boolean> {
   return apiState;
 }
 
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
@@ -154,6 +157,8 @@ export async function saveRide(rec: RideRecord, summary: RideSummary) {
     await putRide(rec, summary, loadSettings().name);
     return;
   }
+  // first, so the ride is on disk even if the web view's storage refuses it
+  await host.rideCopy?.save(rec).catch((e: unknown) => console.warn('[rides] no copy in Documents', e));
   await set(`ride:${rec.id}`, rec);
   const list = await safeGet<RideSummary[]>('rides', []);
   await set('rides', [summary, ...list.filter((r) => r.id !== summary.id)]);
@@ -164,6 +169,7 @@ export async function deleteRide(id: string) {
     await fetch(`/api/rides/${id}`, { method: 'DELETE' });
     return;
   }
+  await host.rideCopy?.remove(id).catch((e: unknown) => console.warn('[rides] copy not removed', e));
   await del(`ride:${id}`);
   await set('rides', (await safeGet<RideSummary[]>('rides', [])).filter((r) => r.id !== id));
 }

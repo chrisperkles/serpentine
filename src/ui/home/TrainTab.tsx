@@ -8,6 +8,7 @@ import { download } from '../download.ts';
 import { PlanPanel } from '../PlanPanel.tsx';
 import { WorkoutBuilder } from '../WorkoutBuilder.tsx';
 import { WorkoutDetail, WorkoutList } from './WorkoutLibrary.tsx';
+import { host } from '../../native/host.ts';
 
 export function TrainTab({
   workouts,
@@ -63,7 +64,7 @@ export function TrainTab({
             </button>
             <label className="btn ghost small">
               Import .zwo
-              <input type="file" accept=".zwo" hidden onChange={(e) => e.target.files?.[0] && onImportZwo(e.target.files[0])} />
+              <input type="file" accept={host.ios ? undefined : '.zwo'} hidden onChange={(e) => e.target.files?.[0] && onImportZwo(e.target.files[0])} />
             </label>
           </div>
         </div>

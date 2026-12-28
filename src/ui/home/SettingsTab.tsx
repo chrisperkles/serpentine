@@ -5,6 +5,7 @@ import { openRidesFolder, type AppSettings } from '../../sim/storage.ts';
 import { DrivetrainSection } from './DrivetrainSection.tsx';
 import { ColorField, DevicesPanel, NumberField } from './shared.tsx';
 import { StravaCard } from './StravaCard.tsx';
+import { host } from '../../native/host.ts';
 
 export function SettingsTab({
   settings,
@@ -60,7 +61,7 @@ export function SettingsTab({
         </label>
         <label className="toggle">
           <input type="checkbox" checked={settings.gears} onChange={(e) => set('gears', e.target.checked)} />
-          <span>Virtual gears on the shifters or the [ and ] keys</span>
+          <span>{host.ios ? 'Virtual gears on the shifters or the on-screen buttons' : 'Virtual gears on the shifters or the [ and ] keys'}</span>
         </label>
         <label className="toggle">
           <input type="checkbox" checked={settings.erg} onChange={(e) => set('erg', e.target.checked)} />
@@ -70,7 +71,8 @@ export function SettingsTab({
 
       <DrivetrainSection settings={settings} set={set} />
 
-      <StravaCard />
+      {/* Strava goes through the local server, which iOS doesn't have */}
+      {!host.ios && <StravaCard />}
 
       <section className="settings-devices">
         <h2>Devices</h2>
@@ -95,10 +97,13 @@ export function SettingsTab({
           ))}
         </div>
         <p className="muted small">120 fps is only smoother on a ProMotion display and takes about twice the power of 60.</p>
-        <label className="toggle">
-          <input type="checkbox" checked={settings.batterySaver} onChange={(e) => set('batterySaver', e.target.checked)} />
-          <span>Save battery when the laptop is unplugged (30 fps, Balanced graphics)</span>
-        </label>
+        {/* WebKit tells nothing about the battery */}
+        {!host.ios && (
+          <label className="toggle">
+            <input type="checkbox" checked={settings.batterySaver} onChange={(e) => set('batterySaver', e.target.checked)} />
+            <span>Save battery when the laptop is unplugged (30 fps, Balanced graphics)</span>
+          </label>
+        )}
         <label className="slider">
           <span>
             Sound <b>{Math.round(settings.volume * 100)} %</b>
@@ -109,26 +114,32 @@ export function SettingsTab({
 
       <section>
         <h2>Data</h2>
-        <p className="muted small">Rides are saved as .fit and .json in Documents/Serpentine/rides.</p>
-        <div className="row">
-          <button className="btn ghost small" onClick={() => void openRidesFolder()}>
-            Open rides folder
-          </button>
-        </div>
-        <p className="muted small">
-          Map tile cache: {tiles === null ? 'unavailable' : `${tiles.toLocaleString('de-AT')} tiles`}. Rides you repeat load from it instantly.
-        </p>
-        <div className="row">
-          <button
-            className="link danger"
-            onClick={async () => {
-              await clearTileCache();
-              setTiles(0);
-            }}
-          >
-            Clear tile cache
-          </button>
-        </div>
+        {host.ios ? (
+          <p className="muted small">Rides are kept in the app, with a copy as .fit and .json in the Files app under Serpentine.</p>
+        ) : (
+          <>
+            <p className="muted small">Rides are saved as .fit and .json in Documents/Serpentine/rides.</p>
+            <div className="row">
+              <button className="btn ghost small" onClick={() => void openRidesFolder()}>
+                Open rides folder
+              </button>
+            </div>
+            <p className="muted small">
+              Map tile cache: {tiles === null ? 'unavailable' : `${tiles.toLocaleString('de-AT')} tiles`}. Rides you repeat load from it instantly.
+            </p>
+            <div className="row">
+              <button
+                className="link danger"
+                onClick={async () => {
+                  await clearTileCache();
+                  setTiles(0);
+                }}
+              >
+                Clear tile cache
+              </button>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

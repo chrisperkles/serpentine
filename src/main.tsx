@@ -7,9 +7,13 @@ import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800-italic.css';
 import { createRoot } from 'react-dom/client';
 import { registerTileCache } from './geo/tileCache.ts';
+import { isIosApp } from './native/host.ts';
 import { App } from './ui/App.tsx';
 import './ui/styles.css';
 import './ui/touch.css';
 
 void registerTileCache();
-createRoot(document.getElementById('root')!).render(<App />);
+const render = () => createRoot(document.getElementById('root')!).render(<App />);
+// the iOS app patches navigator.bluetooth before anything asks for it
+if (isIosApp()) void import('./native/ios.ts').then((ios) => ios.installIos()).catch((e: unknown) => console.error(e)).finally(render);
+else render();

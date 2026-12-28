@@ -9,6 +9,7 @@ import { fmtTime, int, km, ZONE_HEX } from './format.ts';
 import { useCanvas } from './hooks.ts';
 import type { GroupRide } from '../net/group.ts';
 import { GroupResults } from './GroupHud.tsx';
+import { host } from '../native/host.ts';
 
 export interface SummaryData {
   record: RideRecord;
@@ -60,7 +61,7 @@ export function Summary({
         {data.earlier && <p className="muted s-earlier">After {data.earlier.join(', ')}: each route is its own ride in History.</p>}
         {data.unsaved && (
           <div className="s-unsaved" role="alert">
-            <span>This ride isn't saved yet. Download the .fit to be safe, or try again.</span>
+            <span>This ride isn't saved yet. {host.ios ? 'Share' : 'Download'} the .fit to be safe, or try again.</span>
             {onRetrySave && (
               <button
                 className="btn"
@@ -144,7 +145,7 @@ export function Summary({
         )}
         <div className="s-actions">
           <button className="btn" onClick={() => download(encodeFit(record), fitFileName(record), 'application/vnd.ant.fit')}>
-            Download .fit for Strava
+            {host.ios ? 'Share .fit for Strava' : 'Download .fit for Strava'}
           </button>
           {onAgain && (
             <button className="btn ghost" onClick={onAgain}>
@@ -166,7 +167,7 @@ export function Summary({
             ))}
         </div>
         <p className="muted small">
-          {data.unsaved ? 'Not saved yet. ' : 'Saved in Documents/Serpentine/rides. '}
+          {data.unsaved ? 'Not saved yet. ' : host.ios ? 'Saved in the app, with a copy in the Files app. ' : 'Saved in Documents/Serpentine/rides. '}
           Upload the .fit on strava.com/upload or intervals.icu and it shows up as a Virtual Ride.
         </p>
       </div>

@@ -8,6 +8,7 @@ import type { Workout } from '../../workouts/types.ts';
 import { gradeColor, int, km } from '../format.ts';
 import { useCanvas, useHub } from '../hooks.ts';
 import { climbStats, drawProfile, type ProfileData } from '../profile.ts';
+import { host } from '../../native/host.ts';
 
 export interface RouteEntry {
   data: RouteData;
@@ -244,7 +245,11 @@ export function DevicesPanel() {
   ] as const;
   return (
     <div className="devices-panel">
-      {!hub.supported && <p className="error">Bluetooth needs Chrome or Edge on a desktop. The keyboard simulator still works.</p>}
+      {!hub.supported && (
+        <p className="error">
+          {host.ios ? "Bluetooth isn't available. Allow it for Serpentine in Settings, then open the app again." : 'Bluetooth needs Chrome or Edge on a desktop. The keyboard simulator still works.'}
+        </p>
+      )}
       <ul className="device-rows">
         {rows.map((r) => {
           const dev = real.find((d) =>
@@ -288,7 +293,7 @@ export function DevicesPanel() {
       )}
       <label className="toggle">
         <input type="checkbox" checked={simulator} onChange={(e) => hub.setSimulator(e.target.checked)} />
-        <span>Keyboard simulator, ↑ ↓ change watts</span>
+        <span>{host.ios ? 'Simulator: try a ride without a trainer' : 'Keyboard simulator, ↑ ↓ change watts'}</span>
       </label>
       <label className="toggle">
         <input

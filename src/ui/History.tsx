@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { listRides, openRidesFolder, type RideSummary } from '../sim/storage.ts';
 import { Contours } from './Contours.tsx';
 import { fmtTime, int, km } from './format.ts';
+import { host } from '../native/host.ts';
 
 const DAY = 86400000;
 
@@ -85,9 +86,11 @@ export function History({ onBack, onOpen, embedded = false }: { onBack: () => vo
         <header className="history-head">
           {!embedded && <h1 className="h-title">History</h1>}
           <div className="actions">
-            <button className="btn ghost small" onClick={() => void openRidesFolder()}>
-              Open rides folder
-            </button>
+            {!host.ios && (
+              <button className="btn ghost small" onClick={() => void openRidesFolder()}>
+                Open rides folder
+              </button>
+            )}
             {!embedded && (
               <button className="btn" onClick={onBack}>
                 Back to climbs
@@ -97,7 +100,7 @@ export function History({ onBack, onOpen, embedded = false }: { onBack: () => vo
         </header>
 
         {rides && rides.length === 0 && (
-          <p className="empty">No rides yet. Every ride longer than 30 seconds lands here, with its .fit file saved in Documents/Serpentine/rides.</p>
+          <p className="empty">No rides yet. Every ride longer than 30 seconds lands here, with its .fit file saved in {host.ios ? 'the Files app under Serpentine' : 'Documents/Serpentine/rides'}.</p>
         )}
 
         {rides && rides.length > 0 && (

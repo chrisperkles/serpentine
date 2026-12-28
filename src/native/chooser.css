@@ -1,0 +1,79 @@
+/* the iOS device chooser (chooser.ts) */
+.bt-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: rgba(5, 12, 16, 0.6);
+}
+
+.bt-panel {
+  width: min(440px, 92vw);
+  max-height: min(560px, 88dvh);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+
+.bt-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mist);
+  font-size: 14px;
+}
+
+.bt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+
+.bt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 56px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.bt-device {
+  flex: none;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(238, 243, 244, 0.06);
+  font-size: 16px;
+  text-align: left;
+}
+
+.bt-tag {
+  color: var(--signal);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.bt-hint {
+  color: var(--mist);
+  font-size: 13px;
+}
+
+.bt-cancel {
+  align-self: flex-end;
+  min-height: 44px;
+}

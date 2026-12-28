@@ -19,6 +19,7 @@ import { WorkoutDetail, WorkoutList } from './WorkoutLibrary.tsx';
 import { RoutePreview } from './RoutePreview.tsx';
 import { GroupDialog } from './GroupDialog.tsx';
 import type { RoomOptions } from '../../net/protocol.ts';
+import { host } from '../../native/host.ts';
 
 export interface RideTabProps {
   routes: RouteEntry[];
@@ -79,7 +80,7 @@ export function RideTab(p: RideTabProps) {
           <div className="actions">
             <label className="btn ghost small">
               Import GPX
-              <input type="file" accept=".gpx" hidden onChange={(e) => e.target.files?.[0] && p.onImportGpx(e.target.files[0])} />
+              <input type="file" accept={host.ios ? undefined : '.gpx'} hidden onChange={(e) => e.target.files?.[0] && p.onImportGpx(e.target.files[0])} />
             </label>
             <button className="btn ghost small" onClick={p.onDrawRoute}>
               Draw a route

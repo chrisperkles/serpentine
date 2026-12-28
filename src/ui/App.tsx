@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { hub } from '../devices/index.ts';
+import { host } from '../native/host.ts';
 import { Engine, type LoadProgress } from '../engine/Engine.ts';
 import type { CameraMode } from '../engine/CameraRig.ts';
 import { RideAudio } from '../audio/RideAudio.ts';
@@ -192,7 +193,12 @@ export function App() {
       if (status === 'riding' || status === 'paused') void saveUnfinished(ride.unfinished());
     };
     const timer = setInterval(save, 5000);
-    const hidden = () => document.visibilityState === 'hidden' && save();
+    const hidden = () => {
+      if (document.visibilityState !== 'hidden') return;
+      // iOS suspends the app in the background: stop the clock rather than make the time up later
+      if (host.ios && ride.session.state.status === 'riding') ride.session.togglePause();
+      save();
+    };
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', save);
     return () => {
@@ -230,6 +236,7 @@ export function App() {
     };
     const guard = (e: BeforeUnloadEvent) => e.preventDefault();
     acquire();
+    host.keepAwake?.(true);
     document.addEventListener('visibilitychange', acquire);
     if (!TEST_START) window.addEventListener('beforeunload', guard);
     return () => {
@@ -237,6 +244,7 @@ export function App() {
       document.removeEventListener('visibilitychange', acquire);
       window.removeEventListener('beforeunload', guard);
       void lock?.release();
+      host.keepAwake?.(false);
     };
   }, [screen]);
 
@@ -249,9 +257,12 @@ export function App() {
   useEffect(() => {
     const unlock = () => void audio.resume();
     window.addEventListener('pointerdown', unlock);
+    // a finger counts as a gesture only when it lifts
+    window.addEventListener('pointerup', unlock);
     window.addEventListener('keydown', unlock);
     return () => {
       window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('pointerup', unlock);
       window.removeEventListener('keydown', unlock);
     };
   }, [audio]);
