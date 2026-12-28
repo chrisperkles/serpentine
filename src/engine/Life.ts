@@ -2135,7 +2135,9 @@ export class Life extends WorldGroup {
       const p = pointAt(route, v.s, this.tmp);
       const h = p.heading + (v.dir < 0 ? Math.PI : 0);
       // keep right: offset to the right of the vehicle's own direction
-      v.obj.position.set(p.x + Math.cos(h) * lat * this.keep, p.ele + 0.04, p.z + Math.sin(h) * lat * this.keep);
+      // an oncoming London bus drives by its kerb: in the lane's middle it filled a third of the view in passing
+      const wide = this.london && v.dir !== riderDir && this.coaches.has(v.obj) ? Math.max(lat, this.halfWidth - 1.45) : lat;
+      v.obj.position.set(p.x + Math.cos(h) * wide * this.keep, p.ele + 0.04, p.z + Math.sin(h) * wide * this.keep);
       v.obj.rotation.set(Math.atan((p.grade * v.dir) / 100), -h, 0, 'YXZ');
     }
   }
