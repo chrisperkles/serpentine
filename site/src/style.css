@@ -106,6 +106,8 @@ input[type='email'] { flex: 1; min-height: 52px; padding: 0 16px; border: 2px so
 
 .community img { display: block; width: 100%; height: auto; border-radius: 6px; }
 .community .actions { margin-top: 26px; }
+.community .support { margin: 12px 0; }
+.support .btn { flex: 1 1 auto; padding-inline: 14px; }
 .ways { list-style: none; margin-top: clamp(36px, 5vw, 64px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(28px, 4vw, 56px); }
 .ways li { border-top: 2px solid var(--ink-3); padding-top: 18px; }
 .ways h3 { font-size: 28px; margin-bottom: 6px; }
