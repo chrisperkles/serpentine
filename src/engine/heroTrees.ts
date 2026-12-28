@@ -210,7 +210,7 @@ type Park = 'elm' | 'plane' | 'oak';
 /** Habit of a park tree. Limb k of n leaves the trunk between `from`, climbs by `rise` and reaches to the outline. */
 const PARK_HABIT: Record<Park, { trunk: number; top: number; from: [number, number]; rise: [number, number]; reg: Region; bark: RGB; cy: number; ry: number; arch: number; hang: number }> = {
   // a vase: steep limbs from one fork, arching over at the top, twigs that hang
-  elm: { trunk: 0.02, top: 0.66, from: [0.27, 0.56], rise: [0.44, 0.3], reg: REGIONS.barkDark, bark: [0.95, 0.88, 0.8], cy: 0.68, ry: 0.31, arch: 1.7, hang: -0.45 },
+  elm: { trunk: 0.02, top: 0.66, from: [0.27, 0.45], rise: [0.45, 0.36], reg: REGIONS.barkDark, bark: [0.95, 0.88, 0.8], cy: 0.68, ry: 0.31, arch: 1.7, hang: -0.45 },
   // a tall, open crown on a bole that runs through; cream and olive bark
   plane: { trunk: 0.022, top: 0.8, from: [0.26, 0.78], rise: [0.18, 0.15], reg: REGIONS.barkLight, bark: [2.5, 2.35, 1.8], cy: 0.62, ry: 0.36, arch: 1.25, hang: -0.1 },
   // broad dome on heavy, wide limbs that start low
@@ -240,7 +240,14 @@ export function heroPark(species: Park, seed: number, full: boolean): THREE.Buff
     const e = V(p.x / rx, (p.y - H.cy) / H.ry, p.z / rx), k = Math.min(1, e.length());
     const ao = 0.38 + 0.62 * k * k * (0.78 + 0.22 * Math.min(1, Math.max(0, e.y + 0.6)));
     const n = e.setY(e.y + 0.45).normalize();
+    const first = b.col.length;
     spray(b, p, d, l, l * 0.52, roll, 0.2, REGIONS.leaves, n, ao * 0.85, ao, full ? 2 : 1, 0.18);
+    // boughs turn at their own pace: some further towards orange, some still lagging towards green
+    const turn = Math.sin(Math.atan2(p.z, p.x) * 2 + p.y * 11 + seed) * 0.7 + Math.sin(p.x * 37 + p.z * 29 + p.y * 23) * 0.3;
+    for (let i = first; i < b.col.length; i += 3) {
+      b.col[i] *= 1 + 0.06 * turn;
+      b.col[i + 1] *= 1 - 0.17 * turn;
+    }
   };
   const limbs = full ? 25 : 16;
   for (let k = 0; k < limbs; k++) {
@@ -320,21 +327,59 @@ void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPo
     return;
   }
   float broad = step(0.5, vMapUv.x);
+#ifdef PARK_LEAF
+  float front = clamp((nl + 0.6) / 1.6, 0.0, 1.0);
+#else
   float front = clamp((nl + 0.35) / 1.35, 0.0, 1.0);
+#endif
   float through = pow(clamp(dot(-geometryViewDir, directLight.direction), 0.0, 1.0), 3.0);
   // chlorophyll and carotene: transmitted light is more saturated than reflected light
   vec3 tint = material.diffuseColor;
   vec3 deep = tint * tint / max(max(tint.r, max(tint.g, tint.b)), 1e-3);
+#ifdef PARK_LEAF
+  float amount = 0.85 + 2.6 * through;
+#else
   float amount = mix(0.16, 0.5, broad) + mix(0.5, 2.1, broad) * through;
+#endif
   reflectedLight.directDiffuse += directLight.color * (front * BRDF_Lambert(tint) + amount * BRDF_Lambert(mix(tint, deep, 0.6)));
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Leaf
 `;
 
-export function leafMaterial(map: THREE.Texture, zone: 'inside' | 'outside' | 'none', key: string, vertexColors = true): THREE.MeshLambertMaterial {
+/**
+ * The park's trees: the crown's colour stays off the bark, planes get their flaking cream and olive patches, elms and
+ * oaks a grey-brown, and a share of the sun reaches leaves in the crown's own shade (thin autumn crowns glow).
+ */
+function parkLeaves(shader: { vertexShader: string; fragmentShader: string }) {
+  shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (uv.y < 0.5) vColor.rgb = color;');
+  shader.fragmentShader = '#define PARK_LEAF\n' + shader.fragmentShader
+    .replace('#include <color_fragment>', `#include <color_fragment>
+if (vMapUv.y < 0.5) {
+  float grain = dot(texture2D(map, vMapUv).rgb, vec3(0.3, 0.6, 0.1));
+  if (vMapUv.x > 0.25) {
+    vec3 q = vAtmoWorld * vec3(5.0, 2.4, 5.0);
+    float a = sin(q.x + 1.7 * sin(q.y * 0.9 + q.z)) * sin(q.y + 1.5 * sin(q.z * 1.1)) + 0.45 * sin(q.z * 2.3 + q.y * 1.9) * sin(q.x * 2.1 - q.y * 1.3);
+    vec3 bark = mix(vec3(0.21, 0.19, 0.11), vec3(0.29, 0.26, 0.18), smoothstep(-0.35, -0.1, a));
+    bark = mix(bark, vec3(0.44, 0.39, 0.26), smoothstep(0.14, 0.34, a));
+    diffuseColor.rgb = bark * (0.75 + 2.4 * grain) * (vColor.r / 2.5);
+  } else {
+    diffuseColor.rgb = vec3(0.92, 0.85, 0.76) * (0.025 + 0.75 * grain) * vColor.r;
+  }
+}`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+if (vMapUv.y > 0.5) {
+  float back = pow(clamp(dot(-geometryViewDir, directionalLights[0].direction), 0.0, 1.0), 2.0);
+  reflectedLight.indirectDiffuse += directionalLights[0].color * material.diffuseColor * (0.08 + 0.3 * back);
+  reflectedLight.indirectDiffuse *= 1.2;
+}
+#endif`);
+}
+
+export function leafMaterial(map: THREE.Texture, zone: 'inside' | 'outside' | 'none', key: string, vertexColors = true, park = false): THREE.MeshLambertMaterial {
   const mat = preserveCoverage(
-    patchMaterial(new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors }), { key: `${key}:${zone}`, wind: true }),
+    patchMaterial(new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors }), { key: `${key}:${zone}${park ? ':park' : ''}`, wind: true }),
     2048, 0.24,
   );
   mat.alphaToCoverage = true;
@@ -353,6 +398,7 @@ if (uv.y > 0.5) {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     // MSAA extrapolates varyings at the rim of sub-pixel cards (see heroGround.ts)
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.5);');
+    if (park) parkLeaves(shader);
     if (zone !== 'none') zoneCut(shader, zone === 'inside');
   };
   return mat;
@@ -375,8 +421,8 @@ export class HeroTrees {
   private at = new THREE.Vector2(1e9, 1e9);
 
   /** `kinds`: per kind the variants of its model; `trees`: per kind x, y, z, width, height, rotation, r, g, b … */
-  constructor(kinds: THREE.BufferGeometry[][], trees: number[][][], map: THREE.Texture) {
-    const mat = leafMaterial(map, 'inside', 'hero');
+  constructor(kinds: THREE.BufferGeometry[][], trees: number[][][], map: THREE.Texture, park = false) {
+    const mat = leafMaterial(map, 'inside', 'hero', true, park);
     const depth = leafDepthMaterial(map, 'inside');
     const offset: number[] = [];
     let n = 0;

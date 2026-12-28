@@ -1838,7 +1838,12 @@ export class Life extends WorldGroup {
         continue;
       }
       const x = ax + (bx - ax) * w.t, z = az + (bz - az) * w.t;
-      const y = this.groundAt(x, z);
+      let y = this.groundAt(x, z);
+      // the park maps stretches of the drive as footway too: there they walk on the road slab, not the ground under it
+      if (this.carFree && this.index) {
+        const on = this.index.nearest(x, z, this.halfWidth + 0.5);
+        if (on.index >= 0) y = Math.max(y, on.ele + ASPHALT_LIFT);
+      }
       if (w.rig) {
         w.phase += dt * w.speed * (w.run ? 3.0 : 4.2);
         w.obj.position.set(x, (Number.isFinite(y) ? y : w.obj.position.y) + Math.abs(Math.sin(w.phase)) * (w.run ? 0.05 : 0.025), z);

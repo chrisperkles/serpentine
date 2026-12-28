@@ -117,3 +117,18 @@ export function sydneyTint(species: 'gum' | 'angophora' | 'coastal' | 'pine' | '
     default: return palette(SYD_STREET, rand, out).multiplyScalar(0.8 + rand2 * 0.4);
   }
 }
+
+// Early November in New York, as albedo tints for the khaki leaves of the showpiece atlas: [share up to, colour].
+const NY_PEAK: Record<'elm' | 'plane' | 'oak', [number, number, number, number][]> = {
+  // elms turn clear yellow
+  elm: [[0.55, 1.22, 0.85, 0.07], [0.76, 1.16, 0.62, 0.05], [0.86, 1.12, 0.44, 0.035], [1, 0.66, 0.76, 0.1]],
+  // planes go duller: tan, bronze, yellowing
+  plane: [[0.3, 0.92, 0.6, 0.12], [0.52, 1.0, 0.46, 0.07], [0.72, 1.12, 0.8, 0.09], [1, 0.5, 0.66, 0.13]],
+  // oaks russet, with the maples' scarlet among them and a few still green
+  oak: [[0.34, 0.66, 0.18, 0.045], [0.52, 1.05, 0.34, 0.035], [0.74, 0.92, 0.12, 0.045], [0.86, 0.7, 0.1, 0.055], [1, 0.3, 0.5, 0.1]],
+};
+
+export function nyPeakTint(species: 'elm' | 'plane' | 'oak', rand: number, rand2: number, out: THREE.Color): THREE.Color {
+  const c = NY_PEAK[species].find((e) => rand <= e[0])!;
+  return out.setRGB(c[1], c[2], c[3]).multiplyScalar(0.88 + rand2 * 0.28);
+}
