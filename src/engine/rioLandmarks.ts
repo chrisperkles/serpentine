@@ -42,7 +42,7 @@ export function christGeometry(): THREE.BufferGeometry[] {
     (sd > 0 ? pts : pts.slice().reverse()).forEach(([px, py], i) => (i ? arm.lineTo(sd * (1.4 + px), py) : arm.moveTo(sd * (1.4 + px), py)));
     arm.closePath();
     const g = new THREE.ExtrudeGeometry(arm, { depth: 1.6, bevelEnabled: false }).translate(0, top + 23.3, -0.8);
-    parts.push(g.toNonIndexed());
+    parts.push(g); // extrusions come without an index already
   }
   // hands and the draped cuffs
   for (const sd of [-1, 1]) add(new THREE.BoxGeometry(1.6, 1.0, 1.0).translate(sd * 14.0, 0, 0), top + 23.6);

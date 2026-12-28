@@ -96,8 +96,8 @@ function roadMaterial(halfWidth: number, biome: Biome, contact: THREE.Vector4, t
     shader.uniforms.uKerbCol = { value: new THREE.Vector3(...(biome.suburb ? [0.42, 0.4, 0.36] : biome.streets ? [0.34, 0.33, 0.31] : [0.36, 0.35, 0.33])) };
     shader.uniforms.uPaveCol = { value: new THREE.Vector3(0.32, 0.29, 0.245) };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nattribute float vergeLeaves;\nvarying float vLeaves;\nattribute vec2 roadZ;\nvarying vec2 vRoad;\nvarying vec2 vZ;\nattribute float roadFlag;\nvarying float vNoPass;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv; vLeaves = vergeLeaves;\nvZ = roadZ;\nvNoPass = roadFlag;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 roadUv;\nattribute float vergeLeaves;\nvarying float vLeaves;\nattribute vec2 roadZ;\nvarying vec2 vRoad;\nvarying vec2 vZ;\nattribute float roadFlag;\nvarying float vNoPass;\nattribute float roadOver;\nvarying float vOver;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = roadUv; vLeaves = vergeLeaves;\nvZ = roadZ;\nvNoPass = roadFlag;\nvOver = roadOver;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -112,6 +112,7 @@ ${biome.carFree || autumn ? 'uniform sampler2D uParkDrive; uniform float uLeafFa
 uniform float uStreet;
 uniform float uYellow;
 varying float vNoPass;
+varying float vOver;
 uniform float uKerbYellow;
 uniform float uKerb;
 uniform float uOuter;
@@ -169,6 +170,9 @@ float rn(vec2 p) {
   float dbl = step(abs(a - 0.11), 0.045);
   centre = mix(centre, mix(centre, dbl, step(0.5, vNoPass)), uYellow);
   float lane = step(abs(across + uLane), 0.06) * step(0.01, uLane);
+  // where another leg of the route lies over this one (a tight hook) neither carries its lines across the other
+  float clear = 1.0 - step(0.001, vOver);
+  edge *= clear; centre *= clear; lane *= clear;
   gPaint = max(max(edge, centre), lane) * wear;
   vec3 col = mix(asphalt, paint * wear, max(max(edge, centre), lane));
   col = mix(col, vec3(0.92, 0.7, 0.1) * wear, centre * uYellow);
@@ -374,6 +378,20 @@ export class Road extends WorldGroup {
         nor[v * 3 + 2] = Math.cos(h) * Math.sin(slope);
       }
     }
+    const over = new Float32Array(n * cols.length);
+    if (this.biome.rioSea) {
+      // a whole row at a time, and its neighbours: the samples are 4 m apart and a line survived between flagged points.
+      // Stretches less than halfWidth + 3 m further along are this road itself
+      const skip = Math.ceil((halfWidth + 3) / r.step);
+      for (let i = 0; i < n; i++) {
+        for (let c = 0; c < cols.length; c++) {
+          const v = i * cols.length + c;
+          if (Math.abs(cols[c]) > halfWidth + 0.02 || !onAsphalt(r, i, pos[v * 3] + origin.x, pos[v * 3 + 2] + origin.z, halfWidth - 0.2, skip)) continue;
+          over.fill(1, Math.max(0, i - 1) * cols.length, Math.min(n, i + 2) * cols.length);
+          break;
+        }
+      }
+    }
     // passing is banned on bends: the heading changes by more than 5 degrees within 30 m either side
     const flag = new Float32Array(n * cols.length);
     if (this.yellow) {
@@ -414,6 +432,7 @@ export class Road extends WorldGroup {
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('vergeLeaves', vergeLeaves);
       geo.setAttribute('roadUv', new THREE.BufferAttribute(uv, 2));
+      geo.setAttribute('roadOver', new THREE.BufferAttribute(over, 1));
       if (this.yellow) geo.setAttribute('roadFlag', new THREE.BufferAttribute(flag, 1));
       geo.setAttribute('roadZ', new THREE.BufferAttribute(zed, 2));
       geo.setAttribute('uv', uvTex);
@@ -548,9 +567,10 @@ export function mergeColored(parts: [THREE.BufferGeometry, THREE.Color][]): THRE
 }
 
 /** Whether a point lies on the carriageway of the samples around i (some 120 m of road either way). */
-function onAsphalt(r: Strip, i: number, x: number, z: number, half: number): boolean {
+function onAsphalt(r: Strip, i: number, x: number, z: number, half: number, skip = 0): boolean {
   const reach = Math.ceil(120 / r.step);
   for (let j = Math.max(0, i - reach); j < Math.min(r.n - 1, i + reach); j++) {
+    if (skip && Math.abs(j - i) < skip) continue;
     const ax = r.x[j], az = r.z[j], dx = r.x[j + 1] - ax, dz = r.z[j + 1] - az;
     const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
     if ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 < half * half) return true;

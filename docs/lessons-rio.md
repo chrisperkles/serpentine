@@ -26,3 +26,10 @@
   `GroundCover` skips steep path points on Rio.
 - **Blank pink walls on slopes.** The facade shader drew no storeys below the ground level of a block. Fix: they
   repeat downwards (`rioBlock.ts`).
+- **Fine contour lines all over a bank.** The noise coordinates were blended between two projections, kilometres against
+  metres, so a slight change of slope swept through many periods. Blend the noise values, never the coordinates.
+- **The same bank then read as a smeared texture.** Value noise projected down a slope cannot pass for plants. Fix:
+  photo grass on three planes in the shader, and real tufts and shrubs on top (`rioBank.ts`, chunked with `THREE.LOD`).
+- **A lane line lay across the road where the route doubles back (km 13).** Both passes are drawn on the same ground.
+  Fix: rows of samples that lie on another pass carry no paint (`Road.ts`, `roadOver`).
+- **`toNonIndexed(): already non-indexed`.** `ExtrudeGeometry` has no index (`rioLandmarks.ts`).

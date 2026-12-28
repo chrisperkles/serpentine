@@ -651,3 +651,59 @@ function rng(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** A small road motorbike with its rider, front to -Z: tyres, fairing, tank, seat, exhaust, and a figure whose limbs reach the bars and pegs. */
+export function rioMotorbike(colour: THREE.ColorRepresentation): THREE.Group {
+  const paint = new THREE.Color(colour), black = srgb('#17181a'), steel = srgb('#8d9094'), jeans = srgb('#2c3e5c');
+  const shirt = srgb('#d8d3c8'), skin = srgb('#a8714e'), lamp = srgb('#fff4cf'), red = srgb('#b3201c');
+  const rod = (a: [number, number, number], b: [number, number, number], r: number) => {
+    const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), len = d.length();
+    return new THREE.CylinderGeometry(r * 0.82, r, len, 8)
+      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))
+      .translate(a[0] + (d.x * len) / 2, a[1] + (d.y * len) / 2, a[2] + (d.z * len) / 2);
+  };
+  const ball = (r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number) =>
+    new THREE.SphereGeometry(r, 12, 9).scale(sx, sy, sz).translate(x, y, z);
+  const parts: [THREE.BufferGeometry, THREE.Color][] = [];
+  for (const z of [-0.68, 0.66]) {
+    parts.push([new THREE.TorusGeometry(0.25, 0.075, 8, 18).rotateY(Math.PI / 2).translate(0, 0.32, z), black]);
+    parts.push([new THREE.CylinderGeometry(0.17, 0.17, 0.07, 14).rotateZ(Math.PI / 2).translate(0, 0.32, z), steel]);
+  }
+  parts.push(
+    [ball(0.2, 0.85, 0.8, 1.5, 0, 0.82, -0.12), paint], // tank
+    [ball(0.2, 0.8, 0.45, 2.0, 0, 0.78, 0.33), black], // seat
+    [ball(0.17, 0.8, 0.6, 1.6, 0, 0.82, 0.66), paint], // tail
+    [ball(0.22, 0.95, 1.1, 0.8, 0, 0.82, -0.56), paint], // fairing
+    [ball(0.08, 1, 1, 0.6, 0, 0.84, -0.73), lamp], [ball(0.05, 1.4, 0.8, 0.6, 0, 0.82, 0.93), red],
+    [new THREE.BoxGeometry(0.26, 0.3, 0.55).translate(0, 0.46, 0.0), black], // engine
+    [rod([0.17, 0.33, 0.05], [0.17, 0.42, 0.85], 0.055), steel], // exhaust
+    [rod([-0.33, 1.02, -0.45], [0.33, 1.02, -0.45], 0.022), black], // bars
+  );
+  for (const x of [-0.09, 0.09]) parts.push([rod([x, 0.32, -0.68], [x, 1.0, -0.46], 0.032), steel], [rod([x, 0.32, 0.66], [x, 0.55, 0.05], 0.03), black]);
+  // the rider: hips on the seat, leaning a little to the bars, feet on the pegs
+  parts.push(
+    [rod([0, 0.9, 0.3], [0, 1.4, 0.02], 0.17), shirt], [ball(0.17, 1.05, 0.8, 0.9, 0, 0.92, 0.3), jeans],
+    [ball(0.16, 1.15, 0.8, 0.85, 0, 1.38, 0.03), shirt],
+    [ball(0.14, 1, 1, 1.08, 0, 1.68, -0.06), paint], [ball(0.1, 0.95, 0.55, 0.5, 0, 1.67, -0.17), black],
+  );
+  for (const sd of [-1, 1]) {
+    parts.push(
+      [rod([sd * 0.11, 0.9, 0.28], [sd * 0.2, 0.82, -0.18], 0.085), jeans], // thigh
+      [rod([sd * 0.2, 0.82, -0.18], [sd * 0.19, 0.38, -0.02], 0.065), jeans], // shin
+      [new THREE.BoxGeometry(0.11, 0.08, 0.24).translate(sd * 0.19, 0.35, -0.08), black],
+      [rod([sd * 0.19, 1.36, 0.02], [sd * 0.3, 1.14, -0.2], 0.055), shirt], // upper arm
+      [rod([sd * 0.3, 1.14, -0.2], [sd * 0.3, 1.04, -0.44], 0.045), skin], // forearm
+      [ball(0.05, 1, 1, 1, sd * 0.3, 1.03, -0.46), black],
+    );
+  }
+  const piece_ = compose(parts);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(piece_.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(piece_.nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(piece_.col, 3));
+  motoMat ??= patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'rio-moto' });
+  const mesh = new THREE.Mesh(g, motoMat);
+  mesh.castShadow = true;
+  return new THREE.Group().add(mesh) as THREE.Group;
+}
+let motoMat: THREE.Material | null = null;

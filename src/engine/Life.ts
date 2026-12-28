@@ -15,7 +15,7 @@ import { ASPHALT_LIFT } from './Road.ts';
 import { Rider } from './Rider.ts';
 import { tramAt, tramGeometry, tramLines, tramMaterial, type TramLine } from './Tram.ts';
 import { WorldGroup } from './dispose.ts';
-import { RioLife } from './rioLife.ts';
+import { RioLife, rioMotorbike } from './rioLife.ts';
 import { LON_CARS, londonBusGeometry, londonCabGeometry, londonCrowdSpots, londonPavementLines, londonVehicleMaterial } from './londonLife.ts';
 import { banffPavements } from './banffTown.ts';
 import { banffParked, banffTraffic, buildBanffWildlife } from './banffLife.ts';
@@ -497,7 +497,7 @@ export class Life extends WorldGroup {
       const [hatch, van, moto] = await Promise.all([loadModel('car-hatchback.glb'), loadModel('car-van.glb'), loadModel('motorbike.glb')]);
       for (let i = 0; i < 4; i++) this.cars.push(tinted(hatch, ['car-hatchback_body'], CAR_COLOURS[i * 2 % CAR_COLOURS.length]));
       for (let i = 0; i < 2; i++) this.cars.push(tinted(van, ['car-van_body'], CAR_COLOURS[(i * 3 + 4) % CAR_COLOURS.length]));
-      for (let i = 0; i < 3; i++) this.cars.push(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
+      for (let i = 0; i < 3; i++) this.cars.push(biome?.id === 'rio' ? rioMotorbike(CANOPIES[i + 1]) : tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
       if (biome?.banffLife) {
         // pickups, SUVs and motorhomes, and the white tour coaches of the lake and the hot springs
         for (const v of banffTraffic()) this.cars.push(v);

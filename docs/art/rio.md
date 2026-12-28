@@ -138,5 +138,7 @@ The pair also shows well, side on, around km 13.6.
 **Cheat.** The statue of Christ is drawn 1.8 times life size and takes only 15 % of the haze, or its arms vanish
 from the road at km 10.15.
 
-Open: blocky people and vehicles, smooth grey-green banks at km 12, plain side walls on town houses. Independent
-review is pending.
+Banks and cuttings are planted with grass tufts and leaf shrubs over photo grass (`rioBank.ts`).
+
+**Status, 2026-12-28.** Ridden once by Chris in the state before the bank planting. Open: boxy buses and cars, plain
+side walls on town houses, flat dark strips at the foot of some banks. Independent review is pending.

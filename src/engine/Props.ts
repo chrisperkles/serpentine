@@ -15,6 +15,7 @@ import { lonLatToWorld } from '../geo/mercator.ts';
 import { markShared, WorldGroup } from './dispose.ts';
 import { tramLines, tramTrack } from './Tram.ts';
 import { RioProps } from './rioProps.ts';
+import { rioBank } from './rioBank.ts';
 import { londonFurniture } from './londonProps.ts';
 import { londonOnWater } from './londonTrees.ts';
 import { limestoneMaterial } from './heroGround.ts';
@@ -114,6 +115,7 @@ export class Props extends WorldGroup {
       const rio = new RioProps();
       await rio.build(route, index, osm, groundAt, halfWidth);
       this.add(rio);
+      if (biome.heroTrees) this.add(rioBank(route, index, osm, groundAt, halfWidth));
     }
     if (biome?.streets && osm.trams.length) this.add(tramTrack(tramLines(osm, index, halfWidth + 0.4), groundAt));
     if (biome?.carFree) {

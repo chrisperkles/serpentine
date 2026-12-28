@@ -698,20 +698,20 @@ float tBump = 0.0;
   if (uRioSea > 0.5) {
     float bankG = smoothstep(0.012, 0.055, slope + 0.03 * (tNoise(p * 0.3) - 0.5)) * (1.0 - sfc.b * (1.0 - smoothstep(0.07, 0.12, slope)));
     if (bankG > 0.001) {
-      // noise along the face, not down the map (seen from above, a vertical bank drew its clumps out into stripes). The two
-      // projections are blended as values: blending the coordinates, kilometres against metres, drew contour lines
-      float face = smoothstep(0.15, 0.4, slope);
-      vec2 fq = vec2(p.x + p.y, q.y * 2.0), mq = vec2(p.x + p.y, p.x - p.y);
-      // the fine octave fades with distance, or it wove a moire over the bank
-      float fade2 = 1.0 - smoothstep(18.0, 70.0, camD);
-      float c1 = mix(tNoise(mq * 0.5), tNoise(fq * 0.5), face);
-      float c2 = mix(0.5, mix(tNoise(mq * 1.3 + 3.0), tNoise(fq * 1.3 + 3.0), face), fade2), c3 = tNoise(p * 0.11 + 8.0);
-      vec3 growth = mix(vec3(0.018, 0.045, 0.014), vec3(0.11, 0.2, 0.045), smoothstep(0.3, 0.75, c1 * 0.65 + c2 * 0.35)) * (0.75 + 0.5 * c3);
+      // the ground under the plants (rioBank.ts): the photo grass, projected on three planes by the normal so it keeps its
+      // grain on a face of any heading. No value noise stretched down the slope: that read as smeared bands
+      vec3 tw3 = pow(abs(wn), vec3(4.0));
+      tw3 /= tw3.x + tw3.y + tw3.z;
+      vec2 ax = vec2(p.y, q.y), az = vec2(p.x, q.y);
+      float grain = dot(tw3, vec3(texture2D(uGrassTex, ax * 0.55).r, texture2D(uGrassTex, p * 0.55).r, texture2D(uGrassTex, az * 0.55).r)) * 2.0;
+      float c3 = tNoise(p * 0.11 + 8.0);
+      vec3 growth = mix(vec3(0.045, 0.085, 0.022), vec3(0.085, 0.125, 0.032), c3) * (0.25 + 0.75 * grain);
+      growth = mix(growth, vec3(0.11, 0.075, 0.045) * grain, smoothstep(0.62, 0.8, tNoise(p * 0.45 + 3.0)) * 0.7);
       vec3 rockG = mix(vec3(0.09, 0.08, 0.07), vec3(0.27, 0.24, 0.2), tNoise(vec2((q.x + q.z) * 0.4, q.y * 0.06)));
       growth = mix(growth, rockG, 0.6 * smoothstep(0.35, 0.55, slope) * smoothstep(0.5, 0.75, c3));
       base = mix(base, growth, bankG);
       tDetail = mix(tDetail, 1.0, bankG);
-      tBump = mix(tBump, (c2 - 0.5) * 0.3, bankG * (1.0 - smoothstep(60.0, 200.0, camD)));
+      tBump = mix(tBump, (grain - 1.0) * 0.12, bankG * (1.0 - smoothstep(30.0, 100.0, camD)));
     }
   }
   if (uVillage > 0.5) {
