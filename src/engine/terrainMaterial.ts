@@ -1128,9 +1128,9 @@ float tBump = 0.0;
     float slick = smoothstep(0.42, 0.68, tNoise(wp * vec2(0.008, 0.035) + vec2(t * 0.006, 0.0)));
     // tipped wave faces see higher, bluer sky; the near-horizon rays see the far bank
     vec3 sky2 = atmoSky(normalize(vec3(tr.x, tr.y * 1.6 + 0.05, tr.z)));
-    vec3 stained = dot(sky2, vec3(0.3, 0.55, 0.15)) * vec3(0.5, 0.45, 0.34);
+    vec3 stained = mix(dot(sky2, vec3(0.3, 0.55, 0.15)) * vec3(0.48, 0.48, 0.38), sky2 * vec3(0.6, 0.62, 0.55), 0.4);
     // the slicks' contrast is what keeps it from reading as a mown field
-    water = mix(mud, stained, clamp(tf * (0.35 + 0.9 * slick), 0.0, 0.42));
+    water = mix(mud, stained, clamp(tf * (0.45 + 0.8 * slick), 0.0, 0.5));
     float sg = max(dot(tr, uSunDir), 0.0);
     water += uSunColor * vec3(1.0, 0.9, 0.66) * (pow(sg, 500.0) * 7.0 * a2 + pow(sg, 60.0) * 0.14);
   } else if (uRioSea > 0.5) {

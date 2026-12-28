@@ -893,3 +893,229 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - **Grass looked sparse at 390 blades per m².** Blade area decides, not number: 13 blades of 8 mm covered about 15 %.
 - **Marshmallow clouds.** Value-noise cells are round and the small octaves were too weak. Fix: warp the coverage, slower
   octave gain, and bake at 6144 × 1024 (2048 was under 6 pixels per degree).
+
+## 2026-12-28 · Kitzbüheler Horn showpiece
+
+- **A bank beside a hairpin had no grass and pale stripes.** OSM's line of our own road cuts across hairpins up to 7 m off the drawn asphalt, so the hero grass took it for a side road; the bare ground showed the photo's real road, smeared. Fix (`biome.cleanTurf`): segments that stay within 9 m of the route do not block grass (`GroundCover.addHero`), and the terrain near the camera is turf of one tone (`terrainMaterial.ts`, `uTurf`). Would likely help the other showpiece routes; not switched on there.
+- **Looking into the sun over open ground, the beams were a flat veil.** A share of shade along one ray does not tell it (the hill itself shades the march) and an altitude band missed km 7. Fix: the march also stores how much of each ray is lit; a small image of that (and its square) is read over a wide ring, and only where the lit share *spreads* (something cuts the light) is the add full; elsewhere 45 %, and held under the ground's own brightness (`sunShafts.ts`).
+- **Side streets drawn as ribbons did not show.** Filtering them by `coverAt === 2` kept only `landuse=residential`; the commercial street has none. Fix: choose by the route's height (`biome.villageStreets`).
+- **Larches tinted gold stayed dark green.** The tint multiplies a dark spruce needle texture. Fix: lift it far above 1 (`LARCH_LIFT`, `Vegetation.ts`, `biome.larch`).
+- **Village blocks read as white slabs on a grey base, standing in lawn.** Big footprints had one plaster quad per side, no balconies, and the storeys counted from the highest ground corner. Fix (`biome.villageHouses`): sections of about 12 m with their own plaster, timber upper storeys, balconies with flower boxes, plinth, eave shade, window size per house (`Buildings.ts`); forecourts painted into the surface mask (`biome.villageStreets`, `Engine.ts`), which also keeps the blades off.
+- **Slanted pale streaks down the cut below the Alpenhaus.** The orthophoto stretched down the face (sunbeams, bump and grain ruled out by switching each off). Fix: near the camera a slope takes its colour from the face itself, as turf (`uTurf`). A limestone share by slope drew the coarse facets as zigzags.
+- **Bald smooth blotches in the village lawn.** Three causes: built-up ground (`coverAt === 2`) threw away 60 % of the blades and was excluded from the turf tone; village footpaths without a ribbon and too-wide side-street clearances left strips without blades; and forecourt paint on sloping ground was half repainted by the cut turf. Fix: `builtLawn` (`heroGround.ts`), turf over built ground (`terrainMaterial.ts`), clearances match the ribbons (`GroundCover.ts`), and paving only below a gradient of about 1:3, the same limit in shader (`flatW`) and blades (`yardFlat`). Blade block and paint must always use one rule, or the difference shows as bare ground.
+- **Forecourt paving read as a tile grid under a tall dark plinth.** Fix: 13 x 10 cm setts in uneven courses with toned stones, worn joints and a kerb on the mask's 0.5 contour; cars and benches on some forecourts (`Props.forecourts`); floor at most 15 cm above the lowest corner and a low, lighter plinth (`Buildings.ts`).
+
+## Soft grey-green patches beside the road (shared)
+
+- **Cause:** `photoRoad` (`terrainMaterial.ts`) repaints grey photo pixels in the road corridor with a flat verge green, at part strength, and ran after the forecourt paint and the grass tone, so both showed smooth soft blotches.
+- **Fix:** `photoRoad` and the gravel seam skip paving and the showpiece sward (`uSward`, all or nothing under the blades, in their warm tone), and forecourts are setts only.
+
+## Lessons: Wolfgangsee and the Gaisberg review points (2026-12-28)
+
+- **Morning rides towards the sun were a white sheet.** The sunbeam march adds light wherever the wide shadow map is lit;
+  with no crowns that is the whole view. Fix: the general rule in `sunShafts.ts` (beams where something cuts the light),
+  plus `"beams": 0.4` in the route's showpiece block for the open valley.
+- **October trees stayed green at lake level.** `season.ts` onset at 550 m is about day 292. Wolfgangsee shows day 303.
+- **Villages had no trees.** OSM forests stop at the houses. `biome.gardenTrees` adds some around mapped buildings.
+- **Grey blocks on the end square.** The scattered limestone of `heroGround` ran in village gardens. Fix: not on built
+  cover; `biome.paved` keeps blades off a paved stretch. Removing blades elsewhere only shows the soft aerial photo.
+- **Limestone read as scattered boulders.** Single round blocks, half buried. Fix (`outcrops.ts`, `biome.outcrops`): beds
+  made from a box with notches and joints, in two or three tiers, flat shaded. Seat each by the lowest ground under its
+  face and let the back run into the slope, or the shelf hangs in the air.
+- **One spruce cone everywhere.** `biome.spruceVariety`: four habits (slim, broad, forked, broken) in the four spruce
+  slots, so full, middle and impostor models of a tree agree; width varies per tree.
+- **Spiky verge from close.** `biome.softGrass`: arched, blunt, finer blades on tiles within 7 m only (about twice the
+  triangles per clump, hence only there).
+- **A blank white drum (km 3) and a white block church.** Chapels and churches went through the house extrusion. Fix:
+  `wolfgangChurch.ts` behind `biome.lakeChurches`, one hook in `Buildings.ts`.
+- **The lake ended in a clean painted line.** `lakeShore.ts` walks the route, finds the waterline with the water mask and
+  sets shingle, reeds, jetties and boats there.
+- **A pale bare patch on a steep cut.** Ground cover gives up on steep faces, and a mapped path across the face blocked the
+  rest. Turf must be spaced by distance along the surface (a 65 degree face is over twice its plan length), ignore paths
+  there, and stand nearly upright so it hides the face.
+- **Turf that looked like broad leaves.** The grass shader already widens blades with distance; do not widen the geometry too.
+- **The square had holes.** Its paving skipped every mapped footprint, but `Buildings.ts` leaves out houses that reach the
+  carriageway. Use the same test (`reachesRoad`) before keeping anything off a footprint.
+- **Untextured setts read as grey sheets.** Cells of different greys are not paving: draw the stones and joints in the
+  shader, and end the paving with a strip and kerb that follow the road, not with square cells.
+- **Ground laid before the fine terrain arrived sank into it.** Re-drape on the drawn mesh when its tiles change.
+- **A plinth with a level per bay is a sawtooth.** One sloped line from end to end of the wall.
+
+## 2026-12-28 · Central Park showpiece
+
+- **The new look lost the autumn.** Scene `day` 308 went through the Alpine phenology (`autumnProgress`, onset by
+  elevation), which leaves a sea-level park mostly green. Fix: explicit New York peak tints for the khaki hero atlas
+  (`season.ts` `nyPeakTint`), one instance colour for near, middle and impostor trees; boughs drift in hue (`heroPark`).
+- **Orange and red trunks.** The instance colour that tints the crown also multiplied the bark. Fix: park leaf material
+  keeps vertex colour alone on the bark tile and paints plane and elm/oak bark itself (`heroTrees.ts` `parkLeaves`).
+- **Crowns black on the shade side.** The crown shadows itself, so the leaf light term gets nothing. Fix: park leaves add
+  a share of the sun outside the shadow test.
+- **Grass through footpaths.** `onOtherRoad` skips footways. Fix: the lawn's blades test their own path grid
+  (`GroundCover.onPath`).
+- **Lawn bare under trees, no leaves to see.** The forest-floor rule thinned grass below crowns. Fix: a lawn keeps its
+  grass, with larger park-coloured leaves on top, thicker under the canopy (`heroGround.ts`).
+- **Schist outcrops like black tarpaulin.** Dark, smooth scan. Fix: with the showpiece ground they use
+  `limestoneMaterial` (`Props.ts`).
+- **Walkers waist-deep in the drive, then crossing it through the rider** (the sinking was in the old look too). OSM
+  maps stretches of the drive as footway, and walkers stood on the terrain under the road slab. Fix: the park's footway
+  lines are cut at the kerb (`Life.ts` `offRoad`), so walkers turn back there.
+- **Elm trunks like shuttlecocks.** 25 limbs left the bole over a short stretch. Fix: the bole ends at the fork in five
+  heavy limbs, the thin ones fork off further up those (`heroPark`).
+- **Neon maples.** The gold's saturated see-through light on a red leaf. Fix: red leaves pass less light, less pure.
+- **Stippled crowns at middle distance.** The 12 m dither between full and middle tree: the two differ, so a crown in
+  the band showed as dots. Fix: 2.5 m for park materials (`PARK_FADE`).
+- **Mannequin people.** New rounded body for every city route (Rio included): face
+  facets, hair shells, collars, cuffs, soles, rucksack, baked tone. Per-vertex fold noise on a coarse mesh reads as a
+  check pattern; keep tone gradients smooth (`People.ts`).
+- **Richer figures cost 52 % more triangles.** London pools hundreds. Fix: 6 to 10 sides and fewer rings, spheres
+  5 x 3; 1466 triangles against 1334 before (`People.ts`). Frame ms alone swung too much to judge; count triangles.
+- Shoulders like puffed sleeves (walkers): upper arm topped out above the torso, outside it. Fix: arm top ends inside a sloping trapezius, arm pulled in by height, more for women; straps and shirt facet follow the new slope. src/engine/People.ts
+- Cars read as slab boxes (GLB) and then as 1980s wedges (first code version: low pointed nose, tapering glass). Fix: nose top at 0.85 to 1.05 m over a near upright front, window line at about two thirds of the height, roof 13 % narrower than the window line, rounded plan corners. Check side on as well as three-quarter. src/engine/cars.ts
+- Dark car paints came out black: `tinted()` and the scene tints converted sRGB to linear twice (`color.set` already converts). Car materials now convert once. src/engine/Life.ts, Landmarks.ts
+- Banff vehicles drove sideways: built along +X while the traffic code turns models that face -Z. src/engine/banffLife.ts
+- `Material.clone` drops `onBeforeCompile`, so a tinted car lost its surface shader. `carMaterial` overrides `clone`.
+- A studio view of a far model when a near one was expected: LOD hysteresis starts from the far level on the first frame (far threshold is distance x (1 - hysteresis)). src/engine/cars.ts `carLod`
+- Parked cars stood on the city pavement: the ledge lies level with the asphalt, above groundAt, and hid the lay-by. Fix: street-life parked cars take the road's height plus 5 cm (kerb() in Life.ts). Sydney's kerb-side cars still straddle the raised kerb.
+
+## Lessons: Formentor and Sydney (showpiece, 2026-12-28)
+
+- **Aleppo pines were bare poles with blobs on top.** The needle cards were round rosettes and the limbs too short to
+  read. Fix: `biome.heroPines` (`heroPine.ts`): a crooked leaning trunk, two or three leaders, an umbrella of separate
+  pads and twig cards of single needles (`scripts/bake-pine-atlas.py` -> `foliage-pine.png`). Four shapes use the two
+  pine slots and the two spare ones, so each has a middle-distance model and an impostor with its own outline.
+- **All pines vanished, trunks included.** Vite lists `public/` at start-up, so a new atlas answered 404 and alpha
+  test discarded every texel. Fix: restart the dev server after adding a file.
+- **A trunk with a random offset per ring zigzags.** Fix: a few bend points far apart, interpolated (`heroPine.ts`).
+- **Looking into the sun over the sea, the beams' mist washed the view out.** Southern sea air is clear. Fix:
+  `filmMist` (share of the mist) and `filmClouds` (share of the cloud cover), set in the route's `showpiece` block so
+  other routes of the same biome keep their look.
+- **Smooth grey sand under good pines.** The orthophoto gives the forest floor one pale tone. Fix: `biome.garrigue`:
+  terrain colour in `terrainMaterial.ts` (red earth, needle litter under the canopy, half-buried stones on level ground,
+  bedded limestone on steep banks) and instanced grass, needles and chips in `southGround.ts`.
+- **Contour stripes on a cut bank.** Beds drawn from smooth height noise follow the mesh like a map. Fix: a random step
+  per block along the bank and rock-texture grain. Ledge geometry has to be set on the drawn mesh
+  (`drawnHeight`), the ground data can put it inside the bank.
+- **Asphalt smeared over verge and hill.** OSM's own lines of the ridden street, a few metres off our ribbon, were
+  painted into the surface mask. Fix: with `coastLawn`, `Engine.alongRoute` leaves near-parallel segments out.
+- **Sydney looked the same old and new.** Light alone is not a change. Fix: full near trees with a middle model and
+  impostor (`sydneyHero.ts`, sprigs and bark from `scripts/bake-sydney-atlas.py`), couch lawn, leafy coast shrubs.
+- **Instance colour is the leaf green and also tints the trunk.** Bark vertex colours have to undo it, per species.
+- **Shrubs as black balls.** A dome of self-shading cards under a dark palette needs vertex colours of about 2.
+- **Coast lawns read as empty and the houses as flat boxes.** A few shrubs on open grass is no place. Fix:
+  `sydneyStreet.ts` (heath, hedges, beds, street and shade trees, jacarandas, power lines) and `sydneyFacade.ts`
+  (framed windows, balconies, awnings, tiled roofs) on the fronts that face the route.
+- **New crowns looked like paper cut-outs.** Large sprigs in a bright tint. Fix: smaller sprigs, many more of them,
+  crown wider than tall, dark olive tint, grey bark.
+- **Garden walls of loose blocks read as road barriers.** Fix: one low wall per front on the boundary, three courses
+  with staggered joints and a capping (`sydneyFacade.ts`), only where a house is.
+- **Golden hour still looked cool.** Fix: `lightTweaks` in the route's `showpiece` block (lower, redder, stronger sun)
+  so other routes keep their light.
+- **Ledges missing in some captures.** A chunk built before its terrain mesh was fine set them by data or a coarse
+  mesh, so they sat inside the bank. Fix: each chunk watches the drawn tile under it and sets its ledges again
+  (`GroundCover.ts`).
+- **Triangle count ran to 16 million.** Full ledge blocks (3000 triangles) as headland slabs, and full shrubs at
+  250 m. Fix: coarser blocks, a light shrub from 120 m (`sydneyStreet.ts`), fewer tussocks, shorter pine near radius.
+
+## Banff showpiece
+
+- **Lodgepole and aspen near the camera** (`heroBanff.ts`, behind `heroTrees && banffTrees`). Bark keeps its own colour
+  (`preserveCoverage` takes the instance tint off it), so bole colours are absolute vertex colours, above 1 on the dark
+  tiles. Dense stands need a smaller hero radius (`HeroTrees` takes one).
+- **The town was one grey plaza.** OSM `built` polygons and a 170 m band were both painted as paving. Fix: paving only
+  along the townsite's streets; the built-up polygons read as lawn (`Engine.ts`, `banffTown.ts`).
+- **Cliffs looked like marble, then like zebra.** A 110 m bed warp swirled the beds; "fall line" noise on a fixed
+  diagonal `(x + z)` is constant along faces that run the other way and turned into horizontal bands. Fix: small warp,
+  couloir noise along x or z by the face normal (`terrainMaterial.ts`, rockies block).
+- **Views into the sun were milk.** The showpiece's sunbeams are set for Salzburg's October air. Fix: `biome.shaftGain`.
+- **Hoodoos never showed from the road.** They stand 120 m and more down a bluff the 30 m model does not have. Fix:
+  drawn 58 m nearer (`HOODOO_IN`) with a view window cut through the trees from 170 m before (`banffTrees.ts`).
+- **`cap.mjs` frame times swing by a factor of three** while other captures run. Compare old and new interleaved, many
+  frames, p25 (scratch probe), not single medians.
+- **A full tree was paid for twice**, in the colour pass and in the shadow map, including all those behind the camera.
+  Fix: a proxy mesh of the middle model casts (`onBeforeShadow` sets its instance count, 0 otherwise) and the full ones
+  are only instanced within 60 degrees of the view (`heroTrees.ts`, Banff only). The proxy must use the same material
+  settings: three copies `side`, `map` and `alphaTest` from it onto the depth material.
+- **A pale landmark on flat grass reads as a toy.** The hoodoos needed ground to come out of (a built bank) and dark
+  pines behind them (`buildHoodoos`).
+
+- **A built surface laid over the terrain lets it through.** The town forecourt showed lime-green wedges of "lawn" where
+  the drawn mesh came up through it. Fix: paint the same outline into the ground mask as paving
+  (`paintBanffForecourts`), so what comes through looks the same. Lifting the surface was not enough.
+- **The lakes mirrored only sky.** The skyline was measured on the first frame, before the far elevation tiles had
+  arrived, and not again until the camera had moved 150 m. Fix: measure again every 90 frames (`Engine.updateRidge`).
+
+## 2026-12-28 · London showpiece look
+
+- **Towards a low sun the streets and the Thames went white.** `film`'s sunbeam mist marches the wide shadow map; with
+  no crowns over a street or river every sample is lit. Fix: `biome.beams` scales it per route (London 0.2), `Engine.ts`.
+- **Plane bark banded into rings.** `barkTube` mirrored the whole bark tile inside every short row. Fix: the tile runs
+  on over the rows of a limb piece, plate colours are smooth noise sampled per vertex (`heroLondon.ts`).
+- **The river was a flat olive sheet.** The shared water normals are too calm for a tidal river seen at 2 m. Fix: the
+  `uMurk` branch of `terrainMaterial.ts` has its own wave field, wind slicks and glitter; granite walls follow the banks
+  (`londonProps.ts` `riverWalls`).
+- **Big Ben was a windowed shaft without dials.** Eighty OSM parts drawn by the facade shader. Fix: parts switched off
+  in `osmTags`, the tower drawn in `londonBigBen.ts`.
+- **A mint-green tower and white cubes in the parks.** OSM `building:colour` (`#f5f5dc`) in the brick shader, and tagged
+  white parts counting as monuments. Fix: `londonBlock.ts` (no green walls, pale tags are stone, park huts are lodges).
+- **City grass.** `heroGround` needs a lawn test: park cover only, not on footpaths, not within the pavement ledge
+  (`GroundCover.addHero`).
+
+- Ghost windows on stucco houses: the facade shader blended a 30% shop front over every stucco terrace (`retail` in `londonBlock.ts` LONDON_GLSL). Not z-fighting; raycast showed one opaque wall.
+- Trees read as balls on stalks: crown narrower than about the tree's height, high crown base, one tuft per limb. Widen instances and add an outer shell of sprays (`heroLondon.ts`, `Vegetation.ts`).
+- A red wall across the road at km 19.7 and storeys of red wall beside it: the generic `brick-arch` overpass has one opening and runs a solid wall and a descending embankment ramp everywhere else, which on a skewed, curving crossing lands on the road. London has its own `londonViaduct.ts`: arches the whole length, openings found from the distance to the road on each face, no ramps. Other routes keep Bridges.ts.
+- Black blocks for ground-floor doors (km 22.5, 23.1, 23.5): the VMONUMENT shader's black carriage gate, made for Vienna palaces. London gets a narrow painted door with a fanlight.
+- A double-decker filling a third of the view: oncoming buses drive by their kerb, and London buses never overtake (the pull-out swings them across the rider).
+- `THREE.Color: Unknown color ba`: `parseColour` now takes only hex, rgb/hsl or a CSS name; anything else falls back.
+- London's mottled plane bark comes from Central Park's leaf shader (`parkTrees`): gating it off turns the trunks blue. Big leaf cards up close were the spray size (`heroLondon.ts`).
+- Sharp pale spots on the road at km 22.7 are sun through the crowns at golden hour: a noon frame of the same spot has none.
+- Forecourts came out as brown mud: the triangles faced down, and three lights a double-sided back face as an underside. Wind ground triangles to the sky and leave them front-sided.
+- Tall blank plinths under long buildings (km 24.1): one roof sample in the height model lifted the storeys. A London front is clamped to its lowest corner + 1.2 m.
+- The OSM cache keeps only listed tag keys (`surface` is not one), so a filter on it matches nothing.
+- Grey banks along the Westminster Bridge approach: the height model holds roofs and ramps. London terrain near the road is never above it.
+- Bare beige plains from Southwark to Whitehall: that is the aerial photo where nothing is mapped. `londonForecourts.ts` lays paving to the walls with street furniture, and the gravel of Horse Guards Parade.
+- A great black cone on Horse Guards: an OSM cupola part with `roof:height` above `height`.
+- Stacked slabs on stone towers: every `building:part` stage got the full main cornice.
+- Green wedges beside a bridge (km 19.8): the concrete decks' approaches were earth slopes. In London they are stock brick retaining walls with a coped parapet, down to the lower of their two edges; no London bridge gets a grass batter.
+- Flags of no country on The Mall: the tricolours were made up. Union Flags only.
+- A pale blue-grey Thames: the murky water still mirrored up to 55 % sky. The mirrored sky is stained brown and capped at 42 %; without the slicks' contrast the flat brown reads as a field.
+
+## 2026-12-28 · Rio showpiece (`public/scenes/rio.json`, `heroRio.ts`)
+
+- **A dark green wall filled half the screen at km 13.2 and hid the rider.** An automatic overpass near km 12.9 grew
+  its embankment over the route where it hooks back. Fix: `overpasses: [{ lon, lat, skip: true }]` in the scene file.
+  Found with a ray from the camera: the hit's material key named the mesh (`bridge:earth`).
+- **Grey heaps of paving slabs beside the streets.** The street ground paves every slope. Fix: on Rio, sloping
+  ground is growth and granite (`terrainMaterial.ts`), with real shrubs on it (`Vegetation.ts`). Noise on a steep
+  face must use height as one axis, or it streaks.
+- **Palms were dark spiky cut-outs.** Grass cards as fronds. Fix: built frond by frond, two blades per leaflet pair,
+  from an atlas tile that is one leaflet (`heroRio.ts`, `scripts/bake-rio-atlas.py`). About 9,000 triangles near the
+  camera, about 800 in the middle distance.
+- **Sea, sand and white blocks washed out in the morning.** The film's mist plus a low sun straight ahead. Fix:
+  `filmMist` 0.22, morning sun at 42 degrees from the north-east, less sun and ambient.
+- **The Copacabana Palace styling sat on the blocks behind it.** The coordinates were 90 m off. Check a landmark's
+  coordinates against its OSM footprint (relation 22756127), not against the neighbours.
+- **Grey slabs floating on the lagoon.** Footpath ribbons drawn out over water. Fix: `GroundCover` skips them there.
+- New files in `public/` need a Vite restart: without it the new atlas was a 404 and every tree vanished.
+- **"Golden hour" looked like a blue afternoon away from the sun.** The sky's horizon away from the sun was a fixed
+  blue-white, and it feeds the haze and the reflections. Fix: `coolHorizon` on a time of day (`atmosphere.ts`).
+- **A wedge of paving lay across the road in a tight corner (km 13).** Not terrain: the road ribbon's own inner
+  pavement folded over the carriageway. Fix: pavement vertices inside the asphalt go under it (`Road.ts`).
+- **Jagged grey-green walls behind the Copacabana blocks and beside the lagoon.** The global height model holds the
+  roofs. Fix: flat stretches are levelled in `Terrain.ts`. When raycasting to find a mesh, skip invisible tiles, or
+  a hidden coarse tile answers.
+- **Grey strips of paving down the cutting at km 12.** Footway ribbons draped over a 40 degree bank. Fix:
+  `GroundCover` skips steep path points on Rio.
+- **Blank pink walls on slopes.** The facade shader drew no storeys below the ground level of a block. Fix: they
+  repeat downwards (`rioBlock.ts`).
+- **Fine contour lines all over a bank.** The noise coordinates were blended between two projections, kilometres against
+  metres, so a slight change of slope swept through many periods. Blend the noise values, never the coordinates.
+- **The same bank then read as a smeared texture.** Value noise projected down a slope cannot pass for plants. Fix:
+  photo grass on three planes in the shader, and real tufts and shrubs on top (`rioBank.ts`, chunked with `THREE.LOD`).
+- **A lane line lay across the road where the route doubles back (km 13).** Both passes are drawn on the same ground.
+  Fix: rows of samples that lie on another pass carry no paint (`Road.ts`, `roadOver`).
+- **`toNonIndexed(): already non-indexed`.** `ExtrudeGeometry` has no index (`rioLandmarks.ts`).
+- **The line at km 13 survived that fix, because it was not paint.** It was the pale lip of the other pass's kerb. Tinting
+  paint, kerb lip and edge row in the shader for one frame showed it at once. Fix: `roadOver` carries one flag for the
+  carriageway and one for each pavement side. Flagging the whole row also blanked our own good pavement.
+- **A plinth painted from `hy` landed three storeys up.** On a slope a block's walls carry on below its ground level
+  (see above), so the shader cannot tell where a wall meets the ground. Town houses got reveals and sills, no plinth.
