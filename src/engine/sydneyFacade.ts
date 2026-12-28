@@ -17,7 +17,8 @@ export interface FacadeBuilder {
 const srgb = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 const WHITE = srgb(0.95, 0.94, 0.9), IRON = srgb(0.16, 0.17, 0.18), GLASS = srgb(0.5, 0.6, 0.66);
 const AWNINGS = [srgb(0.12, 0.32, 0.26), srgb(0.62, 0.14, 0.12), srgb(0.14, 0.2, 0.4), srgb(0.88, 0.84, 0.72), srgb(0.25, 0.26, 0.28)];
-const WALLS = [srgb(0.55, 0.26, 0.19), srgb(0.78, 0.62, 0.42), srgb(0.66, 0.38, 0.26), srgb(0.9, 0.86, 0.76)];
+// weathered Hawkesbury sandstone, grey-gold
+const STONE = [srgb(0.6, 0.53, 0.4), srgb(0.68, 0.59, 0.43), srgb(0.53, 0.48, 0.39), srgb(0.64, 0.57, 0.45)];
 
 export interface Front {
   /** wall ends in the builder's local coordinates */
@@ -85,18 +86,20 @@ export function sydneyFront(out: FacadeBuilder, f: Front) {
     box(len / 2, d, len / 2 - 0.1, 0.03, ground + 2.7, ground + 3.12, col);
     for (let j = 0; j < bays; j++) box((j + 0.5) * bw, 0.05, bw * 0.42, 0.04, ground + 0.35, ground + 2.6, GLASS, SYD_PANE);
     for (let j = 0; j <= bays; j++) box(Math.min(len - 0.15, Math.max(0.15, j * bw)), d - 0.08, 0.05, 0.05, ground - 0.3, ground + 2.95, WHITE);
-  } else if (f.room > 2.2) {
-    // the garden wall on the boundary, with a gap for the path and capped piers
-    const col = WALLS[Math.floor(((pick * 7) % 1) * WALLS.length)], o = Math.min(2.6, f.room - 0.4);
-    const gate = len * (0.3 + 0.4 * ((pick * 13) % 1));
-    for (const [s0, s1] of [[0, gate - 0.6], [gate + 0.6, len]]) {
+  } else if (f.room > 2.2 && (pick * 17) % 1 > 0.35) {
+    // one long low wall of coursed stone on the boundary, with a gap for the path
+    const o = Math.min(2.6, f.room - 0.4), gate = len * (0.3 + 0.4 * ((pick * 13) % 1));
+    for (const [s0, s1] of [[-0.3, gate - 0.55], [gate + 0.55, len + 0.3]]) {
       if (s1 - s0 < 0.6) continue;
-      box((s0 + s1) / 2, o, (s1 - s0) / 2, 0.11, ground - 0.6, ground + 0.8, col);
-      box((s0 + s1) / 2, o, (s1 - s0) / 2 + 0.02, 0.15, ground + 0.8, ground + 0.9, WHITE);
-      for (const s of [s0 + 0.18, s1 - 0.18]) {
-        box(s, o, 0.2, 0.2, ground - 0.6, ground + 1.18, col);
-        box(s, o, 0.25, 0.25, ground + 1.18, ground + 1.28, WHITE);
+      for (let k = 0; k < 3; k++) {
+        // blocks of uneven length, each a shade of its own, joints staggered from course to course
+        for (let s = s0, i = 0; s < s1 - 0.05; i++) {
+          const next = Math.min(s1, s + (i === 0 && k % 2 ? 0.35 : 0.6 + 0.5 * ((pick * 31 + i * 0.37 + k * 0.21) % 1)));
+          box((s + next) / 2, o, (next - s) / 2 - 0.012, 0.13 - 0.012 * ((i + k) % 2), ground - (k ? 0 : 0.6) + k * 0.22, ground + (k + 1) * 0.22 - 0.012, STONE[(i * 3 + k) % 4]);
+          s = next;
+        }
       }
+      box((s0 + s1) / 2, o, (s1 - s0) / 2, 0.17, ground + 0.66, ground + 0.75, STONE[1]);
     }
   }
 }

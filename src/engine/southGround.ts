@@ -99,7 +99,7 @@ export function leafShrubGeometry(seed = 4): THREE.BufferGeometry {
 }
 
 /** A bedded block about 2 wide: beds set back differently, dark notches between them, split by joints. */
-function beds(seed: number): THREE.BufferGeometry {
+export function beds(seed: number): THREE.BufferGeometry {
   const r = rng(seed * 31);
   const cuts = [-0.8, -0.38 + r() * 0.2, 0.08 + r() * 0.22, 0.8];
   const layer = cuts.slice(1).map(() => ({ x: 0.7 + r() * 0.36, z: 0.7 + r() * 0.32, dx: (r() - 0.5) * 0.4, joints: [-0.45, 0.1, 0.6].map((j) => j + (r() - 0.5) * 0.4) }));
@@ -127,7 +127,7 @@ function beds(seed: number): THREE.BufferGeometry {
 }
 
 /** Stone with horizontal bedding, staining and pits from the scanned rock texture. */
-function stoneLayerMaterial(kind: SouthKind): THREE.Material {
+export function stoneLayerMaterial(kind: SouthKind): THREE.Material {
   const mat = new THREE.MeshLambertMaterial({ flatShading: true });
   const [dark, light] = kind === 'garrigue' ? ['0.16, 0.13, 0.095', '0.5, 0.45, 0.35'] : ['0.2, 0.11, 0.045', '0.58, 0.4, 0.19'];
   mat.onBeforeCompile = (shader) => {
@@ -156,9 +156,7 @@ export interface LedgeSite {
 export class Ledges {
   private blocks = [beds(5), beds(12), beds(23)];
   private rock: THREE.Material;
-  private kind: SouthKind;
   constructor(kind: SouthKind) {
-    this.kind = kind;
     this.rock = stoneLayerMaterial(kind);
   }
 
@@ -169,23 +167,6 @@ export class Ledges {
     for (let i = Math.ceil(i0 / every) * every; i < i1; i += every) {
       const s = i * route.step, h = route.heading[i];
       const r = rng(Math.imul(i + 1, 2654435761));
-      // Sydney's headlands (docs/art/sydney.md, 1.5 to 5 km): sandstone breaking through the turf on the slopes
-      if (this.kind === 'lawn' && s > 1500 && s < 5200 && r() < 0.6) {
-        const side = r() < 0.5 ? -1 : 1, d = halfWidth + 4 + r() * r() * 30, ox = Math.cos(h) * side, oz = Math.sin(h) * side;
-        const cx = route.x[i] + ox * d, cz = route.z[i] + oz * d;
-        const rise = groundHeight(cx + ox * 2, cz + oz * 2) - groundHeight(cx - ox * 2, cz - oz * 2);
-        if (Math.abs(rise) > 0.55 && !blocked(cx, cz)) {
-          // a shelf of two or three slabs along the contour, turned to face downhill
-          const turn = Math.atan2(-ox, -oz) + (rise < 0 ? Math.PI : 0);
-          for (let t = 0, n = 2 + Math.floor(r() * 3); t < n; t++) {
-            const x = cx + Math.sin(h) * (t - n / 2) * 1.9 + (r() - 0.5), z = cz - Math.cos(h) * (t - n / 2) * 1.9 + (r() - 0.5);
-            const y = groundHeight(x, z), size = 1 + r() * 1.1, thick = 0.4 + r() * 0.75;
-            if (!Number.isFinite(y) || blocked(x, z)) continue;
-            const q = new THREE.Quaternion().setFromAxisAngle(UP, turn + (r() - 0.5) * 0.5);
-            out[Math.floor(r() * 3)].push(new THREE.Matrix4().compose(V(x, y + thick * 0.15, z), q, V(size, thick, size * 0.8)));
-          }
-        }
-      }
       for (const side of [-1, 1]) {
         // gaps between outcrops
         if (Math.sin(s * 0.061 + side * 1.9) + Math.sin(s * 0.0231 + side) < -0.55) continue;

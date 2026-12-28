@@ -74,7 +74,7 @@ function hang(b: Builder, r: () => number, c: THREE.Vector3, R: number, crown: T
 /** Spotted and scribbly gums (`spread`: the angophora): a smooth trunk, ascending crooked limbs, an open crown with sky
  *  between hanging clumps. Crown radius ~0.3 (angophora 0.46). */
 function gum(b: Builder, r: () => number, seed: number, spread: boolean, full: boolean) {
-  const bark = tintOf(spread ? [1.7, 1.24, 1.3] : [1.65, 1.36, 1.36], seed);
+  const bark = tintOf(spread ? [1.65, 1.32, 1.24] : [1.65, 1.4, 1.28], seed);
   const fork = spread ? 0.2 + r() * 0.08 : 0.4 + r() * 0.14;
   const lean = V((r() - 0.5) * 0.09, 0, (r() - 0.5) * 0.09), tw = r() * 6;
   const tube = (pts: THREE.Vector3[], rad: number[], seg: number, flare = 0) =>

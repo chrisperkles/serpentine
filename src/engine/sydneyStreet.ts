@@ -8,7 +8,7 @@ import type { Route, RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { clumpGeometry } from './heroGround.ts';
 import { barkTube, leafMaterial, spray } from './heroTrees.ts';
-import { leafShrubGeometry } from './southGround.ts';
+import { beds, leafShrubGeometry, stoneLayerMaterial } from './southGround.ts';
 import { Builder, preserveCoverage, REGIONS, rng, treeAtlas, type Region, type RGB } from './treeModels.ts';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -23,8 +23,9 @@ const BUCKET = 100;
  *  over its fallen petals; else the green of a paperbark or lilly pilly, its trunk pale. */
 function spreading(seed: number, bloom: boolean): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed);
-  const bark: RGB = bloom ? [0.9, 0.75, 0.8] : [2.3, 2.0, 1.75];
-  const tint = bloom ? [1.35, 0.55, 5.2] : [0.5, 0.66, 0.34];
+  const bark: RGB = bloom ? [0.85, 0.82, 0.95] : [1.0, 1.25, 1.75];
+  const tint = bloom ? [1.3, 0.72, 3.1] : [0.34, 0.38, 0.24];
+  const cards = bloom ? 34 : 90, size = bloom ? 1 : 0.62;
   const fork = 0.24 + r() * 0.08, top = V((r() - 0.5) * 0.06, fork, (r() - 0.5) * 0.06);
   barkTube(b, [V(0, -0.04, 0), V(top.x * 0.3, fork * 0.5, top.z * 0.3), top], [0.04, 0.028, 0.022], 7, REGIONS.barkDark, bark, 0.4);
   const clumps: THREE.Vector3[] = [];
@@ -37,7 +38,7 @@ function spreading(seed: number, bloom: boolean): THREE.BufferGeometry {
   }
   clumps.push(V(top.x, 0.86, top.z));
   for (const c of clumps) {
-    for (let q = 0; q < 34; q++) {
+    for (let q = 0; q < cards; q++) {
       const u = r() * 1.6 - 0.6, a = r() * 6.283, sq = Math.sqrt(1 - u * u), dir = V(Math.cos(a) * sq, u, Math.sin(a) * sq);
       const p = c.clone().addScaledVector(dir, 0.14 * (0.4 + 0.6 * r()));
       const d = V(dir.x + r() - 0.5, -0.25 + r() * 0.5, dir.z + r() - 0.5).normalize();
@@ -45,7 +46,7 @@ function spreading(seed: number, bloom: boolean): THREE.BufferGeometry {
       // the atlas sprig is leaf green: these vertex colours turn it violet
       const ao = 0.6 + 0.55 * Math.min(1, Math.max(0, (p.y - 0.35) / 0.55));
       const before = b.col.length;
-      spray(b, p.addScaledVector(d, -0.04), d, 0.085 + r() * 0.03, 0.042, (r() - 0.5) * 2.5, 0.08, SPRIG, n, ao, ao, 1, 0.3);
+      spray(b, p.addScaledVector(d, -0.04 * size), d, (0.085 + r() * 0.03) * size, 0.042 * size, (r() - 0.5) * 2.5, 0.08, SPRIG, n, ao, ao, 1, 0.3);
       for (let i = before; i < b.col.length; i++) b.col[i] *= tint[i % 3];
     }
   }
@@ -88,7 +89,7 @@ function blossom(): THREE.BufferGeometry {
 /** A 10 m hardwood pole with a crossarm and insulators, arm along x. */
 function pole(): THREE.BufferGeometry {
   const parts = [
-    new THREE.CylinderGeometry(0.11, 0.17, 10.2, 7).translate(0, 5.0, 0),
+    new THREE.CylinderGeometry(0.075, 0.11, 10.2, 7).translate(0, 5.0, 0),
     new THREE.BoxGeometry(1.9, 0.13, 0.11).translate(0, 9.7, 0),
     ...[-0.85, -0.45, 0.45, 0.85].map((x) => new THREE.CylinderGeometry(0.04, 0.05, 0.13, 5).translate(x, 9.83, 0)),
   ].map((g) => g.toNonIndexed());
@@ -164,7 +165,7 @@ export function sydneyStreet(
   const kinds = {
     jacaranda: { geo: spreading(3, true), mat: leafMat as THREE.Material, far: 550, shadow: true },
     canopy: { geo: spreading(8, false), mat: leafMat as THREE.Material, far: 450, shadow: true },
-    wall: { geo: new THREE.BoxGeometry(0.42, 1, 1) as THREE.BufferGeometry, mat: patchMaterial(new THREE.MeshLambertMaterial({ flatShading: true }), { key: 'sydwall' }) as THREE.Material, far: 260, shadow: true },
+    rock: { geo: beds(7), mat: stoneLayerMaterial('lawn'), far: 450, shadow: true },
     shrub: { geo: leafShrubGeometry(9), mat: shrubMat as THREE.Material, far: 280, shadow: true },
     bloom: { geo: blossom(), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'blossom', wind: true }) as THREE.Material, far: 220, shadow: false },
     tussock: { geo: clumpGeometry(22), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'tussock' }) as THREE.Material, far: 200, shadow: false },
@@ -182,7 +183,7 @@ export function sydneyStreet(
 
   const rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
   // the shrub's atlas leaves are pale: these are the greens of westringia (grey), banksia, lilly pilly and hedge
-  const GREENS = [rgb(1.05, 1.15, 1.25), rgb(0.62, 0.85, 0.42), rgb(0.82, 0.98, 0.4), rgb(0.45, 0.66, 0.38)];
+  const GREENS = [rgb(0.8, 0.94, 0.88), rgb(0.62, 0.85, 0.42), rgb(0.82, 0.98, 0.4), rgb(0.45, 0.66, 0.38)];
   // bottlebrush red, oleander pink, white, agapanthus blue, grevillea orange
   const BLOOMS = [rgb(0.8, 0.03, 0.02), rgb(0.85, 0.22, 0.4), rgb(0.85, 0.83, 0.76), rgb(0.2, 0.2, 0.8), rgb(0.9, 0.32, 0.03)];
   /** A shrub, in flower when `bloom` names a colour. */
@@ -205,10 +206,10 @@ export function sydneyStreet(
     if (s >= HEATH[0] && s < HEATH[1]) {
       for (const side of [-1, 1]) {
         // clumps with turf between: a slow wave along the headland decides where
-        for (let n = 0; n < 5; n++) {
-          const d = halfWidth + 1.6 + r() ** 1.5 * 34, [x, z] = at(d, side);
+        for (let n = 0; n < 8; n++) {
+          const d = halfWidth + 1.6 + r() ** 1.2 * 55, [x, z] = at(d, side);
           const clump = Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) + Math.cos(z * 0.09 - x * 0.04);
-          if (clump < -0.25 || coverAt(x, z) === 2) continue;
+          if (clump < -0.25) continue;
           if (r() < 0.55) {
             const size = 0.7 + r() * r() * 2.1;
             if (free(x, z, size * 0.6)) shrub(x, z, size, r() < 0.45 ? 0 : 1 + Math.floor(r() * 3), r() < 0.18 ? (r() < 0.6 ? 2 : 4) : -1, r() * 6.28);
@@ -223,18 +224,14 @@ export function sydneyStreet(
         }
       }
     }
-    // sandstone walls of random blocks along the headland, in stretches
-    if (s >= HEATH[0] && s < HEATH[1] && Math.sin(s * 0.021) > 0.1) {
-      for (const side of [-1, 1]) {
-        const [x, z] = at(halfWidth + 2.2, side, 0), y = groundAt(x, z);
-        if (!Number.isFinite(y) || y < 1.5 || !free(x, z, 0.3)) continue;
-        const v = 0.8 + r() * 0.35;
-        put('wall', x, y + 0.2, z, 1, 0.9, -h, rgb(0.5 * v, 0.33 * v, 0.15 * v));
-        // scaled along the road: one block per step
-        const item = buckets.get(`${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`)!.items.wall!.at(-1)!;
-        item.m.scale(V(1, 1, STEP * 1.01));
-        put('wall', x, y + 0.7, z, 1.2, 0.14, -h, rgb(0.62 * v, 0.46 * v, 0.25 * v));
-        buckets.get(`${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`)!.items.wall!.at(-1)!.m.scale(V(1, 1, STEP * 0.84));
+    if (s >= HEATH[0] && s < HEATH[1] && r() < 0.5) {
+      // sandstone breaking through: a shelf of slabs along the contour
+      const side = r() < 0.5 ? -1 : 1, d = halfWidth + 4 + r() ** 1.5 * 40, n = 2 + Math.floor(r() * 4);
+      for (let t = 0; t < n; t++) {
+        const [x, z] = at(d + (r() - 0.5) * 1.5, side, (t - n / 2) * 1.8), y = groundAt(x, z);
+        const size = 0.9 + r() * 1.2, thick = 0.5 + r() * 0.8;
+        if (!Number.isFinite(y) || y < 1.5 || !free(x, z, size)) continue;
+        put('rock', x, y + thick * 0.2, z, size, thick, -h + Math.PI / 2 + (r() - 0.5) * 0.4);
       }
     }
     // shade trees close to the road, everywhere there is room: their crowns reach over the lane
@@ -243,7 +240,7 @@ export function sydneyStreet(
       const [x, z] = at(halfWidth + 2.8 + r() * 2.5, side, 0), y = groundAt(x, z);
       if (Number.isFinite(y) && y >= 1.5 && free(x, z, 0.8) && r() < 0.8) {
         const height = 7 + r() * 4;
-        put('canopy', x, y - 0.1, z, height * (1.05 + r() * 0.3), height, r() * 6.28);
+        put('canopy', x, y - 0.1, z, height * (1.45 + r() * 0.35), height * 0.85, r() * 6.28);
       }
     }
     // banksia and westringia hedges in runs; gardens with flowers where there are houses
@@ -279,8 +276,8 @@ export function sydneyStreet(
     }
     // power poles down one side, three wires from arm to arm
     if (k % 18 === 0) {
-      const [x, z] = at(halfWidth + 1.9, -1, 0), y = groundAt(x, z);
-      if (!Number.isFinite(y) || !free(x, z, 0.3)) {
+      const [x, z] = at(halfWidth + 0.85, -1, 0), y = groundAt(x, z);
+      if (!Number.isFinite(y) || !free(x, z, 0.12)) {
         lastPole = null;
         continue;
       }
