@@ -55,7 +55,7 @@ function spreading(seed: number, bloom: boolean): THREE.BufferGeometry {
     const a = r() * 6.283, s = Math.sqrt(r()) * 0.5, p = V(Math.cos(a) * s, 0.004 + r() * 0.004, Math.sin(a) * s);
     const d = V(Math.cos(r() * 6.283), 0, Math.sin(r() * 6.283)).normalize();
     const before = b.col.length;
-    spray(b, p, d, 0.05, 0.02, 0, 0, SPRIG, V(0, 1, 0), 0.9, 0.9, 1, 0);
+    spray(b, p, d, 0.032, 0.013, 0, 0, SPRIG, V(0, 1, 0), 0.9, 0.9, 1, 0);
     for (let i = before; i < b.col.length; i += 3) {
       b.col[i] *= 1.3;
       b.col[i + 1] *= 0.6;
@@ -68,10 +68,10 @@ function spreading(seed: number, bloom: boolean): THREE.BufferGeometry {
 /** Blossom scattered over a shrub dome (1 high, 1.3 wide): tiny four-petal stars, coloured per instance. */
 function blossom(): THREE.BufferGeometry {
   const r = rng(41), pos: number[] = [], nor: number[] = [], idx: number[] = [];
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 160; i++) {
     const a = r() * 6.283, u = r() * 0.9, sq = Math.sqrt(1 - u * u), n = V(Math.cos(a) * sq, u + 0.2, Math.sin(a) * sq).normalize();
     const c = V(Math.cos(a) * sq * 0.62, 0.34 + u * 0.6, Math.sin(a) * sq * 0.62);
-    const t = V().crossVectors(n, V(0.3, 1, 0.1)).normalize(), s = V().crossVectors(n, t), w = 0.028 + r() * 0.025;
+    const t = V().crossVectors(n, V(0.3, 1, 0.1)).normalize(), s = V().crossVectors(n, t), w = 0.015 + r() * 0.014;
     const k = pos.length / 3;
     for (const p of [t, s, t.clone().negate(), s.clone().negate()]) {
       pos.push(c.x + p.x * w, c.y + p.y * w, c.z + p.z * w);
@@ -89,7 +89,7 @@ function blossom(): THREE.BufferGeometry {
 /** A 10 m hardwood pole with a crossarm and insulators, arm along x. */
 function pole(): THREE.BufferGeometry {
   const parts = [
-    new THREE.CylinderGeometry(0.075, 0.11, 10.2, 7).translate(0, 5.0, 0),
+    new THREE.CylinderGeometry(0.065, 0.095, 10.2, 7).translate(0, 5.0, 0),
     new THREE.BoxGeometry(1.9, 0.13, 0.11).translate(0, 9.7, 0),
     ...[-0.85, -0.45, 0.45, 0.85].map((x) => new THREE.CylinderGeometry(0.04, 0.05, 0.13, 5).translate(x, 9.83, 0)),
   ].map((g) => g.toNonIndexed());
@@ -165,7 +165,7 @@ export function sydneyStreet(
   const kinds = {
     jacaranda: { geo: spreading(3, true), mat: leafMat as THREE.Material, far: 550, shadow: true },
     canopy: { geo: spreading(8, false), mat: leafMat as THREE.Material, far: 450, shadow: true },
-    rock: { geo: beds(7), mat: stoneLayerMaterial('lawn'), far: 450, shadow: true },
+    rock: { geo: beds(7, 12, 8, 3), mat: stoneLayerMaterial('lawn'), far: 450, shadow: true },
     shrub: { geo: leafShrubGeometry(9), mat: shrubMat as THREE.Material, far: 280, shadow: true },
     bloom: { geo: blossom(), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'blossom', wind: true }) as THREE.Material, far: 220, shadow: false },
     tussock: { geo: clumpGeometry(22), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'tussock' }) as THREE.Material, far: 200, shadow: false },
@@ -224,14 +224,14 @@ export function sydneyStreet(
         }
       }
     }
-    if (s >= HEATH[0] && s < HEATH[1] && r() < 0.5) {
+    if (s >= HEATH[0] && s < HEATH[1] && r() < 0.35) {
       // sandstone breaking through: a shelf of slabs along the contour
       const side = r() < 0.5 ? -1 : 1, d = halfWidth + 4 + r() ** 1.5 * 40, n = 2 + Math.floor(r() * 4);
       for (let t = 0; t < n; t++) {
         const [x, z] = at(d + (r() - 0.5) * 1.5, side, (t - n / 2) * 1.8), y = groundAt(x, z);
-        const size = 0.9 + r() * 1.2, thick = 0.5 + r() * 0.8;
+        const size = 1.2 + r() * 1.5, thick = 0.35 + r() * 0.55;
         if (!Number.isFinite(y) || y < 1.5 || !free(x, z, size)) continue;
-        put('rock', x, y + thick * 0.2, z, size, thick, -h + Math.PI / 2 + (r() - 0.5) * 0.4);
+        put('rock', x, y - thick * 0.15, z, size, thick, -h + Math.PI / 2 + (r() - 0.5) * 0.4);
       }
     }
     // shade trees close to the road, everywhere there is room: their crowns reach over the lane

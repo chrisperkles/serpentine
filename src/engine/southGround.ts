@@ -99,11 +99,11 @@ export function leafShrubGeometry(seed = 4): THREE.BufferGeometry {
 }
 
 /** A bedded block about 2 wide: beds set back differently, dark notches between them, split by joints. */
-export function beds(seed: number): THREE.BufferGeometry {
+export function beds(seed: number, along = 30, up = 16, deep = 6): THREE.BufferGeometry {
   const r = rng(seed * 31);
   const cuts = [-0.8, -0.38 + r() * 0.2, 0.08 + r() * 0.22, 0.8];
   const layer = cuts.slice(1).map(() => ({ x: 0.7 + r() * 0.36, z: 0.7 + r() * 0.32, dx: (r() - 0.5) * 0.4, joints: [-0.45, 0.1, 0.6].map((j) => j + (r() - 0.5) * 0.4) }));
-  const g = mergeVertices(new THREE.BoxGeometry(2, 1.6, 2, 30, 16, 6).deleteAttribute('uv').deleteAttribute('normal'), 1e-4);
+  const g = mergeVertices(new THREE.BoxGeometry(2, 1.6, 2, along, up, deep).deleteAttribute('uv').deleteAttribute('normal'), 1e-4);
   const p = g.attributes.position as THREE.BufferAttribute;
   const wave = (a: number, b: number) => Math.sin(a * 3.1 + seed) * Math.sin(b * 4.3 + seed * 2) * 0.6 + Math.sin(a * 8.7 + b * 6.1 + seed * 3) * 0.4;
   for (let i = 0; i < p.count; i++) {
@@ -129,7 +129,7 @@ export function beds(seed: number): THREE.BufferGeometry {
 /** Stone with horizontal bedding, staining and pits from the scanned rock texture. */
 export function stoneLayerMaterial(kind: SouthKind): THREE.Material {
   const mat = new THREE.MeshLambertMaterial({ flatShading: true });
-  const [dark, light] = kind === 'garrigue' ? ['0.16, 0.13, 0.095', '0.5, 0.45, 0.35'] : ['0.2, 0.11, 0.045', '0.58, 0.4, 0.19'];
+  const [dark, light] = kind === 'garrigue' ? ['0.16, 0.13, 0.095', '0.5, 0.45, 0.35'] : ['0.15, 0.11, 0.065', '0.46, 0.37, 0.23'];
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRockTex = terrainUniforms.uRockTex;
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRockTex;')

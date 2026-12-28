@@ -74,7 +74,7 @@ function hang(b: Builder, r: () => number, c: THREE.Vector3, R: number, crown: T
 /** Spotted and scribbly gums (`spread`: the angophora): a smooth trunk, ascending crooked limbs, an open crown with sky
  *  between hanging clumps. Crown radius ~0.3 (angophora 0.46). */
 function gum(b: Builder, r: () => number, seed: number, spread: boolean, full: boolean) {
-  const bark = tintOf(spread ? [1.65, 1.32, 1.24] : [1.65, 1.4, 1.28], seed);
+  const bark = tintOf(spread ? [1.45, 1.34, 1.4] : [1.55, 1.46, 1.48], seed);
   const fork = spread ? 0.2 + r() * 0.08 : 0.4 + r() * 0.14;
   const lean = V((r() - 0.5) * 0.09, 0, (r() - 0.5) * 0.09), tw = r() * 6;
   const tube = (pts: THREE.Vector3[], rad: number[], seg: number, flare = 0) =>
@@ -111,7 +111,7 @@ function gum(b: Builder, r: () => number, seed: number, spread: boolean, full: b
 
 /** Moreton Bay fig: a short huge trunk on plank buttresses, limbs spreading low and level, a dense dark dome. */
 function fig(b: Builder, r: () => number, full: boolean) {
-  const bark = tintOf([1.9, 1.6, 2.2], 4);
+  const bark = tintOf([1.25, 1.45, 2.3], 4);
   const tube = (pts: THREE.Vector3[], rad: number[], seg: number, flare = 0) =>
     barkTube(b, pts, rad, full ? seg : Math.min(5, seg), REGIONS.barkDark, bark, flare);
   tube([V(0, -0.05, 0), V(0, 0.02, 0), V(0.008, 0.1, 0), V(0, 0.2, 0.008), V(0, 0.3, 0)], [0.075, 0.058, 0.048, 0.046, 0.05], 12, 0.5);
