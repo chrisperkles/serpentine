@@ -13,3 +13,10 @@
   drawn 58 m nearer (`HOODOO_IN`) with a view window cut through the trees from 170 m before (`banffTrees.ts`).
 - **`cap.mjs` frame times swing by a factor of three** while other captures run. Compare old and new interleaved, many
   frames, p25 (scratch probe), not single medians.
+- **A full tree was paid for twice**, in the colour pass and in the shadow map, including all those behind the camera.
+  Fix: a proxy mesh of the middle model casts (`onBeforeShadow` sets its instance count, 0 otherwise) and the full ones
+  are only instanced within 60 degrees of the view (`heroTrees.ts`, Banff only). The proxy must use the same material
+  settings: three copies `side`, `map` and `alphaTest` from it onto the depth material.
+- **A pale landmark on flat grass reads as a toy.** The hoodoos needed ground to come out of (a built bank) and dark
+  pines behind them (`buildHoodoos`).
+

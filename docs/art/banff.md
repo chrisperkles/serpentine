@@ -81,7 +81,8 @@ filled when the board exists.
 
 - (Fixed 12-06) snow and tree-line bands are per biome now (tree line 2,300 m, snow above ~2,650 m).
 - Mountain faces are procedural (beds, scree, ridged relief) on the 30 m model, not lidar; far slopes have no individual trees.
-- The hoodoos are 70 chess-piece-ish pillars on a buff till patch; the bluff itself is not in the DEM and the forest agent's trees may stand among them.
+- The hoodoo bluff is not in the DEM: the fluted till bank behind the pillars is built (`banffRock.ts`), and pillars
+  and bank stand **58 m nearer the road than the real viewpoint** so that they are seen from the saddle.
 - The shared stretch must not draw two roads on top of each other: one two-way road is ridden in both directions
   (about km 5.2 to 5.9 and 19.0 to 19.7), see `research/banff/structures.md`.
 - No open lidar covers Banff (Canada's HRDEM ends east of the park), so terrain stays on the global 30 m model.
@@ -124,3 +125,7 @@ On in `public/scenes/banff.json` (`&showpiece=0` for the old look): film light, 
 from `heroTrees.ts`, cured blond bunch grass, warm evening rock. Also: cars parked along Banff Avenue, paving only
 along the townsite's streets, calmer cliff beds with forest in the gullies, hoodoos visible from the road at km 24
 (drawn nearer than real). Independent review is pending.
+
+Second round: Lake Minnewanka in depth-graded glacial water with a mirrored skyline, gullies, scree cones and snow dust
+on the walls above, straight kerbs, pavement, lamp banners, flower baskets and benches in town, shop fronts, and the
+hoodoos on their bluff with cap stones and pines. **The hoodoos were moved 58 m towards the road** (`HOODOO_IN`).
