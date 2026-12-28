@@ -53,8 +53,8 @@ people can just install:
 Few people see Serpentine: 65 visitors on GitHub in the two weeks before 2026-12-28. The page is built
 ([site/README.md](../site/README.md)) and not online yet.
 
-- **Go live.** Chris buys the domain, adds a postal address and an email for the imprint, and connects Vercel and the
-  storage for sign-ups. Then test one real sign-up.
+- **Go live.** The domain is bought (INWX). Left: connect Vercel, the storage for sign-ups and the DNS records, then
+  test one real sign-up.
 - **Daily count.** Downloads, updates and how much the app is used, on the
   [`stats` branch](https://github.com/chrisperkles/serpentine/tree/stats). It starts by itself on `main`; visitor
   numbers need a `TRAFFIC_TOKEN` (see `.github/workflows/stats.yml`).
