@@ -587,6 +587,9 @@ float tBump = 0.0;
   }
   // road verges: grey-brown dirt with pale rubble (not the orthophoto's grey asphalt)
   float rubble = smoothstep(0.72, 0.8, tNoise(p * 2.3)) * 0.5 + smoothstep(0.78, 0.86, tNoise(p * 6.1 + 3.0)) * 0.5;
+  // laid on from above, a stone on a bank is dragged into a long pale pane
+  float lay = 1.0 - smoothstep(0.06, 0.16, slope);
+  rubble *= lay;
   vec3 dirt = mix(vec3(0.34, 0.29, 0.24), vec3(0.46, 0.44, 0.39), rubble * 0.6) * (0.82 + 0.3 * tNoise(p * 0.9));
   base = mix(base, dirt, uKarst * verge * (1.0 - steep * 0.6) * 0.85);
   // Mallorca's forest floor and banks (biome.garrigue): the orthophoto gives one pale sand, the real ground is
@@ -596,7 +599,7 @@ float tBump = 0.0;
     float fine = 1.0 - smoothstep(25.0, 90.0, camD);
     float n1 = tNoise(p * 0.21), n2 = tNoise(p * 0.83 + 3.0), n3 = tNoise(p * 3.3 + 9.0);
     float gv = texture2D(uGravelTex, p * 0.9).r * 2.0;
-    vec3 earth = mix(vec3(0.17, 0.082, 0.04), vec3(0.27, 0.155, 0.078), n1) * (0.82 + 0.36 * n2) * mix(1.0, gv, 0.6 * fine);
+    vec3 earth = mix(vec3(0.17, 0.082, 0.04), vec3(0.27, 0.155, 0.078), n1) * (0.82 + 0.36 * n2) * mix(1.0, gv, 0.6 * fine * mix(0.35, 1.0, lay));
     vec3 needle = mix(vec3(0.15, 0.062, 0.022), vec3(0.3, 0.14, 0.045), n3 * fine + 0.5 * (1.0 - fine)) * (0.8 + 0.4 * n2);
     float under = smoothstep(0.32, 0.62, canopy + (n2 - 0.5) * 0.5);
     vec3 floorC = mix(earth, needle, under * 0.85);
@@ -608,9 +611,10 @@ float tBump = 0.0;
     float stone = smoothstep(0.69, 0.71, plate) * level;
     floorC *= 1.0 - 0.45 * smoothstep(0.65, 0.69, plate) * (1.0 - stone) * level * close;
     floorC = mix(floorC, vec3(0.4, 0.36, 0.27) * (0.6 + 0.5 * n3) * mix(1.0, gv, 0.8), stone);
-    float pebble = smoothstep(0.74, 0.8, tNoise(p * 7.0)) * fine;
+    float pebble = smoothstep(0.74, 0.8, tNoise(p * 7.0)) * fine * lay;
     floorC = mix(floorC, vec3(0.45, 0.42, 0.34), pebble * 0.7);
-    float flat_ = (1.0 - smoothstep(0.18, 0.3, slope)) * (1.0 - smoothstep(350.0, 800.0, camD));
+    // up to where the rock beds take over: between the two the bare photo showed, smeared down the cut
+    float flat_ = (1.0 - smoothstep(0.34, 0.5, slope)) * (1.0 - smoothstep(350.0, 800.0, camD));
     base = mix(base, floorC, flat_ * mix(0.6, 0.93, close));
     // the banks: beds of 30 to 60 cm, joints across them, shade under every lip, earth and scrub on the ledges
     float bank = smoothstep(0.34, 0.5, slope) * (1.0 - smoothstep(250.0, 700.0, camD));

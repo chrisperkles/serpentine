@@ -58,7 +58,8 @@ function beds(seed: number): THREE.BufferGeometry {
     y += 0.05 * wave(z * 1.4, x * 1.4) + step * 0.35 - 0.09 * joint * Math.max(0, y);
     p.setXYZ(i, x, y, z);
     // damp and dirt in the bedding planes and joints, lighter and darker patches on the faces
-    const tone = (1 - 0.6 * Math.max(notch, joint)) * (0.85 + 0.15 * wave(x * 2 + y * 3, z * 2 - y)) * (0.75 + 0.25 * Math.min(1, (y + 0.8) / 0.8));
+    // (lifted: the ledges stand in forest shade, where the photo's stone tone read as slate, not pale limestone)
+    const tone = 1.6 * (1 - 0.6 * Math.max(notch, joint)) * (0.85 + 0.15 * wave(x * 2 + y * 3, z * 2 - y)) * (0.75 + 0.25 * Math.min(1, (y + 0.8) / 0.8));
     shade.set([tone, tone, tone * 0.97], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(shade, 3));

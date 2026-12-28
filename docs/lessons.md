@@ -10,6 +10,11 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - **Windows full of speckle in Vienna and London.** The facade shader hashes per-house values (base and roof height,
   colour) that came in as blended varyings. They are equal at every corner, yet interpolation wobbles in the last bits and
   a hash turns that into another house per pixel. Fix: `flat varying`. Where: `Buildings.ts`.
+- **Pale panes on Formentor's cut banks.** Pebbles and rubble are drawn from above (`xz`), so a bank drags each one into a
+  long pane; and between 35 and 45 degrees neither the floor nor the rock beds covered the photo. Fix: fade them with
+  the slope, and let the floor reach up to the beds. Where: `terrainMaterial.ts` (`lay`, `flat_`).
+- **Limestone that read as slate.** Gaisberg's ledges stand in forest shade, where the photo's stone tone goes dark grey.
+  Fix: lifted vertex tones. Where: `outcrops.ts`.
 - **Black environment lighting.** `PMREMGenerator.fromScene` uses a default far plane of 100, smaller than the sky
   radius. Fix: `fromScene(scene, 0.04, 0.5, 3000)`. Where: `Engine.updateEnvironment`.
 - **Bloom blacks out the whole frame.** GLSL `pow()` of a negative base gives NaN, and bloom spreads it. Fix: clamp
