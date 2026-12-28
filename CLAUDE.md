@@ -4,6 +4,8 @@ Serpentine is an open-source indoor-cycling app (a home-made Zwift): real roads 
 control over Web Bluetooth. Vite + React 19 + TypeScript, three.js 0.186 with pmndrs postprocessing, a small
 local API in `server/` (rides on disk, Strava). Runs at http://localhost:5199 (`npm run dev`), Chrome only.
 
+Adding a route: follow `docs/adding-a-route.md`, it is all you need for a data-only route. Pull requests: `CONTRIBUTING.md`.
+
 ## Where things are
 
 - `src/engine/`: the 3D world. `Engine.ts` builds it; `atmosphere.ts` (`patchMaterial`) adds curvature, haze,
