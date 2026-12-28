@@ -105,6 +105,11 @@ input[type='email'] { flex: 1; min-height: 52px; padding: 0 16px; border: 2px so
 .trap { position: absolute; left: -9999px; }
 
 .community img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.maker { display: inline-flex; align-items: center; gap: 16px; margin-top: 22px; padding: 12px 22px 12px 18px; background: var(--ink-2); border-radius: 6px; text-decoration: none; }
+.maker:hover { background: var(--ink-3); }
+.maker svg { flex: none; }
+.maker b { display: block; font: 700 22px/1.15 var(--cond); }
+.maker .handle { color: var(--mist); }
 .community .actions { margin-top: 26px; }
 .community .support { margin: 12px 0; }
 .support .btn { flex: 1 1 auto; padding-inline: 14px; }

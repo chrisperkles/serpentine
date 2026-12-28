@@ -14,7 +14,7 @@ const dist = join(here, 'dist');
 const { url, owner } = JSON.parse(readFileSync(join(here, 'site.json'), 'utf8'));
 
 // Austrian law wants to know who runs a site, and people need an address to have their email deleted
-const missing = ['name', 'address', 'email'].filter((k) => !owner[k]);
+const missing = ['name', 'address', 'email', 'x'].filter((k) => !owner[k]);
 if (missing.length && process.env.VERCEL_ENV === 'production') {
   throw new Error(`Fill in "owner" in site/site.json before the site goes live: ${missing.join(', ')}`);
 }
@@ -136,7 +136,8 @@ try {
 
 const REPO = 'https://github.com/chrisperkles/serpentine';
 const DESCRIPTION = `Free, open-source indoor cycling app: ride ${routes.length} real roads in 3D on a smart trainer. A community project and an alternative to Zwift, with no account and no subscription.`;
-const person = { '@type': 'Person', name: owner.name };
+const X = `https://x.com/${owner.x}`;
+const person = { '@type': 'Person', name: owner.name, sameAs: [X] };
 const app = {
   '@type': 'SoftwareApplication',
   '@id': `${url}/#app`,
@@ -176,13 +177,14 @@ const head = ({ path, title, text, image, alt }) => `<link rel="canonical" href=
 <meta property="og:image:width" content="${image.w}">
 <meta property="og:image:height" content="${image.h}">
 <meta property="og:image:alt" content="${html(alt)}">
-<meta name="twitter:card" content="summary_large_image">`;
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@${owner.x}">`;
 
 const SHARE = { src: '/share.jpg', w: 1200, h: 630, alt: 'Serpentine, the free Zwift alternative: a rider on a lake road' };
 
 const footer = `<footer>
   <div class="wrap">
-    <p class="links"><a class="brand" href="/">Serpentine</a> <a href="/download" data-event="Download" data-from="bottom">Download for Mac</a> <a href="${REPO}">Source code</a> <a href="/coffee" rel="nofollow" data-event="Coffee" data-from="bottom">Buy the developer a coffee</a> <a href="/contact">Contact</a> <a href="/privacy">Imprint and privacy</a></p>
+    <p class="links"><a class="brand" href="/">Serpentine</a> <a href="/download" data-event="Download" data-from="bottom">Download for Mac</a> <a href="${REPO}">Source code</a> <a href="/coffee" rel="nofollow" data-event="Coffee" data-from="bottom">Buy the developer a coffee</a> <a href="${X}" rel="me" data-event="X profile" data-from="bottom">@${owner.x} on X</a> <a href="/contact">Contact</a> <a href="/privacy">Imprint and privacy</a></p>
     <p class="fine">Serpentine is an independent community project. It isn't connected to Zwift, Wahoo, Tacx, Elite, Saris or Strava; their names belong to them. All pictures show the app. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Aerial photos © basemap.at, PNOA © Instituto Geográfico Nacional (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and Esri, Maxar, Earthstar Geographics.</p>
   </div>
 </footer>`;
@@ -222,6 +224,9 @@ page('index.html', 'index.html', {
   list: KINDS.map(([kind, title]) => `<div><h3>${title}</h3>\n${routes.filter((r) => r.kind === kind).map((r) => `<a href="/roads/${r.id}" data-id="${r.id}"${r === first ? ' aria-current="true"' : ''}><span>${html(r.name)}</span> <small>${short(r)}</small></a>`).join('\n')}</div>`).join('\n'),
   faq: faq.map((f) => `<details><summary><h3>${html(f.q)}</h3></summary><p>${rich(f.a)}</p></details>`).join('\n'),
   footer,
+  name: html(owner.name || 'name missing'),
+  x: X,
+  handle: `@${owner.x}`,
 });
 const who = { url, repo: REPO, footer, name: html(owner.name || 'name missing'), address: html(owner.address || 'address missing'), email: html(owner.email || 'email missing') };
 page('privacy.html', 'privacy.html', { ...who, head: head({ path: '/privacy', title: 'Imprint and privacy: Serpentine', text: 'Who runs rideserpentine.com, and what happens to your data.', image: SHARE, alt: SHARE.alt }) });
@@ -279,6 +284,7 @@ const GUIDES = `- [Source code and full manual](${REPO}): features, trainers, ke
 const FACTS = `- Price: free, no account, no subscription, no advertising
 - Support: voluntary, any amount from €1 at ${url}/coffee. It unlocks nothing
 - Licence: MIT, source code at ${REPO}
+- Made by: ${owner.name}, @${owner.x} on X (${X}), and everyone who takes part
 - For coding agents: AGENTS.md in the source code leads to the one guide for each job (set it up, add a road, fix a bug, connect a device), and npm run check tests the result
 - Runs on: Macs with Apple silicon and macOS 12 or newer. Windows and Linux from the source code in Chrome or Edge. No app for iPhone, iPad, Windows, Android or Apple TV yet
 - Trainers: Bluetooth FTMS (Wahoo, Tacx, Elite, Saris, Zwift Hub and others), older Tacx through FE-C over Bluetooth. No ANT+
