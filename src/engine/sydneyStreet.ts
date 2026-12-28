@@ -19,10 +19,12 @@ const STREET: [number, number][] = [[0, 1500], [5500, 10600], [13700, 17700]];
 const HEATH: [number, number] = [1500, 5500];
 const BUCKET = 100;
 
-/** Jacaranda, 1 high and about 1 wide: forking dark trunk, a low open dome of violet, petals on the ground under it. */
-function jacaranda(seed: number): THREE.BufferGeometry {
+/** A spreading street tree, 1 high and about 1 wide, forking low under an open dome. `bloom`: a jacaranda in violet
+ *  over its fallen petals; else the green of a paperbark or lilly pilly, its trunk pale. */
+function spreading(seed: number, bloom: boolean): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed);
-  const bark: RGB = [0.9, 0.75, 0.8];
+  const bark: RGB = bloom ? [0.9, 0.75, 0.8] : [2.3, 2.0, 1.75];
+  const tint = bloom ? [1.35, 0.55, 5.2] : [0.5, 0.66, 0.34];
   const fork = 0.24 + r() * 0.08, top = V((r() - 0.5) * 0.06, fork, (r() - 0.5) * 0.06);
   barkTube(b, [V(0, -0.04, 0), V(top.x * 0.3, fork * 0.5, top.z * 0.3), top], [0.04, 0.028, 0.022], 7, REGIONS.barkDark, bark, 0.4);
   const clumps: THREE.Vector3[] = [];
@@ -44,15 +46,11 @@ function jacaranda(seed: number): THREE.BufferGeometry {
       const ao = 0.6 + 0.55 * Math.min(1, Math.max(0, (p.y - 0.35) / 0.55));
       const before = b.col.length;
       spray(b, p.addScaledVector(d, -0.04), d, 0.085 + r() * 0.03, 0.042, (r() - 0.5) * 2.5, 0.08, SPRIG, n, ao, ao, 1, 0.3);
-      for (let i = before; i < b.col.length; i += 3) {
-        b.col[i] *= 1.35;
-        b.col[i + 1] *= 0.55;
-        b.col[i + 2] *= 5.2;
-      }
+      for (let i = before; i < b.col.length; i++) b.col[i] *= tint[i % 3];
     }
   }
   // the carpet of fallen flowers
-  for (let q = 0; q < 70; q++) {
+  for (let q = 0; q < (bloom ? 70 : 0); q++) {
     const a = r() * 6.283, s = Math.sqrt(r()) * 0.5, p = V(Math.cos(a) * s, 0.004 + r() * 0.004, Math.sin(a) * s);
     const d = V(Math.cos(r() * 6.283), 0, Math.sin(r() * 6.283)).normalize();
     const before = b.col.length;
@@ -164,7 +162,9 @@ export function sydneyStreet(
   const shrubMat = preserveCoverage(patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), { key: 'shrub', wind: true }));
   shrubMat.alphaToCoverage = true;
   const kinds = {
-    jacaranda: { geo: jacaranda(3), mat: leafMat as THREE.Material, far: 550, shadow: true },
+    jacaranda: { geo: spreading(3, true), mat: leafMat as THREE.Material, far: 550, shadow: true },
+    canopy: { geo: spreading(8, false), mat: leafMat as THREE.Material, far: 450, shadow: true },
+    wall: { geo: new THREE.BoxGeometry(0.42, 1, 1) as THREE.BufferGeometry, mat: patchMaterial(new THREE.MeshLambertMaterial({ flatShading: true }), { key: 'sydwall' }) as THREE.Material, far: 260, shadow: true },
     shrub: { geo: leafShrubGeometry(9), mat: shrubMat as THREE.Material, far: 280, shadow: true },
     bloom: { geo: blossom(), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'blossom', wind: true }) as THREE.Material, far: 220, shadow: false },
     tussock: { geo: clumpGeometry(22), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'tussock' }) as THREE.Material, far: 200, shadow: false },
@@ -205,12 +205,12 @@ export function sydneyStreet(
     if (s >= HEATH[0] && s < HEATH[1]) {
       for (const side of [-1, 1]) {
         // clumps with turf between: a slow wave along the headland decides where
-        for (let n = 0; n < 3; n++) {
+        for (let n = 0; n < 5; n++) {
           const d = halfWidth + 1.6 + r() ** 1.5 * 34, [x, z] = at(d, side);
           const clump = Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) + Math.cos(z * 0.09 - x * 0.04);
-          if (clump < 0.15 || coverAt(x, z) === 2) continue;
+          if (clump < -0.25 || coverAt(x, z) === 2) continue;
           if (r() < 0.55) {
-            const size = 0.5 + r() * r() * 1.5;
+            const size = 0.7 + r() * r() * 2.1;
             if (free(x, z, size * 0.6)) shrub(x, z, size, r() < 0.45 ? 0 : 1 + Math.floor(r() * 3), r() < 0.18 ? (r() < 0.6 ? 2 : 4) : -1, r() * 6.28);
           }
           for (let t = 0; t < 5; t++) {
@@ -223,17 +223,48 @@ export function sydneyStreet(
         }
       }
     }
+    // sandstone walls of random blocks along the headland, in stretches
+    if (s >= HEATH[0] && s < HEATH[1] && Math.sin(s * 0.021) > 0.1) {
+      for (const side of [-1, 1]) {
+        const [x, z] = at(halfWidth + 2.2, side, 0), y = groundAt(x, z);
+        if (!Number.isFinite(y) || y < 1.5 || !free(x, z, 0.3)) continue;
+        const v = 0.8 + r() * 0.35;
+        put('wall', x, y + 0.2, z, 1, 0.9, -h, rgb(0.5 * v, 0.33 * v, 0.15 * v));
+        // scaled along the road: one block per step
+        const item = buckets.get(`${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`)!.items.wall!.at(-1)!;
+        item.m.scale(V(1, 1, STEP * 1.01));
+        put('wall', x, y + 0.7, z, 1.2, 0.14, -h, rgb(0.62 * v, 0.46 * v, 0.25 * v));
+        buckets.get(`${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`)!.items.wall!.at(-1)!.m.scale(V(1, 1, STEP * 0.84));
+      }
+    }
+    // shade trees close to the road, everywhere there is room: their crowns reach over the lane
+    if (k % 7 === 3) {
+      const side = ((k - 3) / 7) % 2 ? 1 : -1;
+      const [x, z] = at(halfWidth + 2.8 + r() * 2.5, side, 0), y = groundAt(x, z);
+      if (Number.isFinite(y) && y >= 1.5 && free(x, z, 0.8) && r() < 0.8) {
+        const height = 7 + r() * 4;
+        put('canopy', x, y - 0.1, z, height * (1.05 + r() * 0.3), height, r() * 6.28);
+      }
+    }
+    // banksia and westringia hedges in runs; gardens with flowers where there are houses
+    for (const side of [-1, 1]) {
+      const run = Math.sin(s * 0.047 + side * 2.1) + Math.sin(s * 0.0131 - side);
+      if (run > -0.3) {
+        const [x, z] = at(halfWidth + 2.3 + (street ? 0.3 : 1.2) + Math.sin(s * 0.09) * 0.5, side, 0);
+        const size = 0.75 + 0.3 * r() + (run > 0.9 ? 0.35 : 0);
+        if (free(x, z, size * 0.5)) shrub(x, z, size, run > 0.6 ? 0 : 1 + (Math.floor(s / 40) % 3), r() < 0.22 ? Math.floor(s / 90) % BLOOMS.length : -1, r() * 6.28);
+      }
+      // beds further out: the lawns are planted, not bare
+      for (let n = 0; n < 2; n++) {
+        const [x, z] = at(halfWidth + 4 + r() * 16, side);
+        if (Math.sin(x * 0.13 + Math.sin(z * 0.09) * 2) + Math.cos(z * 0.11 - x * 0.05) < 0.45) continue;
+        const size = 0.6 + r() * r() * 1.6;
+        if (free(x, z, size * 0.6)) shrub(x, z, size, Math.floor(r() * 4), r() < 0.35 ? Math.floor(r() * BLOOMS.length) : -1, r() * 6.28);
+      }
+    }
     if (!street) {
       lastPole = null;
       continue;
-    }
-    for (const side of [-1, 1]) {
-      // front gardens: hedges and flowering shrubs between the nature strip and the houses
-      if (r() < 0.55) {
-        const [x, z] = at(halfWidth + 2.6 + r() * r() * 7, side);
-        const size = 0.55 + r() * 0.85;
-        if (free(x, z, size * 0.55)) shrub(x, z, size, 1 + Math.floor(r() * 3), r() < 0.6 ? Math.floor(r() * BLOOMS.length) : -1, r() * 6.28);
-      }
     }
     // jacarandas on the nature strips, alternating sides
     if (k % 9 === 0) {
@@ -279,7 +310,7 @@ export function sydneyStreet(
       mesh.computeBoundingSphere();
       mesh.castShadow = kind.shadow;
       mesh.receiveShadow = true;
-      if (name === 'jacaranda') mesh.customDepthMaterial = leafShadow;
+      if (name === 'jacaranda' || name === 'canopy') mesh.customDepthMaterial = leafShadow;
       // a LOD per kind and bucket: each kind leaves the scene at its own distance
       const lod = new THREE.LOD();
       lod.position.set(bk.x, 0, bk.z);

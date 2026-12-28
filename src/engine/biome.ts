@@ -99,6 +99,8 @@ export interface Biome {
   coastLawn?: boolean;
   /** Norfolk pines, gums and figs built twig by twig near the camera (sydneyHero.ts). */
   sydneyHero?: boolean;
+  /** A route's own light per time of day, over rideLight (atmosphere.ts). */
+  lightTweaks?: Record<string, Record<string, number | number[]>>;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */
   heroGround?: boolean;
   /** Day of the year the foliage shows, instead of today's. */

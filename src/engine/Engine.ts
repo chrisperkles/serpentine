@@ -331,6 +331,7 @@ export class Engine {
     // a route's own sun for a preset (Rio at midday in December: nearly overhead, from the north)
     const own = this.biome?.sunTimes?.[t.id];
     if (own) t = { ...t, sunElevation: own[0], sunAzimuth: own[1] };
+    t = { ...t, ...(this.biome?.lightTweaks?.[t.id] as Partial<typeof t> | undefined) };
     applyTime(t);
     this.updateEnvironment();
     // valley-fog inversions sit a fixed height above the valley floor of the route

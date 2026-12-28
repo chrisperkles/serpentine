@@ -125,14 +125,14 @@ def noise(sy, sx):
 
 def bark():
     rgb = np.empty((N, N, 3), np.float32)
-    rgb[:] = (212, 208, 196)
+    rgb[:] = (216, 208, 192)
     # shed bark leaves patches: blue-grey, then fresh salmon-tan, then old ochre, taller than wide
-    for col, sy, sx, cut in (((150, 156, 156), 26, 12, 0.35), ((206, 164, 128), 40, 15, 0.9), ((168, 140, 104), 18, 9, 1.3), ((236, 234, 224), 14, 8, 1.0)):
-        m = np.clip((noise(sy, sx) - cut) * 6, 0, 1)[..., None]
+    for col, sy, sx, cut in (((176, 172, 162), 26, 12, 0.35), ((208, 180, 156), 40, 15, 0.9), ((180, 164, 138), 18, 9, 1.3), ((232, 226, 212), 14, 8, 1.0)):
+        m = np.clip((noise(sy, sx) - cut) * 3, 0, 1)[..., None]
         rgb = rgb * (1 - m) + np.array(col, np.float32) * m
     # dimples of a spotted gum
     m = np.clip((noise(4, 4) - 2.1) * 4, 0, 1)[..., None]
-    rgb = rgb * (1 - 0.45 * m)
+    rgb = rgb * (1 - 0.22 * m)
     rgb *= (1 + 0.05 * noise(1.5, 1.5) + 0.04 * noise(12, 2))[..., None]
     im = Image.fromarray(rgb.clip(0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im)

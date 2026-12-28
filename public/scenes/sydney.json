@@ -1,4 +1,4 @@
 {
-  "showpiece": {"film": true, "atlas": "/textures/foliage-sydney.png", "sydneyHero": true, "coastLawn": true, "filmMist": 0.25, "filmClouds": 0.82},
+  "showpiece": {"film": true, "day": 320, "lightTweaks": {"golden": {"sunElevation": 9.5, "sun": [1, 0.56, 0.27], "sunIntensity": 4.7, "horizon": [1, 0.6, 0.34], "zenith": [0.07, 0.18, 0.4], "ambientSky": [0.58, 0.62, 0.84], "ambientGround": [0.6, 0.42, 0.26], "haze": 0.00014}}, "atlas": "/textures/foliage-sydney.png", "sydneyHero": true, "coastLawn": true, "filmMist": 0.25, "filmClouds": 0.82},
   "biome": "sydney"
 }

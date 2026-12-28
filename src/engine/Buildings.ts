@@ -4,6 +4,7 @@
 // geranium boxes on the gable front. Windows, shutters, planks and roof tiles are drawn in
 // the shader from a per-vertex surface id.
 
+import { BLANK, sydneyFront } from './sydneyFacade.ts';
 import * as THREE from 'three';
 import type { Building, OsmWorld } from '../geo/osm.ts';
 import type { RouteIndex } from '../geo/route.ts';
@@ -1661,9 +1662,26 @@ function addSydneyBuilding(bld: Building, b: Builder, heightAt: (x: number, z: n
   }
   // shops get awnings and glass in the ground floor (the 15.3 surface), and only where the block is on a street
   const wallSurf = surf === SYD_RENDER && shopKind ? SYD_RENDER + 0.3 : surf;
+  // showpiece: walls that face the ridden street get real windows, balconies and garden walls (sydneyFacade.ts)
+  const fronts = new Set<number>();
+  if (sydneyKit && sydneyStreet) {
+    let turn = 0;
+    for (let i = 0; i < local.length; i++) turn += local[i].x * local[(i + 1) % local.length].y - local[(i + 1) % local.length].x * local[i].y;
+    for (let i = 0; i < local.length; i++) {
+      const p = local[i], q = local[(i + 1) % local.length];
+      const len = p.distanceTo(q);
+      if (len < 3.2) continue;
+      const n = new THREE.Vector2(q.y - p.y, p.x - q.x).multiplyScalar(Math.sign(turn) / len);
+      const mx = (p.x + q.x) / 2 + ox, mz = (p.y + q.y) / 2 + oz;
+      const here = sydneyStreet.nearest(mx, mz, 45), out = sydneyStreet.nearest(mx + n.x * 3, mz + n.y * 3, 48);
+      if (here.index < 0 || out.index < 0 || out.dist > here.dist - 1.2) continue;
+      fronts.add(i);
+      sydneyFront(b, { a: p, b: q, n, ground: gmax, wallTop, pick: rnd(seed + 80), shop: shopKind, room: here.dist - 4.2, wallCol: wall });
+    }
+  }
   for (let i = 0; i < local.length; i++) {
     const p = local[i], q = local[(i + 1) % local.length];
-    b.quad(new THREE.Vector3(p.x, base, p.y), new THREE.Vector3(q.x, base, q.y), new THREE.Vector3(q.x, wallTop, q.y), new THREE.Vector3(p.x, wallTop, p.y), wall, wallSurf, centre);
+    b.quad(new THREE.Vector3(p.x, base, p.y), new THREE.Vector3(q.x, base, q.y), new THREE.Vector3(q.x, wallTop, q.y), new THREE.Vector3(p.x, wallTop, p.y), wall, fronts.has(i) ? surf + BLANK : wallSurf, centre);
   }
 
   // oriented bounding rectangle along the longest edge
@@ -1683,12 +1701,14 @@ function addSydneyBuilding(bld: Building, b: Builder, heightAt: (x: number, z: n
   const roofCentre = new THREE.Vector3(centre.x, wallTop - 50, centre.z);
   const tile = parseColour(bld.roofColour, pick(SYD_ROOFS, 7));
   const lowHip = !house && rnd(seed + 8) < 0.3 && !shopKind;
-  if ((house || instit) && rectish) {
+  // showpiece: the walk-ups wear tiled hip roofs with eaves too, not a bare parapet
+  const roofed = sydneyKit && flats && levels <= 4;
+  if ((house || instit || roofed) && rectish) {
     const P = (u: number, v: number, y: number) => new THREE.Vector3(dir.x * u + perp.x * v, y, dir.y * u + perp.y * v);
     const half = (v1 - v0) / 2, vm = (v0 + v1) / 2;
-    const pitch = THREE.MathUtils.degToRad(house ? 24 + rnd(seed + 11) * 8 : 18);
+    const pitch = THREE.MathUtils.degToRad(house ? 24 + rnd(seed + 11) * 8 : roofed ? 22 : 18);
     const rise = Math.min(half * Math.tan(pitch), 4.8);
-    const ov = 0.55;
+    const ov = sydneyKit ? 0.85 : 0.55;
     const eave = wallTop - ov * (rise / half);
     const ridgeY = wallTop + rise;
     // Californian bungalows are gabled to the street, Federation houses hipped; long thin terraces are gabled
@@ -1712,8 +1732,8 @@ function addSydneyBuilding(bld: Building, b: Builder, heightAt: (x: number, z: n
     return;
   }
   // odd footprints: a hip over the whole outline when it will fold, otherwise flat
-  if (house || lowHip) {
-    if (hipRoof(b, local, wallTop, THREE.MathUtils.degToRad(house ? 22 : 12), house ? tile : pick(SYD_FLAT_ROOFS, 9), roofCentre)) return;
+  if (house || lowHip || roofed) {
+    if (hipRoof(b, local, wallTop, THREE.MathUtils.degToRad(house || roofed ? 22 : 12), house || roofed ? tile : pick(SYD_FLAT_ROOFS, 9), roofCentre)) return;
   }
   // flat roof with a parapet (flats, shops, schools)
   const par = 0.55;
@@ -1773,7 +1793,9 @@ const SYDNEY_GLSL = /* glsl */ `
     // plinth and soot under the eaves
     base *= 1.0 - 0.18 * (1.0 - step(0.45, hy)) - 0.16 * smoothstep(0.7, 0.0, total - hy) * step(hy, total + 0.1);
     vec3 col = base;
-    float k = fine * inWall;
+    // showpiece walls behind their own windows (sydneyFacade.ts) stay blank; its panes mirror the sky
+    float blank = step(abs(fract(vSurf) - 0.4), 0.05) + step(abs(vSurf - 13.8), 0.05);
+    float k = fine * inWall * (1.0 - min(1.0, blank));
     if (sid == 14) {
       // cottage: pairs of tall double-hung windows in white frames, a timber front door in one bay
       float ww = 0.17;
@@ -1820,7 +1842,7 @@ const SYDNEY_GLSL = /* glsl */ `
       // houses and offices without shops: ordinary windows at street level too
       float ordW = (1.0 - shop) * inX * step(0.5, hy) * step(hy, fh * 0.85) * step(0.28, fy) * step(fy, 0.8);
       gcol = mix(gcol, pane, ordW);
-      col = mix(col, gcol, gF * fine * inWall);
+      col = mix(col, gcol, gF * fine * inWall * (1.0 - min(1.0, blank)));
     } else {
       // 1960s walk-up flats: a window pair and a recessed balcony in every bay, a slab line at every floor
       float inWin = step(0.1, fx) * step(fx, 0.42);
@@ -1837,7 +1859,8 @@ const SYDNEY_GLSL = /* glsl */ `
       float gdoor = step(0.8, fHash(vec2(seg, bid * 7.0))) * step(hy, fh * 0.8) * step(0.0, hy) * step(0.3, fx) * step(fx, 0.7);
       col = mix(col, vec3(0.08, 0.07, 0.06), gdoor * k * (1.0 - step(fh, hy)));
     }
-    col = mix(col, base * 0.82 + sky * 0.03, (1.0 - fine) * wallF * 0.9);
+    col = mix(col, base * 0.82 + sky * 0.03, (1.0 - fine) * wallF * 0.9 * (1.0 - min(1.0, blank)));
+    if (abs(vSurf - 13.8) < 0.05) col = mix(vec3(0.05, 0.075, 0.1), sky, 0.3 + 0.6 * fres);
     diffuseColor.rgb = mix(diffuseColor.rgb, col, wallF);
 `;
 
@@ -2459,6 +2482,7 @@ const ringPts = (r: Float32Array) => {
 
 /** The route being built around (Sydney only): houses turn their verandahs to the street it runs along. */
 let sydneyStreet: RouteIndex | null = null;
+let sydneyKit = false;
 /** The park drive being built around (Central Park only): low buildings near it are park buildings, not avenue blocks. */
 /** The showpiece: small utility buildings are timber sheds with a pitched roof, not bare boxes. */
 let timberService = false;
@@ -2486,6 +2510,7 @@ export class Buildings extends WorldGroup {
     const groups = new Map<string, { builder: Builder; ox: number; oz: number }>();
     const style = STYLES[biome.buildings] ?? STYLES.flachgau;
     sydneyStreet = style.sydney ? index : null;
+    sydneyKit = !!biome.sydneyHero;
     setRioStreet(style.rio ? index : null, style.rio ? osm : undefined);
     if (style.london) setLondonRoute(index);
     timberService = !!biome.heroTrees && biome.buildings === 'flachgau';
