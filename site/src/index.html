@@ -3,68 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Serpentine: ride real roads at home</title>
-<meta name="description" content="Free, open-source indoor cycling for the Mac. Ride 17 real roads in 3D on your smart trainer, with their real gradients.">
-<meta property="og:title" content="Serpentine: ride real roads at home">
-<meta property="og:description" content="Free, open-source indoor cycling. 17 real roads in 3D on your smart trainer, with their real gradients.">
-<meta property="og:image" content="{{url}}/clips/banff.jpg">
-<meta property="og:url" content="{{url}}/">
-<meta property="og:type" content="website">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="{{url}}/">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/barlow-condensed-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<title>Serpentine: the free, open-source Zwift alternative</title>
+<meta name="description" content="Free indoor cycling for the Mac, made by its community. Ride {{count}} real roads in 3D on your smart trainer. Open source, no account, no subscription.">
+{{head}}
+<link rel="preload" href="/hero.jpg" as="image" fetchpriority="high">
+<script type="application/ld+json">{{jsonld}}</script>
 </head>
 <body>
-
+<a class="skip" href="#main">Skip to content</a>
 <header class="hero">
-  <video id="hero-clip" class="fill" src="clips/banff.webm" poster="clips/banff.jpg" muted loop playsinline preload="metadata" aria-label="A rider on the lake road at Lake Minnewanka near Banff, as it looks in Serpentine"></video>
+  <video id="hero-clip" class="fill" poster="/hero.jpg" muted loop playsinline preload="metadata" aria-label="A rider on {{sceneCount}} of the roads in Serpentine, one after the other">
+    <source src="/hero-av1.mp4" type="video/mp4; codecs=&quot;av01.0.05M.08&quot;">
+    <source src="/hero.mp4" type="video/mp4">
+  </video>
   <nav class="wrap" aria-label="Main">
-    <a class="brand" href="#top">Serpentine</a>
-    <a href="#routes">Routes</a>
+    <a class="brand" href="/">Serpentine</a>
+    <a href="#roads">Roads</a>
     <a href="#riding">Riding</a>
-    <a href="#trainers">Trainers</a>
+    <a href="#community">Community</a>
+    <a href="#faq">Questions</a>
     <a href="https://github.com/chrisperkles/serpentine">GitHub</a>
   </nav>
   <div class="wrap pitch" id="top">
-    <h1>Ride real roads at&nbsp;home</h1>
-    <p>Serpentine puts 17 real roads on your smart trainer. When the road gets steeper, pedalling gets harder. Free and open source, no account.</p>
+    <h1>The free Zwift alternative</h1>
+    <p>Serpentine puts {{count}} real roads on your smart trainer, in 3D and with their real gradients. It's an open-source community project: no account, no subscription.</p>
     <div class="actions">
       <a class="btn mac" href="/download" data-event="Download" data-from="top">Download for Mac</a>
       <a class="btn other" href="#devices">On iPhone, iPad or Windows?</a>
     </div>
-    <p class="fine">For Macs with Apple silicon, macOS 12 or newer. You need a smart trainer with Bluetooth.</p>
+    <p class="fine">For Macs with Apple silicon, macOS 12 or newer. Best with a Bluetooth smart trainer.</p>
   </div>
   <div class="wrap caption">
-    <span>In the app: Lake Minnewanka, Banff</span>
+    <span>In the app: <span id="hero-place" data-scenes="{{scenes}}">{{firstPlace}}</span></span>
     <button id="hero-pause" type="button">Pause video</button>
   </div>
 </header>
 
-<main>
-<section id="routes" class="routes">
+<main id="main">
+<section id="roads" class="routes">
   <div class="wrap">
-    <h2>17 roads, each with its real gradient</h2>
+    <h2>{{count}} real roads, from Alpe d'Huez to Central Park</h2>
     <p class="lead">Roads and heights come from open map and elevation data. Pick one and look at what's waiting for you.</p>
     <div class="stage">
       <figure>
-        <video id="clip" muted loop playsinline preload="none" poster="clips/alpe-dhuez.jpg"></video>
+        <video id="clip" muted loop playsinline preload="none" poster="/clips/{{firstId}}.jpg" aria-label="A short ride on {{firstName}}, as it looks in Serpentine"></video>
         <figcaption>
           <div>
-            <h3 id="route-name">Alpe d'Huez</h3>
-            <p id="route-region">Isère, FR</p>
+            <h3 id="route-name">{{firstName}}</h3>
+            <p><span id="route-region">{{firstRegion}}</span></p>
           </div>
           <dl>
-            <div><dd id="route-km">14.7 km</dd><dt>long</dt></div>
-            <div><dd id="route-gain">1,135 m</dd><dt>climbing</dt></div>
-            <div><dd id="route-top">1,823 m</dd><dt>highest point</dt></div>
+            <div><dd id="route-km">{{firstKm}}</dd><dt>long</dt></div>
+            <div><dd id="route-gain">{{firstGain}}</dd><dt>climbing</dt></div>
+            <div><dd id="route-top">{{firstTop}}</dd><dt>highest point</dt></div>
           </dl>
         </figcaption>
-        <svg id="profile" role="img" aria-label="Elevation profile" preserveAspectRatio="none"></svg>
-        <p class="key" aria-hidden="true"><span><i class="g0"></i>up to 3 %</span> <span><i class="g1"></i>3 to 6 %</span> <span><i class="g2"></i>6 to 9 %</span> <span><i class="g3"></i>9 to 12 %</span> <span><i class="g4"></i>over 12 %</span> <span><i class="down"></i>downhill</span></p>
+        <svg id="profile" class="profile" viewBox="0 0 1000 100" role="img" aria-label="Elevation profile of {{firstName}}" preserveAspectRatio="none">{{firstProfile}}</svg>
+        {{key}}
+        <p class="more"><a id="route-more" href="/roads/{{firstId}}">More about {{firstName}}</a></p>
       </figure>
-      <div id="list" class="list"></div>
+      <div id="list" class="list">
+{{list}}
+      </div>
     </div>
   </div>
 </section>
@@ -98,6 +98,24 @@
   </div>
 </section>
 
+<section id="community" class="community">
+  <div class="wrap">
+    <div class="two">
+      <div>
+        <h2>Made by riders, open to everyone</h2>
+        <p class="lead">Serpentine began as one rider's home-made app in Salzburg. Today all of it is open source, and everybody who rides it can make it better.</p>
+        <p class="actions"><a class="btn line" href="https://github.com/chrisperkles/serpentine/blob/main/CONTRIBUTING.md" data-event="Contribute">Join in on GitHub</a></p>
+      </div>
+      <img src="/clips/gaisberg.jpg" width="960" height="540" loading="lazy" alt="A rider on the Gaisberg road above Salzburg, as it looks in Serpentine">
+    </div>
+    <ul class="ways">
+      <li><h3><a href="https://github.com/chrisperkles/serpentine/blob/main/docs/adding-a-route.md" data-event="Route guide">Add your road</a></h3><p>Know a climb that belongs in here? The guide goes from picking the road to sending it in, with or without a coding agent.</p></li>
+      <li><h3><a href="https://github.com/chrisperkles/serpentine/issues">Test your trainer</a></h3><p>Tell us which model you ride and what worked. We can only try the trainers we own.</p></li>
+      <li><h3><a href="https://github.com/chrisperkles/serpentine/issues">Say what's missing</a></h3><p>Report a problem or suggest an idea. A road, a GPX file or a map link is a good start.</p></li>
+    </ul>
+  </div>
+</section>
+
 <section id="devices" class="devices">
   <div class="wrap two">
     <div>
@@ -118,29 +136,23 @@
       </div>
       <div class="trap" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <p id="notify-status" role="status"></p>
-      <p class="fine">Used for this one email and nothing else. <a href="privacy">Privacy</a></p>
+      <p class="fine">Used for this one email and nothing else. <a href="/privacy">Privacy</a></p>
     </form>
   </div>
 </section>
 
-<section class="roads">
-  <div class="wrap two">
-    <div>
-      <h2>Bring your own road to everyone</h2>
-      <p>Know a climb that belongs in here? Anyone can add one, with or without a coding agent. The guide goes from picking the road to sending it in.</p>
-      <p class="actions"><a class="btn line" href="https://github.com/chrisperkles/serpentine/blob/main/docs/adding-a-route.md" data-event="Route guide">How to add a route</a></p>
+<section id="faq" class="faq">
+  <div class="wrap">
+    <h2>Questions and answers</h2>
+    <div class="answers">
+{{faq}}
     </div>
-    <img src="clips/sa-calobra.jpg" width="960" height="540" loading="lazy" alt="A rider on a bend of the Sa Calobra climb on Mallorca, as it looks in Serpentine">
   </div>
 </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <p class="links"><a class="brand" href="#top">Serpentine</a> <a href="/download" data-event="Download" data-from="bottom">Download for Mac</a> <a href="https://github.com/chrisperkles/serpentine">Source code</a> <a href="https://github.com/chrisperkles/serpentine/issues">Report a problem</a> <a href="privacy">Imprint and privacy</a></p>
-    <p class="fine">All pictures show the app. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Aerial photos © basemap.at, PNOA © Instituto Geográfico Nacional (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and Esri, Maxar, Earthstar Geographics. Serpentine isn't connected to Zwift, Wahoo, Tacx, Elite, Saris or Strava.</p>
-  </div>
-</footer>
-<script src="main.js"></script>
+{{footer}}
+<script src="/count.js"></script>
+<script src="/main.js"></script>
 </body>
 </html>

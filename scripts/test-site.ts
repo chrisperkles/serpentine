@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 // @ts-expect-error plain JavaScript, as Vercel runs it
 import { dmgUrl } from '../site/api/download.js';
 // @ts-expect-error plain JavaScript, as Vercel runs it
@@ -31,6 +32,16 @@ import { POST, signups } from '../site/api/notify.js';
   assert.equal((await send(`{"email":"${'a'.repeat(3000)}"}`)).status, 400);
   // a filled trap field: a friendly answer, and it never reaches the storage (which would fail here)
   assert.equal((await send('{"email":"rider@example.com","devices":["ios"],"website":"x"}')).status, 200);
+}
+
+// 4. the opening film only uses clips that exist (each is 8 s long)
+{
+  const root = new URL('..', import.meta.url);
+  const json = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
+  const clip = (id: string) => existsSync(new URL(`public/previews/road/${id}.webm`, root));
+  for (const s of json('site/scenes.json')) assert.ok(clip(s.road) && s.place && s.at + s.for <= 8, `scene ${s.road}`);
+  // links in the answers are complete addresses or start at the root: the texts are also shown away from the site
+  for (const f of json('site/faq.json')) for (const [, link] of f.a.matchAll(/\]\(([^)]*)\)/g)) assert.match(link, /^(https:\/\/|\/)/, f.q);
 }
 
 console.log('site: ok');

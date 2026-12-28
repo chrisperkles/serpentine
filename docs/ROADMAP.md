@@ -50,16 +50,16 @@ people can just install:
 
 ## 4. Website: rideserpentine.com
 
-Few people see Serpentine: 65 visitors on GitHub in the two weeks before 2026-12-28. The page is built
-([site/README.md](../site/README.md)) and not online yet.
+Few people see Serpentine: 65 visitors on GitHub in the two weeks before 2026-12-28. Since that day the page is online at
+[rideserpentine.com](https://rideserpentine.com) ([site/README.md](../site/README.md)), as "the free Zwift alternative".
 
-- **Go live.** The domain is bought (INWX) and the Vercel project exists. Left: the DNS records,
-  the storage for sign-ups and Web Analytics. Then test one real sign-up.
+- **Be found.** Every road has its own page, and there is a FAQ. Next: tell Google Search Console about the sitemap, and
+  get listed where people look for Zwift alternatives.
 - **Daily count.** Downloads, updates and how much the app is used, on the
   [`stats` branch](https://github.com/chrisperkles/serpentine/tree/stats). It starts by itself on `main`; visitor
   numbers need a `TRAFFIC_TOKEN` (see `.github/workflows/stats.yml`).
-- **Better pictures.** The clips are 960 × 540 and look soft on a big screen. Record the opening clip again at
-  1920 × 1080.
+- **Better pictures.** The clips are 960 × 540 and look soft on a big screen. Record them again at 1920 × 1080,
+  then cut the opening film anew (`site/hero.mjs`).
 
 ## 5. Routes from riders
 

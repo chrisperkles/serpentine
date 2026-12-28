@@ -1,13 +1,20 @@
-# The landing page
+# rideserpentine.com
 
 Plain HTML, CSS and a little JavaScript, built with `node build.mjs`. The clips and elevation come from `public/`, so a
-new route in the app appears here by itself. It is separate from the app and has its own `package.json`.
+new road in the app appears here by itself, with its own page, once it has a clip in `public/previews/road/`. It is separate from the app and has its own
+`package.json`.
 
 | What | Where |
 | --- | --- |
-| Text and layout | `src/index.html`, `src/style.css`, `src/main.js` |
+| Start page | `src/index.html`, `src/style.css`, `src/main.js` |
+| The page of each road | `src/road.html`, filled from `public/routes` |
+| Questions and answers | `faq.json`; the only markup is `[text](address)` |
+| Opening film | `scenes.json` says which moments, `node hero.mjs` cuts them (needs ffmpeg), commit the result |
+| For search engines and agents: structured data, `sitemap.xml`, `robots.txt`, `llms.txt`, a Markdown copy of every page | written by `build.mjs` from the same data |
+| Picture for shared links | `src/share.jpg`, 1200 × 630 |
 | Imprint and privacy | `src/privacy.html`; name, address and email in `site.json` |
 | Domain | `url` in `site.json` |
+| Visits and clicks | `src/count.js` |
 | `/download`, straight to the newest `.dmg` | `api/download.js` |
 | Sign-ups for iPhone, iPad and Windows | `api/notify.js` |
 
@@ -17,14 +24,20 @@ cd site && npm ci && node build.mjs
 
 `npx vercel dev` then shows it with `/download` and the form. Tests: `node scripts/test-site.ts` in the project root.
 
-## Putting it online (once)
+## What to keep true
+
+- The page compares Serpentine with Zwift by name. That is fine as long as it's fair and correct, says that the two aren't
+  connected (the footer does), and never uses Zwift's logo or pictures.
+- Only claim what the app does today. Something new in the app belongs in `faq.json` and in `FACTS` in `build.mjs`.
+
+## How it is set up
 
 1. Check `owner` in `site.json`, the imprint. A production build stops if something is missing there: people need an
    address to have their email deleted.
 2. **Vercel:** the project `serpentine` is linked to this repository, with **Root Directory** `site`. Everything else is in
    `vercel.json`.
-3. **Storage:** create a **private** Blob store in Frankfurt and connect it to the project. Sign-ups are kept there.
-4. **Analytics:** switch on Web Analytics. It counts visits, where they came from, and clicks on Download, without
+3. **Storage:** the private Blob store `serpentine-signups` in Frankfurt is connected to the project. Sign-ups are kept there.
+4. **Analytics:** Web Analytics is on. It counts visits, where they came from, and clicks on Download, without
    cookies.
 5. **Domain:** `rideserpentine.com` is registered at INWX and stays there, name servers included. It is added to the
    Vercel project, `www` redirects to it. The DNS records at INWX, in place of the parking ones INWX sets itself:

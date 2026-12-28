@@ -1,0 +1,46 @@
+[
+  {
+    "q": "Is Serpentine really free?",
+    "a": "Yes. There is no subscription, no account, no advertising and no paid version. The code is open source under the [MIT licence](https://github.com/chrisperkles/serpentine/blob/main/LICENSE), so it stays free for everyone."
+  },
+  {
+    "q": "How is it different from Zwift?",
+    "a": "Zwift is a big commercial platform with its own worlds, a crowd of riders online and a monthly subscription. Serpentine is a small, free community project: real roads built from map and elevation data, rides with friends you invite, and your ride files on your own computer. If you want strangers to race at any hour, Zwift is the better choice."
+  },
+  {
+    "q": "Which trainers work with it?",
+    "a": "Smart trainers with Bluetooth FTMS, the standard most trainers since about 2020 speak: Wahoo, Tacx, Elite, Saris, Zwift Hub and others. Older Tacx models work through FE-C over Bluetooth. ANT+ is not supported. Before you connect, quit any other training app, because a trainer listens to one app at a time."
+  },
+  {
+    "q": "Can I ride without a smart trainer?",
+    "a": "Yes. With a Bluetooth power meter you ride with your real watts, only the resistance doesn't change with the road. With neither, a keyboard simulator lets you look around every route."
+  },
+  {
+    "q": "Does it run on Windows, iPhone, iPad, Android or Apple TV?",
+    "a": "The app is for Macs with Apple silicon and macOS 12 or newer. On Windows and Linux it runs [from the source code](https://github.com/chrisperkles/serpentine/blob/main/CONTRIBUTING.md#set-up) in Chrome or Edge. Apps for iPhone, iPad and Windows are next on the [roadmap](https://github.com/chrisperkles/serpentine/blob/main/docs/ROADMAP.md), and you can [leave your email](/#devices) to hear when they are ready. There is nothing for Android or Apple TV."
+  },
+  {
+    "q": "Can I ride my own local road?",
+    "a": "Yes. Drop in a GPX file from Komoot, Strava or Garmin, or draw a route on the map. Serpentine fetches the terrain, forests and buildings around it, and you ride it straight away."
+  },
+  {
+    "q": "Can I ride with friends?",
+    "a": "Yes, up to 16 of you, each on their own trainer. Start a group ride or a race, send the invite link, and everyone sets off on the same countdown. In a group ride you can keep everyone together, however strong each rider is."
+  },
+  {
+    "q": "Does it have structured workouts and virtual shifting?",
+    "a": "Yes. There are 20 workouts with ERG mode, a ramp test for your FTP, four plans over several weeks and a workout builder, and you can import and export Zwift .zwo files. For shifting you get 24 virtual gears or the gears of your real bike, also from a Zwift Ride. A Zwift Ride with firmware 1.3 or newer has to be connected in the Zwift app once a day before other apps can use it."
+  },
+  {
+    "q": "Does it work with Strava?",
+    "a": "Every ride is saved as a FIT file that you can upload to Strava. If you set up your own Strava API access, Serpentine also shows the Strava segments along the built-in roads, with your best time to chase."
+  },
+  {
+    "q": "How real are the roads?",
+    "a": "The course and the gradients come from map and elevation data, the ground from aerial photos, and forests, lakes and houses from OpenStreetMap. It is a 3D world made from that data, not a video of the road, so details such as a single house can look different from reality."
+  },
+  {
+    "q": "Who makes Serpentine, and can I help?",
+    "a": "Christoph Perkles from Salzburg started it and looks after it, and anyone can join in. You can [add a road](https://github.com/chrisperkles/serpentine/blob/main/docs/adding-a-route.md), test your trainer, [report a problem](https://github.com/chrisperkles/serpentine/issues) or write code. Working with an AI agent is welcome too."
+  }
+]

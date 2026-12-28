@@ -1,6 +1,8 @@
 # Serpentine
 
-Personal indoor cycling app. Ride real roads in 3D on a smart trainer: real elevation, aerial photos, forests and villages from OpenStreetMap, structured workouts with ERG, Strava-ready `.fit` export. A Mac app, or locally in Chrome. No subscription.
+**[rideserpentine.com](https://rideserpentine.com)** · The free, open-source Zwift alternative, made by its community.
+
+Ride real roads in 3D on a smart trainer: real elevation, aerial photos, forests and villages from OpenStreetMap, structured workouts with ERG, Strava-ready `.fit` export. A Mac app, or locally in Chrome. No subscription.
 
 ## Install
 

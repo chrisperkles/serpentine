@@ -3,7 +3,7 @@
   "framework": null,
   "buildCommand": "node build.mjs",
   "outputDirectory": "dist",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../public/previews/road ../public/routes",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../public/previews/road ../public/routes ../package.json",
   "cleanUrls": true,
   "rewrites": [{ "source": "/download", "destination": "/api/download" }],
   "headers": [

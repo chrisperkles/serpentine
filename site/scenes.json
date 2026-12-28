@@ -1,0 +1,14 @@
+[
+  { "road": "banff", "at": 4.4, "for": 2.6, "place": "Lake Minnewanka, Banff" },
+  { "road": "london", "at": 4.0, "for": 2.2, "place": "Tower Bridge, London" },
+  { "road": "gaisberg", "at": 3.4, "for": 2.0, "place": "Gaisberg, Salzburg" },
+  { "road": "rio", "at": 4.6, "for": 2.2, "place": "Copacabana, Rio de Janeiro" },
+  { "road": "stelvio", "at": 5.4, "for": 2.0, "place": "Passo dello Stelvio" },
+  { "road": "central-park", "at": 0.4, "for": 2.2, "place": "Central Park, New York" },
+  { "road": "formentor", "at": 3.8, "for": 2.2, "place": "Cap de Formentor, Mallorca" },
+  { "road": "vienna-ring", "at": 0.4, "for": 2.0, "place": "Ringstraße, Vienna" },
+  { "road": "wolfgangsee", "at": 4.4, "for": 2.2, "place": "Wolfgangsee, Salzkammergut" },
+  { "road": "ventoux", "at": 0.2, "for": 2.0, "place": "Mont Ventoux, Provence" },
+  { "road": "alpe-dhuez", "at": 0.6, "for": 2.0, "place": "Alpe d'Huez" },
+  { "road": "wachau", "at": 0.4, "for": 2.2, "place": "Wachau, Danube valley" }
+]
