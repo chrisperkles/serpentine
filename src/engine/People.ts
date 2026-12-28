@@ -456,13 +456,13 @@ function body(): Raw {
   ], 6);
   const arm = (s: number) => shell(s * SHOULDER_X, [
     [0.915, 0.022, 0.027], [1.09, 0.041, 0.045], [ELBOW, 0.037, 0.041],
-    [1.26, 0.043, 0.048], [1.37, 0.046, 0.054], [1.43, 0.046, 0.054], [1.462, 0.03, 0.038], [1.474, 0, 0],
+    [1.26, 0.039, 0.047], [1.35, 0.04, 0.049], [1.4, 0.033, 0.043], [1.425, 0, 0],
   ], 6);
   const hand = (s: number) => new THREE.SphereGeometry(1, 6, 4).scale(0.025, 0.06, 0.037).translate(s * SHOULDER_X, 0.87, -0.006);
   return {
     torso: shell(0, [
       [0.915, 0, 0], [0.97, 0.17, 0.118], [1.04, 0.156, 0.106], [1.12, 0.146, 0.098], [1.22, 0.163, 0.112, -0.008],
-      [1.32, 0.19, 0.126, -0.012], [1.4, 0.21, 0.11, -0.004], [1.448, 0.186, 0.092], [1.5, 0.06, 0.055],
+      [1.32, 0.182, 0.124, -0.012], [1.385, 0.186, 0.108, -0.004], [1.432, 0.15, 0.09], [1.468, 0.092, 0.072], [1.502, 0.054, 0.054],
     ], 10),
     head: shell(0, HEAD, 12),
     // a rucksack: flat against the back, squared at the bottom, rounded at the top
@@ -571,7 +571,7 @@ export class PersonKit {
         parts.push(paint(new THREE.CylinderGeometry(0.052, 0.066, 0.03, 7, 1, true).translate(0, 1.498, 0.002), lk.shirt ?? lk.top, 0, () => (lk.shirt ? 1 : 0.7)));
         if (lk.shirt) {
           const f = lk.fem ? -0.018 : 0;
-          parts.push(paint(facet([[0, 1.2, -0.128 + f], [-0.024, 1.33, -0.141 + f], [-0.046, 1.46, -0.1], [0.046, 1.46, -0.1], [0.024, 1.33, -0.141 + f]]), lk.shirt, 0, (_x, y) => 0.75 + (y - 1.2)));
+          parts.push(paint(facet([[0, 1.2, -0.128 + f], [-0.024, 1.33, -0.137 + f], [-0.046, 1.448, -0.087], [0.046, 1.448, -0.087], [0.024, 1.33, -0.137 + f]]), lk.shirt, 0, (_x, y) => 0.75 + (y - 1.2)));
         }
       }
       if (lk.scarf) parts.push(paint(new THREE.TorusGeometry(0.058, 0.022, 4, 8).rotateX(Math.PI / 2).translate(0, 1.492, -0.004), lk.scarf, 0, strands));
@@ -582,7 +582,7 @@ export class PersonKit {
       }
       if (lk.pack) {
         parts.push(paint(r.pack, lk.pack));
-        for (const s of [-1, 1]) parts.push(paint(box(0.026, 0.24, 0.02, s * 0.11, 1.33, -0.125), lk.pack, 0, () => 0.8));
+        for (const s of [-1, 1]) parts.push(paint(box(0.026, 0.23, 0.02, 0, 0, 0).rotateX(0.24).translate(s * 0.095, 1.315, -0.102), lk.pack, 0, () => 0.8));
       }
       return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!.translate(0, -HIP, 0);
     });
@@ -606,12 +606,19 @@ export class PersonKit {
         const end = lk.sleeve === 'short' ? 1.29 : 1.4;
         const [lo, hi] = splitY(upper, end);
         up.push(paint(hi, lk.top, 0, inner), paint(lo, lk.skin, 0, inner));
-        if (!lk.top.equals(lk.skin)) up.push(paint(new THREE.CylinderGeometry(0.051, 0.053, 0.026, 6, 1, true).translate(side * SHOULDER_X, end, 0), lk.top, 0, () => 0.8));
+        if (!lk.top.equals(lk.skin)) up.push(paint(new THREE.CylinderGeometry(0.046, 0.048, 0.026, 6, 1, true).translate(side * SHOULDER_X, end, 0), lk.top, 0, () => 0.8));
       }
       lower.push(paint(fore, long ? lk.top : lk.skin, 0, inner), paint(side < 0 ? r.handL : r.handR, lk.skin));
       const lowerBent = bendAt(mergeGeometries(lower.map((g) => (g.index ? g.toNonIndexed() : g)))!, ELBOW, bend);
       const joint = paint(new THREE.SphereGeometry(0.038, 5, 3).translate(side * SHOULDER_X, ELBOW, 0), long ? lk.top : lk.skin, 0, inner);
-      return mergeGeometries([...up, lowerBent, joint].map((g) => (g.index ? g.toNonIndexed() : g)))!.translate(-side * SHOULDER_X, -SHOULDER_Y, 0);
+      const arm = mergeGeometries([...up, lowerBent, joint].map((g) => (g.index ? g.toNonIndexed() : g)))!;
+      // the shoulder sits inside the trunk and the upper arm runs out of it; her arms hang closer all the way down
+      const p = arm.getAttribute('position') as THREE.BufferAttribute;
+      for (let v = 0; v < p.count; v++) {
+        const y = p.getY(v), k = THREE.MathUtils.clamp((y - ELBOW) / (SHOULDER_Y - ELBOW), 0, 1);
+        p.setX(v, p.getX(v) - side * (0.008 * THREE.MathUtils.smoothstep(y, 0.95, ELBOW) + 0.034 * k ** 0.6 + (lk.fem ? 0.004 + 0.022 * THREE.MathUtils.smoothstep(y, 0.9, 1.4) : 0)));
+      }
+      return arm.translate(-side * SHOULDER_X, -SHOULDER_Y, 0);
     });
   }
 

@@ -26,3 +26,4 @@
   check pattern; keep tone gradients smooth (`People.ts`).
 - **Richer figures cost 52 % more triangles.** London pools hundreds. Fix: 6 to 10 sides and fewer rings, spheres
   5 x 3; 1466 triangles against 1334 before (`People.ts`). Frame ms alone swung too much to judge; count triangles.
+- Shoulders like puffed sleeves (walkers): upper arm topped out above the torso, outside it. Fix: arm top ends inside a sloping trapezius, arm pulled in by height, more for women; straps and shirt facet follow the new slope. src/engine/People.ts
