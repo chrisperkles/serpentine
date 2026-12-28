@@ -109,4 +109,7 @@ See the [Austrian field source and bake notes](../../public/fields/README.md) fo
 **2026-12-13** · Lakeshore haze, grass tint and mapped hedges and tree rows.
 Chase comparison at 16.20 km (morning). Independent visual review pending.
 
-**2026-12-28** · Showpiece look checked along the whole route: beams only in woods, day 303 foliage, garden trees, varied spruces, soft verge grass. Independent visual review pending. Still weak: the parish church reads as plain white blocks.
+**2026-12-28** · Showpiece look checked along the whole route: beams only in woods, day 303 foliage, garden trees, varied spruces, soft verge grass. Independent visual review pending. Then: parish church with spire, clock, lancets and buttresses, wayside chapels, awnings and shop windows on the
+square, shingle, reeds, jetties and moored boats along the lake. St. Gilgen's church has its onion dome but lies behind the
+rider on this route. Still weak: the end loop ground is the flat aerial photo, shop fronts look plain from close, no
+reflection of the near shore.

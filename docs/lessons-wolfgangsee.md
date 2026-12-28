@@ -1,9 +1,8 @@
 # Lessons: Wolfgangsee and the Gaisberg review points (2026-12-28)
 
 - **Morning rides towards the sun were a white sheet.** The sunbeam march adds light wherever the wide shadow map is lit;
-  with no crowns that is the whole view (170 m of even glow). Fix: `biome.openShafts` scales the beams by the share of
-  forest floor around the camera (`Engine.updateFarSun`, canopy mask, 16 samples). Any open route with `film` needs it.
-  `Vegetation.densityAt` is too coarse for this: whole buckets count, so a forest 100 m off reads as standing in it.
+  with no crowns that is the whole view. Fix: the general rule in `sunShafts.ts` (beams where something cuts the light),
+  plus `"beams": 0.4` in the route's showpiece block for the open valley.
 - **October trees stayed green at lake level.** `season.ts` onset at 550 m is about day 292. Wolfgangsee shows day 303.
 - **Villages had no trees.** OSM forests stop at the houses. `biome.gardenTrees` adds some around mapped buildings.
 - **Grey blocks on the end square.** The scattered limestone of `heroGround` ran in village gardens. Fix: not on built
@@ -15,3 +14,11 @@
   slots, so full, middle and impostor models of a tree agree; width varies per tree.
 - **Spiky verge from close.** `biome.softGrass`: arched, blunt, finer blades on tiles within 7 m only (about twice the
   triangles per clump, hence only there).
+- **A blank white drum (km 3) and a white block church.** Chapels and churches went through the house extrusion. Fix:
+  `wolfgangChurch.ts` behind `biome.lakeChurches`, one hook in `Buildings.ts`.
+- **The lake ended in a clean painted line.** `lakeShore.ts` walks the route, finds the waterline with the water mask and
+  sets shingle, reeds, jetties and boats there.
+- **A pale bare patch on a steep cut.** Ground cover gives up on steep faces, and a mapped path across the face blocked the
+  rest. Turf must be spaced by distance along the surface (a 65 degree face is over twice its plan length), ignore paths
+  there, and stand nearly upright so it hides the face.
+- **Turf that looked like broad leaves.** The grass shader already widens blades with distance; do not widen the geometry too.
