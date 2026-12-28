@@ -14,10 +14,22 @@ const TUFTS: Region[] = [0, 1, 2, 3].map((i) => ({
   u0: (i % 2) * 0.25, u1: (i % 2) * 0.25 + 0.25, v0: 0.5 + Math.floor(i / 2) * 0.25, v1: 0.75 + Math.floor(i / 2) * 0.25,
 }));
 
-/** Silver grey at the foot, flaking to orange-red higher up, where the bark is young and thin. */
+/** Ash-grey plates for most of the trunk; only the young upper limbs flake to a muted orange. Ring by ring lighter
+ *  and darker, so a trunk is never one colour. */
 function bark(y: number): RGB {
-  const k = THREE.MathUtils.smoothstep(y, 0.22, 0.72);
-  return [1.35 + 0.35 * k, 1.33 - 0.09 * k, 1.36 - 0.36 * k];
+  const k = THREE.MathUtils.smoothstep(y, 0.56, 0.86);
+  const h = Math.sin(y * 173.3) * 43758.5453, m = 0.78 + 0.34 * (h - Math.floor(h));
+  return [(1.02 + 0.5 * k) * m, (1.1 + 0.05 * k) * m, (1.26 - 0.3 * k) * m];
+}
+
+/** Needles let low sun through: backlit crowns glow a little instead of going black. */
+export function pineGlow(mat: THREE.Material) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (shader, renderer) => {
+    prev.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('mix(0.16, 0.5, broad) + mix(0.5, 2.1, broad)', 'mix(0.42, 0.5, broad) + mix(2.4, 2.1, broad)');
+  };
+  mat.customProgramCacheKey = () => `${key.call(mat)}:pine`;
 }
 
 /** `open`: a tree with room, lower and wider and leaning further than one from the stand. */
@@ -29,7 +41,7 @@ export function heroPine(seed: number, open: boolean, full: boolean): THREE.Buff
     barkTube(b, pts, radii, seg, REGIONS.barkDark, (i) => bark(pts[i].y), flare);
 
   // the trunk: leaning, with a few elbows
-  const n = full ? 7 : 4, trunk: THREE.Vector3[] = [], rad: number[] = [];
+  const n = full ? 10 : 4, trunk: THREE.Vector3[] = [], rad: number[] = [];
   // bends far enough apart that the trunk curves instead of zigzagging
   const elbows = [...Array(4)].map(() => V((r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.05));
   for (let i = 0; i <= n; i++) {

@@ -41,7 +41,7 @@ const noise = (x: number, z: number) => {
 };
 
 /** A clump of curved blades, 1 unit tall. `position.y` is also the height along the blade (shade at the foot). */
-function clumpGeometry(blades: number): THREE.BufferGeometry {
+export function clumpGeometry(blades: number): THREE.BufferGeometry {
   const pos: number[] = [], idx: number[] = [], side: number[] = [];
   let s = 11;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -148,7 +148,7 @@ export function limestoneMaterial(): THREE.Material {
 }
 
 /** Lit with the ground's normal (from the instance's sheared axes) on both faces, so a slope of grass shades as a slope. */
-function groundLit(mat: THREE.MeshLambertMaterial, blades: boolean) {
+export function groundLit(mat: THREE.MeshLambertMaterial, blades: boolean) {
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying float vUp;\n${blades ? 'attribute vec2 side;' : ''}`)

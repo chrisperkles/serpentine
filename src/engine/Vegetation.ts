@@ -16,7 +16,9 @@ import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
-import { heroPine } from './heroPine.ts';
+import { heroPine, pineGlow } from './heroPine.ts';
+import { leafShrubGeometry } from './southGround.ts';
+import { sydneyHero, type SydneyHeroKind } from './sydneyHero.ts';
 import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
@@ -189,6 +191,16 @@ const STRIDE = 9; // x, y, z, width, height, rot, r, g, b
 const PINE_KINDS: Kind[] = ['spruceF', 'spruceO', 'extraA', 'extraB'];
 const PINE_SHAPES: [number, boolean][] = [[1, false], [5, true], [12, false], [23, true]];
 const PINE_PALE = new THREE.Color(1.3, 1.27, 1.45);
+/** biome.sydneyHero: the slots with a full model (Norfolk pine, fig, spotted gum, angophora; see sydneyTint's slots). */
+const SYD_KINDS: Kind[] = ['spruceF', 'spruceO', 'beechF', 'extraA'];
+const SYD_SHAPES: [SydneyHeroKind, number[], number][] = [['norfolk', [3, 8], 0.45], ['fig', [5], 0.7], ['gum', [2, 7], 0.84], ['angophora', [4], 0.8]];
+const coastShrub = () => {
+  const g = leafShrubGeometry(9).scale(0.55, 0.95, 0.55);
+  const c = g.attributes.color as THREE.BufferAttribute;
+  for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * 2.1, c.getY(i) * 2.0, c.getZ(i) * 1.85);
+  return g;
+};
+const sydneyModels = (full: boolean) => SYD_SHAPES.map(([kind, seeds]) => seeds.map((s) => sydneyHero(kind, s, full)));
 const pineLight = new THREE.Color();
 
 /** Central Park's six crowns in slot order (KINDS): plane, elm, two oaks, a second elm and plane. */
@@ -255,7 +267,8 @@ export class Vegetation extends WorldGroup {
     const park = biome.buildings === 'manhattan';
     const show = !!biome.heroTrees;
     const pines = !!biome.heroPines;
-    if (show || pines) this.nearDistance = 120;
+    const syd = !!biome.sydneyHero;
+    if (show || pines || syd) this.nearDistance = 120;
     // The full trees now cost more. Switch distant blocks to the six baked silhouettes earlier.
     if (biome.parkTrees && !show) this.nearDistance = 165;
     // Rio: coconut palm (F) and imperial palm (O), tropical almond (F) and ficus street tree (O), forest dome (A), fig (B)
@@ -317,19 +330,25 @@ export class Vegetation extends WorldGroup {
       near.extraA = parkTreeGeometry('elm', 29, 1, true);
       near.extraB = parkTreeGeometry('plane', 41, 1, true);
     }
+    if (syd) {
+      const mid = sydneyModels(false);
+      SYD_KINDS.forEach((k, i) => (near[k] = mid[i][0]));
+      // banksia, westringia, tea-tree: a leafy dome to the ground instead of a dark ball on a stem
+      near.extraB = coastShrub();
+    }
     const six = biome.parkTrees || biome.rioTrees || biome.sydneyTrees || biome.banffTrees || biome.londonTrees || pines;
     const cells = six ? 6 : 4;
     const far: Record<Kind, THREE.BufferGeometry> = o.renderer
       ? {
-        spruceF: impostorGeometry(0, cells, pines ? 0.84 : undefined),
-        spruceO: impostorGeometry(1, cells, pines ? 0.84 : undefined),
-        beechF: impostorGeometry(2, cells),
+        spruceF: impostorGeometry(0, cells, pines ? 0.84 : syd ? 0.45 : undefined),
+        spruceO: impostorGeometry(1, cells, pines ? 0.84 : syd ? 0.7 : undefined),
+        beechF: impostorGeometry(2, cells, syd ? 0.84 : undefined),
         beechO: impostorGeometry(3, cells),
-        extraA: impostorGeometry(4, cells, pines ? 0.84 : undefined),
+        extraA: impostorGeometry(4, cells, pines ? 0.84 : syd ? 0.8 : undefined),
         extraB: impostorGeometry(5, cells, pines ? 0.84 : undefined),
       }
       : { spruceF: coniferGeometry(1), spruceO: coniferGeometry(1), beechF: broadGeometry(1), beechO: broadGeometry(1), extraA: broadGeometry(1), extraB: broadGeometry(1) };
-    const atlasUrl = pines ? '/textures/foliage-pine.png' : biome.atlas;
+    const atlasUrl = pines ? '/textures/foliage-pine.png' : syd ? '/textures/foliage-sydney.png' : biome.atlas;
     const atlas = treeAtlas(atlasUrl);
     const nearMat = show ? leafMaterial(atlas, 'outside', 'mid') : preserveCoverage(
       patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
@@ -346,16 +365,22 @@ export class Vegetation extends WorldGroup {
         [heroSpruce(1, 0.36, true), heroSpruce(21, 0.42, true)], [heroSpruce(5, 0.07, true), heroSpruce(25, 0.12, true)],
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
       ]
-      : pines ? PINE_SHAPES.map((s) => [heroPine(...s, true)]) : null;
+      : pines ? PINE_SHAPES.map((s) => [heroPine(...s, true)]) : syd ? sydneyModels(true) : null;
     // the slots whose trees are swapped for a full one near the camera
-    const heroKinds = pines ? PINE_KINDS : full ? KINDS.slice(0, full.length) : [];
+    const heroKinds = pines ? PINE_KINDS : syd ? SYD_KINDS : full ? KINDS.slice(0, full.length) : [];
     if (full) {
       const all = [...lists.values()];
       this.hero = new HeroTrees(full, heroKinds.map((k) => all.map((l) => l[k])), atlas);
       this.add(...this.hero.meshes);
     } else heroZone.value.z = 0;
-    const pineMat = pines ? leafMaterial(atlas, 'outside', 'mid') : null;
-    const pineDepth = pines ? leafDepthMaterial(atlas, 'outside') : null;
+    // the middle-distance trees of the showpiece slots step aside inside the hero zone
+    const midKinds = pines ? PINE_KINDS : syd ? SYD_KINDS : [];
+    const pineMat = midKinds.length ? leafMaterial(atlas, 'outside', 'mid') : null;
+    const pineDepth = midKinds.length ? leafDepthMaterial(atlas, 'outside') : null;
+    if (midKinds.length) {
+      pineGlow(pineMat!);
+      pineGlow(this.hero!.meshes[0].material as THREE.Material);
+    }
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     blank.needsUpdate = true;
     const farMat = o.renderer
@@ -375,7 +400,7 @@ export class Vegetation extends WorldGroup {
       if (full) heroKinds.forEach((k, i) => (far6[KINDS.indexOf(k)] = full[i][0]));
       void treeAtlasReady(atlasUrl).then((tex) => {
         if (this.disposed) return;
-        farMat.map = renderImpostorAtlas(renderer, far6.slice(0, full && !pines ? full.length : six ? 6 : 4), tex);
+        farMat.map = renderImpostorAtlas(renderer, far6.slice(0, full && !pines && !syd ? full.length : six ? 6 : 4), tex);
         farMat.needsUpdate = true;
         blank.dispose();
       });
@@ -405,7 +430,7 @@ export class Vegetation extends WorldGroup {
           colors.array[i * 3 + 2] = arr[k + 8];
         }
         for (const lod of [0, 1] as const) {
-          const pine = pines && PINE_KINDS.includes(kind);
+          const pine = midKinds.includes(kind);
           const mesh = new THREE.InstancedMesh(lod === 0 ? near[kind] : far[kind], lod === 1 ? farMat : pine ? pineMat! : nearMat, n);
           mesh.instanceMatrix = matrices;
           mesh.instanceColor = colors;

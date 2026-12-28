@@ -590,6 +590,15 @@ export class Engine {
   }
 
   /** Land mask over the corridor: R water, G meadow/grass, B built-up (terrain shading + ground cover). */
+  /** Is the OSM segment ending at `pts[i]` a near-parallel neighbour of the ridden road? */
+  private alongRoute(route: Route, pts: ArrayLike<number>, i: number): boolean {
+    const dx = pts[i] - pts[i - 2], dz = pts[i + 1] - pts[i - 1];
+    const n = this.world?.index.nearest((pts[i] + pts[i - 2]) / 2, (pts[i + 1] + pts[i - 1]) / 2, 28);
+    if (!n || n.index < 0) return false;
+    const h = route.heading[n.index];
+    return Math.abs(dx * Math.sin(h) - dz * Math.cos(h)) > 0.8 * Math.hypot(dx, dz);
+  }
+
   private buildWaterMask(route: Route, osm: OsmWorld, baked: BakedTrees | null) {
     this.waterMask = null;
     this.canopyMask = null;
@@ -736,7 +745,9 @@ export class Engine {
           sx.beginPath();
           for (let i = 0; i < road.pts.length; i += 2) {
             const px = (road.pts[i] - x0) / res, pz = (road.pts[i + 1] - z0) / res;
-            if (i === 0) sx.moveTo(px, pz);
+            // coastLawn: OSM's own lines of the street we ride, a few metres off our ribbon, smear asphalt over the
+            // verge and the hill behind it; cross streets and everything further off stay
+            if (i === 0 || (this.biome.coastLawn && this.alongRoute(route, road.pts, i))) sx.moveTo(px, pz);
             else sx.lineTo(px, pz);
           }
           sx.stroke();

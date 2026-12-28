@@ -91,6 +91,12 @@ export interface Biome {
   heroTrees?: boolean;
   /** Aleppo pines built pad by pad with single needles, umbrella crowns on crooked trunks (heroPine.ts). */
   heroPines?: boolean;
+  /** Mallorca's forest floor and bedded limestone banks (southGround.ts, terrainMaterial uGarrigue). */
+  garrigue?: boolean;
+  /** Sydney's couch lawn with clover, sandstone ledges, leafy coast shrubs (southGround.ts). */
+  coastLawn?: boolean;
+  /** Norfolk pines, gums and figs built twig by twig near the camera (sydneyHero.ts). */
+  sydneyHero?: boolean;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */
   heroGround?: boolean;
   /** Day of the year the foliage shows, instead of today's. */
