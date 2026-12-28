@@ -150,7 +150,8 @@ export function rnd(seed: number) {
 }
 
 export function parseColour(c: string | undefined, fallback: THREE.Color): THREE.Color {
-  if (!c) return fallback;
+  // map data holds values such as `ba`, `;` or `light_brown`: setStyle would warn and paint them white
+  if (!c || !(/^(#([0-9a-f]{3}|[0-9a-f]{6})|(rgb|hsl)a?\(.*\))$/i.test(c) || c.toLowerCase() in THREE.Color.NAMES)) return fallback;
   try {
     return new THREE.Color().setStyle(c, THREE.SRGBColorSpace);
   } catch {
@@ -2416,7 +2417,22 @@ ${LONDON_GLSL}
 }`,
       );
   };
-  return patchMaterial(mat, { key: `facade9:${style.city ? 'city' : 'house'}` });
+  if (style.london) {
+    // listed London buildings take the Vienna monument front, whose every third bay or so is a black carriage gate
+    // two thirds of the bay wide: along Parliament Square and the Strand they read as holes. A London entrance is a
+    // narrow painted door under a fanlight
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, renderer) => {
+      prev.call(mat, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('float door = portal * step(abs(fx - 0.5), 0.3) * step(fy, 0.84);', 'float door = portal * step(abs(fx - 0.5), 0.15) * step(fy, 0.66);')
+        .replace('float doorRim = portal * step(abs(fx - 0.5), 0.38) * step(fy, 0.92) - door;', 'float doorRim = portal * step(abs(fx - 0.5), 0.21) * step(fy, 0.86) - door;')
+        .replace('col = mix(col, vec3(0.05, 0.04, 0.035), door * fine);', `col = mix(col, mix(vec3(0.05, 0.09, 0.07), vec3(0.09, 0.05, 0.04), step(0.5, h5)), door * fine);
+      // the fanlight over the door
+      col = mix(col, pane, portal * step(abs(fx - 0.5), 0.15) * step(0.69, fy) * step(fy, 0.83) * fine);`);
+    };
+  }
+  return patchMaterial(mat, { key: `facade9:${style.city ? 'city' : 'house'}${style.london ? ':london' : ''}` });
 }
 
 /** Whether any point along the footprint's edges (every ~1.5 m) lies within `clear` of the route. */

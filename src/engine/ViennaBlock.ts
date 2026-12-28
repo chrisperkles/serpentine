@@ -495,6 +495,8 @@ export interface ViennaOpts {
   banded?: boolean;
   /** Overrides the German name test for monuments (London). */
   monument?: boolean;
+  /** Projection of the main cornice in metres. */
+  cornice?: number;
   /** Street-level fittings share the exact footprint and ground plane of the wall. */
   frontage?: (ring: THREE.Vector2[], sign: number, ground: number) => void;
 }
@@ -646,7 +648,7 @@ export function addViennaBlock(
     if (banded && mz) ledge(b, local, sgn, gmax + yMtop - 0.15, 0.5, 0.34, stoneLight, stoneShade, 5);
     if (banded && total >= 10.5) ledge(b, local, sgn, gmax + yPtop - 0.2, 0.55, 0.5, stoneLight, stoneShade, 5);
     // the main cornice: heavy enough to throw a shadow band down the wall at noon
-    cornice(b, local, sgn, wallTop, wall, total >= 17 ? 1.9 : 1.2);
+    cornice(b, local, sgn, wallTop, wall, opts?.cornice ?? (total >= 17 ? 1.9 : 1.2));
   }
   b.setAux(0);
 

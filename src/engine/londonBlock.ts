@@ -129,6 +129,8 @@ export function addLondonBlock(
   opts.monument = LMONUMENT.test(bld.name ?? '') || (!!bld.part && !!bld.wallColour && mat !== 'glass' && mat !== 'metal');
   opts.surf = surf;
   opts.wall = wall;
+  // a tower mapped as parts stacks one full block per stage: a deep cornice on each read as a pile of slabs
+  if (bld.part) opts.cornice = 0.35;
   // Regent Street and the Quadrant: one warm cream stone front, which read as grey render in the street's shade
   if (s > 11900 && s < 13250 && surf === LSTONE && mat !== 'glass') {
     opts.wall = new THREE.Color().setStyle('#d8c9a6', THREE.SRGBColorSpace).multiplyScalar(0.94 + rnd(seed + 9) * 0.12);
@@ -140,12 +142,24 @@ export function addLondonBlock(
   }
   // lodges, kiosks and huts beside Hyde Park and St James's Park stood as tall white towers with steep hats
   if (((s > 1500 && s < 5200) || s > 23450) && (!bld.part || bld.height < 8) && !LMONUMENT.test(bld.name ?? '') && footprint(bld.ring) < 320) {
-    bld = { ...bld, height: Math.min(bld.height, 4.6), heightTagged: true };
+    // a hipped slate roof over stock brick: flat-topped they read as toy boxes beside the lake
+    bld = { ...bld, height: Math.min(bld.height, 4.6), heightTagged: true, roofTag: 'hipped' };
     opts.surf = LBRICK;
     opts.wall = pick(STOCK, seed).clone();
     opts.banded = false;
     opts.monument = false;
   }
+  // the single-storey shops and workshops built against taller blocks: in stucco they were a blank white wall with
+  // doors and windows adrift in it
+  if (bld.height <= 5 && zone === 'south' && !bld.part) {
+    opts.surf = LBRICK;
+    opts.wall = pick(STOCK, seed).clone();
+    opts.monument = false;
+  }
+  // south of the river the terraces end in parapets; pitched roofs on each narrow footprint cut into one another
+  if (zone === 'south' && !bld.part && !opts.monument && footprint(bld.ring) < 160) bld = { ...bld, roofTag: 'flat' };
+  // a cupola mapped with a roof taller than itself (Horse Guards) was drawn as a great black cone: a small lead dome
+  if (bld.part && (bld.roofHeight ?? 0) >= bld.height) bld = { ...bld, roofHeight: 4.5, roofColour: '#8a9093' };
   opts.roof = pick(SLATE, seed + 7);
   opts.banded = surf !== LBRICK;
   // OSM maps many terraces at their eaves or as two floors; a Nash terrace is three floors and an attic
@@ -169,9 +183,17 @@ export function addLondonBlock(
   if (!palace && shops && !/church|school|house|garage|roof|shed|religious/.test(bld.kind)) {
     opts.frontage = (ring, sign, ground) => streetFront(b, ring, sign, ground, ox, oz, wall, seed);
   }
-  addViennaBlock(bld, b, heightAt, seed, ox, oz, opts);
-  if (palace) addPalaceFront(b, heightAt, ox, oz);
-  if (surf === LSTUCCO && !bld.part) colonnade(bld, b, heightAt, ox, oz, wall);
+  // the height model holds roofs: one high sample under a big footprint lifted the storeys off the street, leaving a
+  // blank plinth. London is flat, so no corner may stand much above the lowest one
+  let low = Infinity;
+  for (let i = 0; i < bld.ring.length; i += 2) {
+    const h = heightAt(bld.ring[i], bld.ring[i + 1]);
+    if (Number.isFinite(h)) low = Math.min(low, h);
+  }
+  const street = (x: number, z: number) => Math.min(heightAt(x, z), low + 1.2);
+  addViennaBlock(bld, b, street, seed, ox, oz, opts);
+  if (palace) addPalaceFront(b, street, ox, oz);
+  if (surf === LSTUCCO && !bld.part) colonnade(bld, b, street, ox, oz, wall);
 }
 
 const PAINT = ['#264439', '#612932', '#24374b', '#494c4d', '#37342d'].map(c => new THREE.Color(c));

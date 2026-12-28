@@ -112,6 +112,8 @@ export interface OsmWorld {
   towers: Tower[];
   /** leisure=park/garden outlines: city styles keep lawn inside them and pavement outside (Vienna). */
   parks: Polygon[];
+  /** London: rolled-gravel squares (Horse Guards Parade). */
+  gravel?: Polygon[];
   /** railway=tram centre lines (x,z pairs), one per mapped track (Vienna Ring). */
   trams: Float32Array[];
 }
@@ -429,6 +431,7 @@ export function parseOsm(route: Route, elements: OsmElement[]): OsmWorld {
   const towers: Tower[] = [];
   const shore: Shore = { sand: [], rock: [], cliffs: [], parks: [] };
   const parks: Polygon[] = [];
+  const gravel: Polygon[] = [];
   const trams: Float32Array[] = [];
   // church and defence towers are buildings or scene models; these are the antennas
   const antenna = (t: Record<string, string>) =>
@@ -482,6 +485,7 @@ export function parseOsm(route: Route, elements: OsmElement[]): OsmWorld {
     // London: mown grass mapped as landuse (Embankment gardens, the Mall's verges) is lawn like the parks
     const lawnLand = route.id === 'london' && (t.landuse === 'grass' || t.landuse === 'village_green' || t.landuse === 'recreation_ground') && !t.building;
     if ((t.leisure === 'park' || t.leisure === 'garden' || lawnLand) && (el.type === 'way' || el.type === 'relation')) parks.push(...polygonsFrom(route, el));
+    if (route.id === 'london' && t.name === 'Horse Guards Parade' && t.landuse === 'military') gravel.push(...polygonsFrom(route, el));
     const coverCls = COVER[t.landuse] ?? COVER[t.natural];
     if (t.landuse === 'forest' || t.natural === 'wood') forests.push(...polygonsFrom(route, el));
     else if (t.natural === 'water') water.push(...polygonsFrom(route, el));
@@ -556,7 +560,7 @@ export function parseOsm(route: Route, elements: OsmElement[]): OsmWorld {
       roads.push({ pts, kind: t.highway, width: ROAD_WIDTH[t.highway] ?? 4 });
     }
   }
-  return { forests, water, buildings: dropOutlines(buildings), roads, trees: new Float32Array(trees), cover, barriers, pois, towers, shore, parks, trams };
+  return { forests, water, buildings: dropOutlines(buildings), roads, trees: new Float32Array(trees), cover, barriers, pois, towers, shore, gravel, parks, trams };
 }
 
 function barrierHeight(v?: string): number | undefined {

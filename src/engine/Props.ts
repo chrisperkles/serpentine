@@ -18,6 +18,7 @@ import { tramLines, tramTrack } from './Tram.ts';
 import { RioProps } from './rioProps.ts';
 import { rioBank } from './rioBank.ts';
 import { londonFurniture } from './londonProps.ts';
+import { londonForecourts } from './londonForecourts.ts';
 import { londonOnWater } from './londonTrees.ts';
 import { limestoneMaterial } from './heroGround.ts';
 import { tinted } from './Life.ts';
@@ -112,7 +113,7 @@ export class Props extends WorldGroup {
     this.add(this.fences(osm, index, groundAt, halfWidth, biome));
     if (biome?.banffLife && coverAt) this.add(banffProps(route, index, osm, groundAt, coverAt, halfWidth), ...banffStreet(route, osm, halfWidth, groundAt));
     if (biome?.viennaLamps) this.add(viennaLamps(route, index, osm, groundAt, halfWidth));
-    if (biome?.id === 'london') this.add(londonFurniture(route, index, osm, groundAt, halfWidth));
+    if (biome?.id === 'london') this.add(londonFurniture(route, index, osm, groundAt, halfWidth), londonForecourts(route, index, osm, groundAt, halfWidth));
     if (biome?.id === 'sydney') this.add(sydneyLandmarks(route, index, osm, groundAt));
     if (biome?.id === 'rio') {
       const rio = new RioProps();

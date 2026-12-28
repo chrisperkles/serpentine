@@ -101,6 +101,10 @@ filled when the board exists.
 
 ## Feedback log
 
+- 2026-12-28, Chris, after riding the whole loop: "london has a lot of quirks after 19.9km". Kilometres 19.7 to 24.3
+  come first. Done first: the railway viaducts (walls across and beside the road at km 19.7, 19.9, 20.3 and 21.1)
+  are rows of stock-brick arches with girder spans over the road (`londonViaduct.ts`).
+
 | Date | Chris said | Reason | Status |
 |---|---|---|---|
 | 2026-12-06 | "Build me Banff, London and Rio next... It needs at least the quality as the New York loop." | He loves the Central Park and Sydney loops: chill to ride, exciting setting | Building |

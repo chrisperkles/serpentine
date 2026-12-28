@@ -178,21 +178,21 @@ function londonTree(H: Habit, seed: number, full: boolean): THREE.BufferGeometry
       const d = fw.multiplyScalar(0.7).addScaledVector(sd, s % 2 ? 0.95 : -0.95).add(V(0, H.hang + r() * 1.2, 0)).normalize();
       const l = (0.05 + reach * (0.46 - 0.2 * t)) * (0.75 + r() * 0.5), q = p.clone().addScaledVector(d, l);
       if (full) b.limb(p, q, w0 * 0.3, w0 * 0.07, 3, H.reg, 0.8, 0.9);
-      const leaves = full ? 4 : 2;
+      const leaves = full ? 5 : 2;
       for (let e = 0; e < leaves; e++) {
         const c = p.clone().lerp(q, 0.25 + (0.75 * (e + r() * 0.5)) / leaves);
         const turn = H.whorl
           ? e * 1.257 + s
           : Math.atan2(d.z, d.x) + (e % 2 ? 1 : -1) * (0.35 + r() * 0.75);
         const lift = H.whorl ? -0.45 + r() * 0.5 : (r() - 0.5) * 1.4 + H.hang * 0.6;
-        leaf(c, V(Math.cos(turn), lift, Math.sin(turn)).normalize(), full ? H.leaf * 1.2 + r() * 0.042 : 0.13 + r() * 0.05, H.whorl ? (r() - 0.5) * 0.8 : (r() - 0.5) * 2.4);
+        leaf(c, V(Math.cos(turn), lift, Math.sin(turn)).normalize(), full ? H.leaf * 0.95 + r() * 0.03 : 0.13 + r() * 0.05, H.whorl ? (r() - 0.5) * 0.8 : (r() - 0.5) * 2.4);
       }
     }
     leaf(L(0.88), L(1).sub(L(0.82)).normalize(), full ? 0.085 : 0.14, (r() - 0.5) * 0.8);
   }
   // the outer foliage: tiers of flat sprays over the whole dome, so the crown closes instead of ending in one tuft
   // per limb. One bend each: they are many and read by their outline
-  const outer = full ? 300 : 130;
+  const outer = full ? 460 : 130;
   for (let k = 0; k < outer; k++) {
     const a = k * 2.399 + r() * 0.5;
     const tier = Math.round((-0.8 + 1.76 * ((k * 0.618) % 1)) * 4.5) / 4.5;
@@ -202,7 +202,7 @@ function londonTree(H: Habit, seed: number, full: boolean): THREE.BufferGeometry
     const reach = rx * c * lump(V(out.x, y, out.z)) * (0.62 + 0.34 * Math.sqrt(r()));
     const p = at(Math.min(y, H.top)).setY(y).addScaledVector(out, reach);
     const turn = a + (r() - 0.5) * 1.8;
-    leaf(p, V(Math.cos(turn), (r() - 0.55) * 0.8 + H.hang * 0.4, Math.sin(turn)).normalize(), full ? 0.078 + r() * 0.05 : 0.13 + r() * 0.05, (r() - 0.5) * 2.2);
+    leaf(p, V(Math.cos(turn), (r() - 0.55) * 0.8 + H.hang * 0.4, Math.sin(turn)).normalize(), full ? 0.058 + r() * 0.036 : 0.13 + r() * 0.05, (r() - 0.5) * 2.2);
   }
   // the top of the leader
   for (let k = 0; k < (full ? 8 : 4); k++) {
