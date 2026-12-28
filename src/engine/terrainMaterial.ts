@@ -60,6 +60,10 @@ export const terrainUniforms = {
   uVillage: { value: 0 },
   /** The showpiece (biome.heroGround): blades of grass carry the relief, so the ground's own grain is calmer. */
   uCalm: { value: 0 },
+  /** biome.cleanTurf: the showpiece ground up close is turf of one tone, without the photo's smears. */
+  uTurf: { value: 0 },
+  /** biome.villageStreets: forecourts of asphalt, gravel and paving where the surface mask's blue channel is set. */
+  uYards: { value: 0 },
   /** Height bands: lowland (vegetated banks) fades out over x..y, snow fades in over z..w (Alpine 1450,1900,1500,1950). */
   uBands: { value: new THREE.Vector4(1450, 1900, 1500, 1950) },
   /** Rockies (biome.rockies): layered limestone walls, scree, conifer slopes, glacial lakes. */
@@ -119,6 +123,8 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uTill.value.w = 0;
   terrainUniforms.uVillage.value = b.buildings === 'danube' || b.buildings === 'seewinkel' ? 1 : 0;
   terrainUniforms.uCalm.value = b.heroGround ? 1 : 0;
+  terrainUniforms.uTurf.value = b.cleanTurf ? 1 : 0;
+  terrainUniforms.uYards.value = b.villageStreets && !city ? 1 : 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
   terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets || b.townGround ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney
@@ -216,6 +222,8 @@ uniform sampler2D uBankTex;
 uniform float uBanks;
 uniform float uVillage;
 uniform float uCalm;
+uniform float uTurf;
+uniform float uYards;
 uniform vec4 uBands;
 uniform float uRockies;
 uniform vec4 uTill;
@@ -319,6 +327,8 @@ float tBump = 0.0;
   // detail textures (mean ~1): two scales against tiling
   float gd = texture2D(uGrassTex, p * 0.6).r * 2.0 * (0.55 + 0.9 * texture2D(uGrassTex, p * 0.063 + 0.31).r);
   gd = 1.0 + (gd - 1.0) * mix(0.5, 0.3, smoothstep(30.0, 160.0, camD));
+  // the grain is projected from above and drags into pale streaks down a steep bank
+  gd = mix(gd, 1.0, uTurf * smoothstep(0.14, 0.34, slope));
   vec3 bw = pow(abs(wn), vec3(4.0));
   bw /= (bw.x + bw.y + bw.z);
   float rd = (texture2D(uRockTex, q.zy * vec2(0.13, 0.21)).r * bw.x + texture2D(uRockTex, q.xz * 0.13).r * bw.y + texture2D(uRockTex, q.xy * vec2(0.13, 0.21)).r * bw.z) * 2.0;
@@ -349,6 +359,14 @@ float tBump = 0.0;
   vec3 meadowCol = mix(blc * vec3(0.8, 1.06, 0.5), blc * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint;
   float bright = smoothstep(0.5, 0.75, L) * (1.0 - smoothstep(uBands.z, uBands.w, vAtmoWorld.y)) * uMeadowPush * (1.0 - scree);
   base = mix(base, meadowCol, clamp(grassy * 0.6 + bright * 0.9 * (1.0 - canopy), 0.0, 1.0));
+  // biome.cleanTurf: the photo's pale smears (the real road a few metres off ours, tracks, dry patches
+  // stretched over a bank) become grass of one tone, outside built-up ground
+  float turf = uTurf * (1.0 - smoothstep(0.3, 0.8, land.b) * (1.0 - uYards)) * (1.0 - scree) * (1.0 - steep) * (1.0 - canopy) * (1.0 - wSnow) * (1.0 - smoothstep(90.0, 260.0, camD));
+  turf *= 1.0 - smoothstep(uBands.z - 100.0, uBands.w, vAtmoWorld.y) * wRock;
+  float tb = clamp(bl, 0.1, 0.17 + 0.07 * straw);
+  base = mix(base, mix(tb * vec3(0.8, 1.06, 0.5), tb * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint, turf * max(max(wGrass, verge), uYards * land.b) * 0.92);
+  // in the village the blades thin out with distance: a grain keeps the lawn between them from reading as a smooth sheet
+  base *= 1.0 + (tNoise(p * 9.0) - 0.5) * 0.55 * turf * uYards * (1.0 - smoothstep(15.0, 45.0, camD));
   // city streets: pavement is warm grey stone, not the photo's teal or the bleached white of its sunlit squares
   {
     float pl = dot(base, vec3(0.3, 0.55, 0.15));
@@ -403,6 +421,40 @@ float tBump = 0.0;
     vec3 vegHue = mix(mix(vec3(0.82, 1.0, 0.68), vec3(1.0, 0.98, 0.8), uKarst), vec3(0.98, 0.97, 0.94), uStreetL * (1.0 - wGrass));
     float darkW = smoothstep(0.12, 0.02, dl);
     base = mix(base * (lifted / max(dl, 1e-3)), vegHue * lifted, darkW * 0.8);
+  }
+  if (uYards > 0.5) {
+    // one hard border: the same 0.5 contour of the mask that stops the blades (Engine.yardAt), with a kerb inside it
+    float aa = fwidth(sfc.b) * 0.7 + 0.01;
+    float flatW = 1.0 - steep;
+    float yard = smoothstep(0.5 - aa, 0.5 + aa, sfc.b) * flatW;
+    if (yard > 0.0) {
+      // each forecourt of a neighbourhood its own surface: asphalt, gravel or setts
+      float kind = tNoise(p * 0.045 + 17.0);
+      float grain = texture2D(uGravelTex, p * 0.9).r * 2.0;
+      vec3 asphalt = vec3(0.17, 0.17, 0.168) * (0.9 + 0.2 * tNoise(p * 2.3)) * (1.0 + (tNoise(p * 17.0) - 0.5) * 0.7 * (1.0 - smoothstep(7.0, 24.0, camD)));
+      vec3 gravel = vec3(0.36, 0.325, 0.265) * (1.0 + (grain - 1.0) * 0.5 * near);
+      // small granite setts in uneven courses, joints worn wider here and packed with sand or dirt there
+      vec2 pw = p + (vec2(tNoise(p * 3.1), tNoise(p * 3.1 + 9.0)) - 0.5) * 0.05;
+      float row = floor(pw.y / 0.1);
+      float u = pw.x / 0.13 + tHash(vec2(row, 5.0));
+      vec2 cell = vec2(floor(u), row);
+      vec2 jf = vec2(fract(u), fract(pw.y / 0.1));
+      float fine = 1.0 - smoothstep(7.0, 24.0, camD);
+      float gap = min(min(jf.x, 1.0 - jf.x) * 0.13, min(jf.y, 1.0 - jf.y) * 0.1);
+      float joint = 1.0 - smoothstep(0.004, 0.008 + 0.012 * tNoise(p * 1.3), gap);
+      float tone = tHash(cell);
+      vec3 sett = mix(vec3(0.27, 0.262, 0.255), vec3(0.34, 0.29, 0.23), tHash(cell + 17.0));
+      sett *= 1.0 + (tone - 0.5) * 0.5 * fine;
+      vec3 grout = mix(vec3(0.115, 0.1, 0.075), vec3(0.25, 0.215, 0.16), smoothstep(0.3, 0.7, tNoise(p * 0.9)));
+      sett = mix(mix(sett, grout, 0.25), mix(sett, grout, joint), fine) * (0.86 + 0.28 * tNoise(p * 0.55));
+      vec3 court = kind < 0.34 ? asphalt : kind < 0.46 ? gravel : sett;
+      base = mix(base, court, yard);
+      float kerb = (yard - smoothstep(0.57 - aa, 0.57 + aa, sfc.b) * flatW) * (1.0 - smoothstep(50.0, 130.0, camD));
+      base = mix(base, vec3(0.44, 0.42, 0.38) * (0.85 + 0.3 * tHash(floor(p / 0.5))), clamp(kerb, 0.0, 1.0));
+      wGrass *= 1.0 - yard;
+      tDetail = mix(tDetail, 1.0, yard);
+      tBump *= 1.0 - yard;
+    }
   }
   // vegetated cut banks: grass, moss, crumbling soil and roots that follow the face (tri-planar, no streaks);
   // under the crowns the bank is forest floor, litter and roots
@@ -767,6 +819,16 @@ float tBump = 0.0;
       base = mix(base, till, tw * 0.85);
       tDetail = mix(tDetail, 1.0, tw);
     }
+  }
+  // biome.cleanTurf: the photo is stretched down every cut near the road and draws slanted pale streaks. There the
+  // colour comes from the face itself, as closed turf
+  float cutW = uTurf * smoothstep(0.07, 0.15, slope) * (1.0 - canopy) * (1.0 - wSnow) * (1.0 - smoothstep(60.0, 180.0, camD));
+  if (cutW > 0.0) {
+    float tone = tNoise(q.xz * 0.21 + q.y * 0.17), fine = tNoise(q.xz * 1.9 + q.y * 1.4);
+    vec3 turfC = mix(vec3(0.075, 0.13, 0.035), vec3(0.19, 0.19, 0.07), smoothstep(0.3, 0.75, tone)) * (0.75 + 0.5 * fine);
+    // closed turf, not rock: a slope threshold on these coarse facets would paint them as zigzags
+    base = mix(base, turfC, cutW);
+    tDetail = mix(tDetail, 1.0, cutW);
   }
   tc = base * tDetail;
 

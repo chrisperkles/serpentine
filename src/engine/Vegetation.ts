@@ -10,7 +10,7 @@ import { broadleafGeometry, figGeometry, gumGeometry, lightFoliage, norfolkPineG
 import { ALPINE, type Biome } from './biome.ts';
 import { impostorGeometry, renderImpostorAtlas } from './impostors.ts';
 import { londonExtraTrees, londonGeometries, londonKind, londonOnWater, londonTint } from './londonTrees.ts';
-import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, parkTint, pineTint, sydneyTint } from './season.ts';
+import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, nyPeakTint, parkTint, pineTint, sydneyTint } from './season.ts';
 import { almondGeometry, beachPalmSpots, lagoonPalmSpots, coconutPalmGeometry, forestGeometry, imperialPalmGeometry, rioSpecies, rioTint, sandMask } from './rioTrees.ts';
 import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
@@ -180,6 +180,8 @@ export interface VegetationOptions {
 
 // near-LOD variants: forest-grown (high crown base) and open/edge-grown (foliage to the ground)
 // Sydney and Central Park each use two additional silhouettes.
+const LARCH_LIFT = new THREE.Color(2.6, 2.0, 0.9);
+
 type Kind = 'spruceF' | 'spruceO' | 'beechF' | 'beechO' | 'extraA' | 'extraB';
 const KINDS: Kind[] = ['spruceF', 'spruceO', 'beechF', 'beechO', 'extraA', 'extraB'];
 const STRIDE = 9; // x, y, z, width, height, rot, r, g, b
@@ -327,7 +329,7 @@ export class Vegetation extends WorldGroup {
       }
       : { spruceF: coniferGeometry(1), spruceO: coniferGeometry(1), beechF: broadGeometry(1), beechO: broadGeometry(1), extraA: broadGeometry(1), extraB: broadGeometry(1) };
     const atlas = treeAtlas(biome.atlas);
-    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid') : preserveCoverage(
+    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid', true, !!biome.parkTrees) : preserveCoverage(
       patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
         key: `treecard2:${biome.id}${park ? ':ny' : biome.parkTrees ? ':park' : ''}`,
         wind: true,
@@ -351,7 +353,7 @@ export class Vegetation extends WorldGroup {
     }
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas);
+      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees);
       this.add(...this.hero.meshes);
     } else heroZone.value.z = 0;
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
@@ -375,7 +377,7 @@ export class Vegetation extends WorldGroup {
         blank.dispose();
       });
     }
-    const depthMat = show ? leafDepthMaterial(atlas, 'outside') : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
+    const depthMat = show ? leafDepthMaterial(atlas, 'outside', !!biome.parkTrees) : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -540,16 +542,22 @@ export class Vegetation extends WorldGroup {
         continue;
       }
       const park = o.biome?.parkTrees === true;
-      const conifer = t.kind[i] === 1 && !park;
+      // up at the tree line no beech grows: what the bake took for broadleaf there is larch (biome.larch)
+      const lc = o.biome?.larch;
+      const high = !!lc && t.kind[i] !== 1 && y > lc.above + 100 + r1 * 100;
+      const conifer = (t.kind[i] === 1 || high) && !park;
       // forest edges along the road keep their lower branches, like open-grown trees
       // park trees stand apart on lawns: every one grows the wide, low crown of an open-grown tree
       const edge = t.open[i] === 1 || near.dist < hw + 14 || o.biome?.lawn === true;
       const cr = t.crown[i];
       const med = o.biome?.evergreen === true;
       if (conifer) {
-        const larch = !med && r2 < 0.1 && y > 800;
+        // denser towards the tree line, from a broad band so no contour shows
+        const larch = high || !med && (lc ? r2 < 0.1 + (lc.share - 0.1) * THREE.MathUtils.smoothstep(y + (r1 - 0.5) * 120, lc.above - 150, lc.above + 150) : r2 < 0.1) && y > 800;
         if (med) pineTint(r1, tint);
         else coniferTint(day, y, r1, larch, tint);
+        // the needle texture is a dark spruce green: a larch turned gold has to be lifted well past it
+        if (lc && larch) tint.multiply(LARCH_LIFT);
         // pines: crowns as wide as the canopy model says (open, umbrella-like)
         let w = med ? Math.min(Math.max(cr / 0.3, h * 0.45), h * 1.1) : Math.min(Math.max(cr / 0.24, h * 0.42), h * 0.95);
         // beside the lane a spruce is trimmed up: boughs to the ground hung across the road
@@ -590,7 +598,13 @@ export class Vegetation extends WorldGroup {
           this.leafEdge(route, o, near.index, x, y, z, h);
           if (park && !o.biome?.londonTrees) tint.multiplyScalar(1.19);
         }
-        if (ny) {
+        if (ny && o.biome?.heroTrees) {
+          // peak foliage, one tint for the near tree and its impostor
+          nyPeakTint(sp!, hash2(i, 133), hash2(i, 41), tint);
+          if (near.dist < 17 && h > 6 && hash2(i, 157) < 0.65) falling.push(x, y, z, Math.min(11, h * 0.55));
+          // the elms along the drive reach out until their crowns meet
+          if (sp === 'elm' && near.dist < hw + 12) w *= 1.14;
+        } else if (ny) {
           // A mix of still-green trees and earlier scarlet maples among the amber canopy.
           if (day >= 280 && near.dist < 17 && h > 6 && hash2(i, 157) < 0.65) {
             falling.push(x, y, z, Math.min(11, h * 0.55));

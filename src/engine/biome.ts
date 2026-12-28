@@ -114,6 +114,14 @@ export interface Biome {
   snowBand?: [number, number];
   /** Layered tilted limestone walls, scree, conifer slopes and glacial lakes (Rockies; terrainMaterial banff block). */
   rockies?: boolean;
+  /** Flachgau village houses in detail: plinths, balconies with flower boxes, varied plaster and timber, shaded eaves. */
+  villageHouses?: boolean;
+  /** Showpiece ground: even turf without the photo's smears, grass on the inside of hairpins, none on footpaths. */
+  cleanTurf?: boolean;
+  /** Draw the mapped side streets, driveways and footways in asphalt where the route lies below this height (m): a village start. */
+  villageStreets?: number;
+  /** Share of larches among the conifers above `above` metres, instead of one in ten above 800 m. */
+  larch?: { share: number; above: number };
   /** The Bow Valley's trees: lodgepole pine, spruce, Douglas-fir and yellow aspen in the six tree slots (banffTrees.ts). */
   banffTrees?: boolean;
   /** North American Rockies roadside: wildlife instead of cattle, pickups and motorhomes, no Alpine wayside props (banffLife.ts). */
