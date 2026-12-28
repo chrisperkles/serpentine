@@ -5,6 +5,7 @@
   "outputDirectory": "dist",
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../public/previews/road ../public/routes ../package.json",
   "cleanUrls": true,
+  "redirects": [{ "source": "/coffee", "destination": "https://buy.stripe.com/5kQ8wOarq0p69O90HRaEE00", "permanent": false }],
   "rewrites": [{ "source": "/download", "destination": "/api/download" }],
   "headers": [
     {

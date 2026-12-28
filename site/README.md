@@ -15,6 +15,7 @@ new road in the app appears here by itself, with its own page, once it has a cli
 | Markdown instead of a page, for agents that ask for it | `middleware.js` |
 | Contact, imprint and privacy | `src/contact.html`, `src/privacy.html`; name, address and email in `site.json` |
 | Domain | `url` in `site.json` |
+| `/coffee`, the voluntary support | the redirect in `vercel.json` leads to a Stripe payment link. Amount, texts and invoice are set in Stripe |
 | Visits and clicks | `src/count.js` |
 | `/download`, straight to the newest `.dmg` | `api/download.js` |
 | Sign-ups for iPhone, iPad and Windows | `api/notify.js` |

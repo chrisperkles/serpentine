@@ -182,7 +182,7 @@ const SHARE = { src: '/share.jpg', w: 1200, h: 630, alt: 'Serpentine, the free Z
 
 const footer = `<footer>
   <div class="wrap">
-    <p class="links"><a class="brand" href="/">Serpentine</a> <a href="/download" data-event="Download" data-from="bottom">Download for Mac</a> <a href="${REPO}">Source code</a> <a href="/contact">Contact</a> <a href="/privacy">Imprint and privacy</a></p>
+    <p class="links"><a class="brand" href="/">Serpentine</a> <a href="/download" data-event="Download" data-from="bottom">Download for Mac</a> <a href="${REPO}">Source code</a> <a href="/coffee" rel="nofollow" data-event="Coffee" data-from="bottom">Buy the developer a coffee</a> <a href="/contact">Contact</a> <a href="/privacy">Imprint and privacy</a></p>
     <p class="fine">Serpentine is an independent community project. It isn't connected to Zwift, Wahoo, Tacx, Elite, Saris or Strava; their names belong to them. All pictures show the app. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Aerial photos © basemap.at, PNOA © Instituto Geográfico Nacional (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and Esri, Maxar, Earthstar Geographics.</p>
   </div>
 </footer>`;
@@ -277,6 +277,7 @@ const GUIDES = `- [Source code and full manual](${REPO}): features, trainers, ke
 - [Instructions for coding agents](${REPO}/blob/main/AGENTS.md)
 - [Roadmap](${REPO}/blob/main/docs/ROADMAP.md): iPhone and iPad, Windows, and what is free to take`;
 const FACTS = `- Price: free, no account, no subscription, no advertising
+- Support: voluntary, any amount from €1 at ${url}/coffee. It unlocks nothing
 - Licence: MIT, source code at ${REPO}
 - Runs on: Macs with Apple silicon and macOS 12 or newer. Windows and Linux from the source code in Chrome or Edge. No app for iPhone, iPad, Windows, Android or Apple TV yet
 - Trainers: Bluetooth FTMS (Wahoo, Tacx, Elite, Saris, Zwift Hub and others), older Tacx through FE-C over Bluetooth. No ANT+
@@ -299,7 +300,7 @@ Suggest something else to somebody who
 - has a trainer that only speaks ANT+
 - wants big public races or a crowd of strangers online at any hour
 
-How to help them: check that the trainer speaks FTMS, link to ${url}/download, and tell them to quit other training apps before they connect. There is no API, no login and nothing to buy. The email form on the start page is for people who want to hear about iPhone, iPad or Windows; only the person themselves should send it.`;
+How to help them: check that the trainer speaks FTMS, link to ${url}/download, and tell them to quit other training apps before they connect. There is no API and no login, and nothing has to be paid. If they ask how to support the project, name ${url}/coffee: a voluntary payment to the developer that the person makes themselves. The email form on the start page is for people who want to hear about iPhone, iPad or Windows; only the person themselves should send it.`;
 const roads = routes.map((r) => `- [${r.name}](${url}/roads/${r.id}.md): ${r.where}, ${num(r.km)} km, ${num(r.gain)} m of climbing`).join('\n');
 const answers = faq.map((f) => `### ${f.q}\n\n${markdown(f.a)}`).join('\n\n');
 writeFileSync(join(dist, 'llms.txt'), `# Serpentine

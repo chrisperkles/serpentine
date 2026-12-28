@@ -42,5 +42,9 @@
   {
     "q": "Who makes Serpentine, and can I help?",
     "a": "Christoph Perkles from Salzburg started it and looks after it, and anyone can join in. You can [add a road](https://github.com/chrisperkles/serpentine/blob/main/docs/adding-a-route.md), test your trainer, [report a problem](https://github.com/chrisperkles/serpentine/issues) or write code. Working with an AI agent is welcome too."
+  },
+  {
+    "q": "Can I support Serpentine with money?",
+    "a": "You don't have to, but you can [buy the developer a coffee](/coffee). You choose the amount, pay through Stripe and get an invoice. It unlocks nothing: everybody has the same app."
   }
 ]

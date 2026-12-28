@@ -42,6 +42,9 @@ import middleware from '../site/middleware.js';
   const json = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
   const clip = (id: string) => existsSync(new URL(`public/previews/road/${id}.webm`, root));
   for (const s of json('site/scenes.json')) assert.ok(clip(s.road) && s.place && s.at + s.for <= 8, `scene ${s.road}`);
+  // the coffee button leads to Stripe's own payment page and nowhere else
+  const coffee = json('site/vercel.json').redirects.find((r: { source: string }) => r.source === '/coffee');
+  assert.match(coffee.destination, /^https:\/\/buy\.stripe\.com\/\w+$/);
   // links in the answers are complete addresses or start at the root: the texts are also shown away from the site
   for (const f of json('site/faq.json')) for (const [, link] of f.a.matchAll(/\]\(([^)]*)\)/g)) assert.match(link, /^(https:\/\/|\/)/, f.q);
 }
