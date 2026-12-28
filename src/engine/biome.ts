@@ -85,6 +85,8 @@ export interface Biome {
   film?: boolean;
   /** Share of the sunbeams' mist strength (open sea and bright stone wash out at 1). */
   filmMist?: number;
+  /** Strength of the film look's sunbeam mist (default 1): open city streets and rivers whited out towards the sun. */
+  beams?: number;
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
   heroTrees?: boolean;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */

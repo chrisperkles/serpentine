@@ -55,6 +55,8 @@ export function londonColour(c: string | undefined): THREE.Color | null {
     const col = new THREE.Color().setStyle(css, THREE.SRGBColorSpace);
     const hsl = { h: 0, s: 0, l: 0 };
     col.getHSL(hsl, THREE.SRGBColorSpace);
+    // a tagged green wall reads as mint paint on a tower block: leave it to the district's brick and stone
+    if (hsl.h > 0.155 && hsl.h < 0.5 && hsl.s > 0.05) return null;
     // keep hue, tame the extremes: pure black, pure white and garish orange were all in the data
     return col.setHSL(hsl.h, Math.min(hsl.s, 0.5), Math.min(Math.max(hsl.l, 0.3), 0.8), THREE.SRGBColorSpace);
   } catch {
@@ -77,6 +79,12 @@ export function setLondonRoute(index: RouteIndex) {
     const h = index.nearest(x, z, 700);
     return h.index < 0 ? -1 : h.index * step;
   };
+}
+
+function footprint(r: ArrayLike<number>): number {
+  let a = 0;
+  for (let i = 0; i < r.length; i += 2) a += r[i] * r[(i + 3) % r.length] - r[(i + 2) % r.length] * r[i + 1];
+  return Math.abs(a) / 2;
 }
 
 /** Everything the facade of one London footprint needs, chosen from district, tags and a hash of its id. */
@@ -112,10 +120,32 @@ export function addLondonBlock(
   }
   const tagged = londonColour(bld.wallColour);
   if (tagged && !(mat === 'glass')) wall = tagged;
+  // a very pale tag (the Shell Centre's beige) is stone: in the brick shader it came out lime-washed
+  if (surf === LBRICK && /^#f[0-9a-f]f[0-9a-f]/i.test(bld.wallColour ?? '')) {
+    surf = LSTONE;
+    wall = pick(PORTLAND, seed);
+  }
   wall = wall!.clone().multiplyScalar(0.94 + rnd(seed + 5) * 0.12);
   opts.monument = LMONUMENT.test(bld.name ?? '') || (!!bld.part && !!bld.wallColour && mat !== 'glass' && mat !== 'metal');
   opts.surf = surf;
   opts.wall = wall;
+  // Regent Street and the Quadrant: one warm cream stone front, which read as grey render in the street's shade
+  if (s > 11900 && s < 13250 && surf === LSTONE && mat !== 'glass') {
+    opts.wall = new THREE.Color().setStyle('#d8c9a6', THREE.SRGBColorSpace).multiplyScalar(0.94 + rnd(seed + 9) * 0.12);
+  }
+  // the Palace of Westminster and its neighbours on Parliament Square are honey-coloured limestone, not Portland
+  if (s > 22800 && s < 23450 && (bld.part || opts.monument) && mat !== 'glass') {
+    opts.surf = LSTONE;
+    opts.wall = new THREE.Color().setStyle('#c7a873', THREE.SRGBColorSpace).multiplyScalar(0.94 + rnd(seed + 9) * 0.12);
+  }
+  // lodges, kiosks and huts beside Hyde Park and St James's Park stood as tall white towers with steep hats
+  if (((s > 1500 && s < 5200) || s > 23450) && (!bld.part || bld.height < 8) && !LMONUMENT.test(bld.name ?? '') && footprint(bld.ring) < 320) {
+    bld = { ...bld, height: Math.min(bld.height, 4.6), heightTagged: true };
+    opts.surf = LBRICK;
+    opts.wall = pick(STOCK, seed).clone();
+    opts.banded = false;
+    opts.monument = false;
+  }
   opts.roof = pick(SLATE, seed + 7);
   opts.banded = surf !== LBRICK;
   // OSM maps many terraces at their eaves or as two floors; a Nash terrace is three floors and an attic
@@ -353,7 +383,8 @@ export const LONDON_GLSL = /* glsl */ `
       float sf = wide > 0.5 ? fract(uc / (shopW * 2.0)) : fract(uc / shopW);
       float sh = fHash(vec2(seg, bid * 13.0));
       float sh2 = fHash(vec2(seg, bid * 29.0 + 3.0));
-      float retail = step(0.3, h5) * (1.0 - isStucco * 0.7) * (1.0 - isPalace);
+      // stucco terraces are houses: a part share of the shop front showed through them as ghost windows
+      float retail = step(0.3, h5) * (1.0 - isStucco) * (1.0 - isPalace);
       float gy = hy / gfh;
       // fascia paint: black, racing green, oxblood, navy, cream, slate, mustard; every shop its own
       vec3 paint = vec3(0.035, 0.035, 0.04);

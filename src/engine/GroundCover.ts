@@ -209,6 +209,35 @@ export interface GroundCoverOptions {
   biome?: Biome;
 }
 
+/** Whether a point is on one of the drawn footpaths (segments in 8 m cells). */
+function pathTest(lines: { pts: Float32Array; half: number }[]): (x: number, z: number) => boolean {
+  const grid = new Map<number, number[]>();
+  for (const { pts, half } of lines) {
+    const r = half + 0.25;
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const ax = pts[i], az = pts[i + 1], bx = pts[i + 2], bz = pts[i + 3];
+      for (let cx = Math.floor((Math.min(ax, bx) - r) / 8); cx <= Math.floor((Math.max(ax, bx) + r) / 8); cx++) {
+        for (let cz = Math.floor((Math.min(az, bz) - r) / 8); cz <= Math.floor((Math.max(az, bz) + r) / 8); cz++) {
+          const k = cx * 100003 + cz;
+          let l = grid.get(k);
+          if (!l) grid.set(k, (l = []));
+          l.push(ax, az, bx, bz, r);
+        }
+      }
+    }
+  }
+  return (x, z) => {
+    const l = grid.get(Math.floor(x / 8) * 100003 + Math.floor(z / 8));
+    if (!l) return false;
+    for (let i = 0; i < l.length; i += 5) {
+      const ax = l[i], az = l[i + 1], dx = l[i + 2] - ax, dz = l[i + 3] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < l[i + 4]) return true;
+    }
+    return false;
+  };
+}
+
 export class GroundCover extends THREE.Group {
   private o: GroundCoverOptions;
   private plantings?: Plantings;
@@ -419,7 +448,7 @@ export class GroundCover extends THREE.Group {
 
   private addHero() {
     const o = this.o;
-    const onPath = this.biome.lawn ? this.onPath() : null;
+    const onPath = this.biome.londonTrees ? pathTest(this.pathLines) : this.biome.lawn ? this.onPath() : null;
     this.hero = new HeroGround({
       drawn: o.drawn!,
       roadEdge: (x, z) => {
@@ -431,6 +460,9 @@ export class GroundCover extends THREE.Group {
         if (o.isWater?.(x, z) || onPath?.(x, z)) return true;
         // the townsite's pavements carry no blades (banffTown.ts)
         if (this.biome.townGround && o.coverAt?.(x, z) === 2) return true;
+        // a city's blades grow on park lawns only: never on the pavement, a footpath, a square or a yard
+        if (this.biome.londonTrees && ((o.coverAt?.(x, z) ?? 0) !== 1 || onPath!(x, z)
+          || o.index.nearest(x, z, o.halfWidth + 20).dist < o.halfWidth + STREET_LEDGE + 0.15)) return true;
         if (!this.onOtherRoad(x, z)) return false;
         // OSM's line of our own road is wider than the asphalt and a little off: along the edge only a side road counts,
         // one that is still there 5 m further out
