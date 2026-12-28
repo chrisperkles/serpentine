@@ -48,7 +48,20 @@ people can just install:
 - **Signing.** Without a certificate Windows warns about an unknown publisher. Chris decides whether to pay for one.
 - 🙋 **Trainer test** on Windows: pairing, reconnect, Zwift Ride.
 
-## 4. Routes from riders
+## 4. Website: rideserpentine.com
+
+Few people see Serpentine: 65 visitors on GitHub in the two weeks before 2026-12-28. The page is built
+([site/README.md](../site/README.md)) and not online yet.
+
+- **Go live.** Chris buys the domain, adds a postal address and an email for the imprint, and connects Vercel and the
+  storage for sign-ups. Then test one real sign-up.
+- **Daily count.** Downloads, updates and how much the app is used, on the
+  [`stats` branch](https://github.com/chrisperkles/serpentine/tree/stats). It starts by itself on `main`; visitor
+  numbers need a `TRAFFIC_TOKEN` (see `.github/workflows/stats.yml`).
+- **Better pictures.** The clips are 960 × 540 and look soft on a big screen. Record the opening clip again at
+  1920 × 1080.
+
+## 5. Routes from riders
 
 - 🙋 **Colorado first.** The same rider has a route ready and more planned. How to bring it in:
   [adding-a-route.md](adding-a-route.md), with a section for North America.
@@ -60,7 +73,7 @@ people can just install:
 - 🙋 **Miles and feet** as a setting; everything is metric today.
 - **The automatic review agent** for pull requests, promised in CONTRIBUTING.md and not set up yet.
 
-## 5. Art: every route to APPROVE
+## 6. Art: every route to APPROVE
 
 No route has passed the art review yet (`docs/art/scorecard.md`). The loop is brief → build → capture → review, as
 in AGENTS.md. What Chris cares about: the surroundings, meaning trees, buildings and the feel of the real place. Not
@@ -115,13 +128,13 @@ Older findings, from November. Much was rebuilt since, so look before fixing:
 - **Dead-end spurs** where the rider turns on the spot, in Vienna, Sydney, Wachau, Neusiedler See and Wolfgangsee
   (`node scripts/bake-routes.mjs --despur`). Cleaning shortens a route and shifts best times; Chris has not decided.
 
-## 6. Strava for everyone
+## 7. Strava for everyone
 
 Planned for 1.2 and not started. Rides go to Strava by themselves at the end, and friends connect without creating
 their own Strava API app. Decide first: one Serpentine Strava app with a tiny token service holding its secret (Strava
 caps new apps at a single athlete until it approves more), or keep "bring your own app" and add the upload only.
 
-## 7. Riding
+## 8. Riding
 
 - **Group rides:** group workouts, quick messages, following a friend with the camera, ride files as ghosts.
 - **In a group,** a camera at head height mostly shows backsides: keep the chase camera above the riders. Riders far
@@ -133,7 +146,7 @@ caps new apps at a single athlete until it approves more), or keep "bring your o
   Karoo for GPS and barometric height) and plays it at the rider's speed. Serpentine could play an MP4 the same way,
   gradient from the DEM; a GoPro with GPS writes the track into the file. Spike: one Gaisberg take.
 
-## 8. One world: Serpentine Island
+## 9. One world: Serpentine Island
 
 The full plan, with the map: [world/README.md](world/README.md). All routes on one invented island, joined by new
 roads, like Los Santos in GTA or Zwift's Watopia: ride anywhere, take any turn, and still ride the famous climbs as
