@@ -10,15 +10,18 @@ import { broadleafGeometry, figGeometry, gumGeometry, lightFoliage, norfolkPineG
 import { ALPINE, type Biome } from './biome.ts';
 import { impostorGeometry, renderImpostorAtlas } from './impostors.ts';
 import { londonExtraTrees, londonGeometries, londonKind, londonOnWater, londonTint } from './londonTrees.ts';
-import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, parkTint, pineTint, sydneyTint } from './season.ts';
+import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, nyPeakTint, parkTint, pineTint, sydneyTint } from './season.ts';
 import { almondGeometry, beachPalmSpots, lagoonPalmSpots, coconutPalmGeometry, forestGeometry, imperialPalmGeometry, rioSpecies, rioTint, sandMask } from './rioTrees.ts';
 import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
+import { heroBanffFull, heroBanffMid } from './heroBanff.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
 import { heroPine, pineGlow } from './heroPine.ts';
 import { leafShrubGeometry } from './southGround.ts';
 import { sydneyHero, type SydneyHeroKind } from './sydneyHero.ts';
+import { heroRio, swayFronds } from './heroRio.ts';
+import { londonHeroModels, londonLeaves } from './heroLondon.ts';
 import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
@@ -183,6 +186,8 @@ export interface VegetationOptions {
 
 // near-LOD variants: forest-grown (high crown base) and open/edge-grown (foliage to the ground)
 // Sydney and Central Park each use two additional silhouettes.
+const LARCH_LIFT = new THREE.Color(2.6, 2.0, 0.9);
+
 type Kind = 'spruceF' | 'spruceO' | 'beechF' | 'beechO' | 'extraA' | 'extraB';
 const KINDS: Kind[] = ['spruceF', 'spruceO', 'beechF', 'beechO', 'extraA', 'extraB'];
 const STRIDE = 9; // x, y, z, width, height, rot, r, g, b
@@ -271,9 +276,10 @@ export class Vegetation extends WorldGroup {
     if (show || pines || syd) this.nearDistance = 120;
     // The full trees now cost more. Switch distant blocks to the six baked silhouettes earlier.
     if (biome.parkTrees && !show) this.nearDistance = 165;
+    const rioHero = show && biome.rioTrees ? heroRio() : null;
     // Rio: coconut palm (F) and imperial palm (O), tropical almond (F) and ficus street tree (O), forest dome (A), fig (B)
     const near4: Record<'spruceF' | 'spruceO' | 'beechF' | 'beechO', THREE.BufferGeometry> & Partial<Record<Kind, THREE.BufferGeometry>> = biome.rioTrees
-      ? {
+      ? rioHero?.mid ?? {
         spruceF: coconutPalmGeometry(3),
         spruceO: imperialPalmGeometry(5),
         beechF: almondGeometry(2),
@@ -282,7 +288,7 @@ export class Vegetation extends WorldGroup {
         extraB: figGeometry(5),
       }
       : biome.banffTrees
-      ? banffGeometries()
+      ? show ? heroBanffMid() : banffGeometries()
       : biome.sydneyTrees
       ? {
         spruceF: norfolkPineGeometry(3),
@@ -293,7 +299,7 @@ export class Vegetation extends WorldGroup {
         extraB: gumGeometry('coastal', 6),
       }
       : biome.londonTrees
-      ? londonGeometries()
+      ? show ? londonHeroModels(false) : londonGeometries()
       : biome.parkTrees && show
       ? parkModels(false)
       : biome.parkTrees
@@ -348,9 +354,8 @@ export class Vegetation extends WorldGroup {
         extraB: impostorGeometry(5, cells, pines ? 0.84 : undefined),
       }
       : { spruceF: coniferGeometry(1), spruceO: coniferGeometry(1), beechF: broadGeometry(1), beechO: broadGeometry(1), extraA: broadGeometry(1), extraB: broadGeometry(1) };
-    const atlasUrl = pines ? '/textures/foliage-pine.png' : syd ? '/textures/foliage-sydney.png' : biome.atlas;
-    const atlas = treeAtlas(atlasUrl);
-    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid') : preserveCoverage(
+    const atlas = treeAtlas(biome.atlas);
+    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid', true, !!biome.parkTrees) : preserveCoverage(
       patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
         key: `treecard2:${biome.id}${park ? ':ny' : biome.parkTrees ? ':park' : ''}`,
         wind: true,
@@ -360,8 +365,8 @@ export class Vegetation extends WorldGroup {
     );
     if (!show) lightFoliage(nearMat, !!biome.parkTrees);
     // the full trees near the camera; the simpler ones make room for them (heroTrees.ts)
-    const full = show
-      ? biome.parkTrees ? Object.values(parkModels(true)).map((g) => [g]) : [
+    const full = rioHero ? rioHero.full : show
+      ? biome.banffTrees ? heroBanffFull() : biome.parkTrees ? Object.values(biome.londonTrees ? londonHeroModels(true) : parkModels(true)).map((g) => [g]) : [
         [heroSpruce(1, 0.36, true), heroSpruce(21, 0.42, true)], [heroSpruce(5, 0.07, true), heroSpruce(25, 0.12, true)],
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
       ]
@@ -370,8 +375,14 @@ export class Vegetation extends WorldGroup {
     const heroKinds = pines ? PINE_KINDS : syd ? SYD_KINDS : full ? KINDS.slice(0, full.length) : [];
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, heroKinds.map((k) => all.map((l) => l[k])), atlas);
+      this.hero = new HeroTrees(full, heroKinds.map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : undefined);
       this.add(...this.hero.meshes);
+      if (rioHero) {
+        swayFronds(this.hero.meshes[0].material as THREE.Material);
+        swayFronds(nearMat);
+      }
+      // one material for all the full trees
+      if (biome.londonTrees) londonLeaves(this.hero.meshes[0].material as THREE.Material);
     } else heroZone.value.z = 0;
     // the middle-distance trees of the showpiece slots step aside inside the hero zone
     const midKinds = pines ? PINE_KINDS : syd ? SYD_KINDS : [];
@@ -381,6 +392,7 @@ export class Vegetation extends WorldGroup {
       pineGlow(pineMat!);
       pineGlow(this.hero!.meshes[0].material as THREE.Material);
     }
+    if (show && biome.londonTrees) londonLeaves(nearMat);
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     blank.needsUpdate = true;
     const farMat = o.renderer
@@ -398,14 +410,14 @@ export class Vegetation extends WorldGroup {
       const far6 = [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB];
       // impostors are drawn from the full trees, in KINDS order
       if (full) heroKinds.forEach((k, i) => (far6[KINDS.indexOf(k)] = full[i][0]));
-      void treeAtlasReady(atlasUrl).then((tex) => {
+      void treeAtlasReady(biome.atlas).then((tex) => {
         if (this.disposed) return;
         farMat.map = renderImpostorAtlas(renderer, far6.slice(0, full && !pines && !syd ? full.length : six ? 6 : 4), tex);
         farMat.needsUpdate = true;
         blank.dispose();
       });
     }
-    const depthMat = show ? leafDepthMaterial(atlas, 'outside') : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
+    const depthMat = show ? leafDepthMaterial(atlas, 'outside', !!biome.parkTrees) : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -571,16 +583,22 @@ export class Vegetation extends WorldGroup {
         continue;
       }
       const park = o.biome?.parkTrees === true;
-      const conifer = t.kind[i] === 1 && !park;
+      // up at the tree line no beech grows: what the bake took for broadleaf there is larch (biome.larch)
+      const lc = o.biome?.larch;
+      const high = !!lc && t.kind[i] !== 1 && y > lc.above + 100 + r1 * 100;
+      const conifer = (t.kind[i] === 1 || high) && !park;
       // forest edges along the road keep their lower branches, like open-grown trees
       // park trees stand apart on lawns: every one grows the wide, low crown of an open-grown tree
       const edge = t.open[i] === 1 || near.dist < hw + 14 || o.biome?.lawn === true;
       const cr = t.crown[i];
       const med = o.biome?.evergreen === true;
       if (conifer) {
-        const larch = !med && r2 < 0.1 && y > 800;
+        // denser towards the tree line, from a broad band so no contour shows
+        const larch = high || !med && (lc ? r2 < 0.1 + (lc.share - 0.1) * THREE.MathUtils.smoothstep(y + (r1 - 0.5) * 120, lc.above - 150, lc.above + 150) : r2 < 0.1) && y > 800;
         if (med) pineTint(r1, tint);
         else coniferTint(day, y, r1, larch, tint);
+        // the needle texture is a dark spruce green: a larch turned gold has to be lifted well past it
+        if (lc && larch) tint.multiply(LARCH_LIFT);
         // pines: crowns as wide as the canopy model says (open, umbrella-like)
         let w = med ? Math.min(Math.max(cr / 0.3, h * 0.45), h * 1.1) : Math.min(Math.max(cr / 0.24, h * 0.42), h * 0.95);
         // beside the lane a spruce is trimmed up: boughs to the ground hung across the road
@@ -613,6 +631,8 @@ export class Vegetation extends WorldGroup {
           kind = londonKind(sp, hash2(i, 59));
           ht = h * (0.82 + hash2(i, 47) * 0.36);
           w = Math.min(w * (0.76 + hash2(i, 49) * 0.48), 30);
+          // open-grown London crowns are about as broad as tall; narrower ones read as balls on stalks
+          if (o.biome.heroTrees) w = Math.min(Math.max(w, ht * 0.82), 30);
         }
         const ny = o.biome?.buildings === 'manhattan';
         const alt = park && !o.biome?.londonTrees && hash2(i, 107) < 0.5;
@@ -621,7 +641,13 @@ export class Vegetation extends WorldGroup {
           this.leafEdge(route, o, near.index, x, y, z, h);
           if (park && !o.biome?.londonTrees) tint.multiplyScalar(1.19);
         }
-        if (ny) {
+        if (ny && o.biome?.heroTrees) {
+          // peak foliage, one tint for the near tree and its impostor
+          nyPeakTint(sp!, hash2(i, 133), hash2(i, 41), tint);
+          if (near.dist < 17 && h > 6 && hash2(i, 157) < 0.65) falling.push(x, y, z, Math.min(11, h * 0.55));
+          // the elms along the drive reach out until their crowns meet
+          if (sp === 'elm' && near.dist < hw + 12) w *= 1.14;
+        } else if (ny) {
           // A mix of still-green trees and earlier scarlet maples among the amber canopy.
           if (day >= 280 && near.dist < 17 && h > 6 && hash2(i, 157) < 0.65) {
             falling.push(x, y, z, Math.min(11, h * 0.55));
@@ -671,10 +697,10 @@ export class Vegetation extends WorldGroup {
         if (Math.abs(raw - y) > 1.5) continue;
         const r1 = hash2(sp.seed, 17), r2 = hash2(sp.seed, 29), q = hash2(sp.seed, 53);
         // rows are planes; a mapped street tree is a plane, lime or chestnut
-        const kind: Kind = londonKind(sp.row || q < 0.4 ? 'plane' : q < 0.7 ? 'elm' : 'oak', hash2(sp.seed, 59));
+        const kind: Kind = sp.row && o.biome?.heroTrees ? 'spruceF' : londonKind(sp.row || q < 0.4 ? 'plane' : q < 0.7 ? 'elm' : 'oak', hash2(sp.seed, 59));
         londonTint(kind === 'spruceF' || kind === 'extraA' ? 'plane' : kind === 'spruceO' || kind === 'extraB' ? 'lime' : 'oak', day, y, r1, tint);
         const ht = sp.h * (0.84 + hash2(sp.seed, 47) * 0.32);
-        add(kind, sp.x, y - 0.3, sp.z, Math.min(sp.h * (sp.row ? 0.62 : 0.72) * (0.8 + r2 * 0.4), 28), ht, r2 * 6.283, tint);
+        add(kind, sp.x, y - 0.3, sp.z, Math.min(sp.h * (o.biome?.heroTrees ? (sp.row ? 0.82 : 0.9) : sp.row ? 0.62 : 0.72) * (0.8 + r2 * 0.4), 28), ht, r2 * 6.283, tint);
       }
     }
     if (sydney && o.biome?.rioTrees) {
@@ -705,8 +731,29 @@ export class Vegetation extends WorldGroup {
       };
       row(beachPalmSpots(route, sydney.seaDist, hw), false);
       row(lagoonPalmSpots(route, hw), true);
+      // Showpiece: the banks and hillsides beside the streets carry real shrubs and small crowns, not paint alone
+      if (o.biome.heroTrees) {
+        for (let i = 2; i < route.n - 2; i += Math.ceil(5 / route.step)) {
+          const h = route.heading[i], rx = Math.cos(h), rz = Math.sin(h);
+          for (const side of [-1, 1]) {
+            for (let k = 0; k < 4; k++) {
+              const seed = i * 53 + side * 7 + k;
+              const d = (hw + 3.6 + k * 5.5 + hash2(seed, 1) * 5) * side, al = (hash2(seed, 2) - 0.5) * 5;
+              const x = route.x[i] + rx * d + rz * al, z = route.z[i] + rz * d - rx * al;
+              const y = plantingHeight(x, z);
+              if (!Number.isFinite(y)) continue;
+              // only where the ground really slopes: pavements, sand and parks stay as they are
+              if (!(Math.max(Math.abs(o.heightAt(x + 3, z) - y), Math.abs(o.heightAt(x, z + 3) - y)) > 0.9)) continue;
+              const size = 2.4 + 4.2 * hash2(seed, 3) * Math.min(1, 0.4 + k * 0.3);
+              rioTint('forest', hash2(seed, 5), hash2(seed, 6), tint).multiplyScalar(1.25);
+              add('extraA', x, y - size * 0.28, z, size * 1.35, size, hash2(seed, 7) * 6.283, tint);
+            }
+          }
+        }
+      }
       // Tropical almonds along the Botafogo and Leblon pavements, and on
       // the inland side of the lagoon. Leave gaps at driveways and crossings.
+      const grates: number[] = [];
       for (let i = Math.ceil(7900 / route.step); i < route.n - 8; i += Math.ceil(14 / route.step)) {
         const s = i * route.step;
         if (route.tunnels.some(([a, b]) => s > a - 25 && s < b + 25)) continue;
@@ -724,9 +771,33 @@ export class Vegetation extends WorldGroup {
           const ph = 8.5 + 4 * hash2(seed, 3);
           rioTint('almond', hash2(seed, 5), hash2(seed, 6), tint);
           add('beechF', x, y - 0.35, z, ph, ph, hash2(seed, 7) * 6.283, tint);
+          grates.push(x, y, z, -h);
+          // a second, looser row out in the squares and verges behind, so the open ground is not bare
+          if (!o.biome.heroTrees) continue;
+          const d2 = d + side * (7 + 5 * hash2(seed, 8)), x2 = route.x[i] + Math.cos(h) * d2, z2 = route.z[i] + Math.sin(h) * d2;
+          const y2 = plantingHeight(x2, z2);
+          const mx = Math.floor((x2 - x0) / cell), mz = Math.floor((z2 - z0) / cell);
+          if (!Number.isFinite(y2) || y2 < 0.6 || Math.abs(y2 - y) > 0.8 || mx < 0 || mz < 0 || mx >= W || mz >= H || mask[mz * W + mx]) continue;
+          if (index.nearest(x2, z2, hw + 4).index >= 0) continue;
+          rioTint(hash2(seed, 9) < 0.6 ? 'almond' : 'forest', hash2(seed, 5), hash2(seed, 6), tint);
+          add(hash2(seed, 9) < 0.6 ? 'beechF' : 'beechO', x2, y2 - 0.35, z2, ph * 0.9, ph * 0.9, hash2(seed, 10) * 6.283, tint);
+          grates.push(x2, y2, z2, -h);
         }
       }
+      if (o.biome.heroTrees) this.treeGrates(grates);
     } else if (sydney) this.promenadePines(route, index, osm, o, sydney, mask, W, H, x0, z0, cell, tallAt, tkey, add, tint);
+  }
+
+  /** Rio's street trees stand in square iron grates set into the pavement. */
+  private treeGrates(at: number[]) {
+    const ring = new THREE.RingGeometry(0.34, 0.95, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2);
+    const mat = patchMaterial(new THREE.MeshLambertMaterial({ color: new THREE.Color(0.028, 0.026, 0.024) }), { key: 'rio-grate' });
+    const mesh = new THREE.InstancedMesh(ring, mat, at.length / 4);
+    const m = new THREE.Matrix4();
+    for (let k = 0; k < at.length; k += 4) mesh.setMatrixAt(k / 4, m.makeRotationY(at[k + 3]).setPosition(at[k], at[k + 1] + 0.09, at[k + 2]));
+    mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    this.add(mesh);
   }
 
   /**

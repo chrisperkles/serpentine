@@ -87,6 +87,8 @@ export interface Biome {
   filmMist?: number;
   /** Share of the volumetric clouds' cover (CloudDome.ts): few fair-weather clouds over southern coasts. */
   filmClouds?: number;
+  /** Strength of the film look's sunbeam mist (default 1): open city streets and rivers whited out towards the sun. */
+  beams?: number;
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
   heroTrees?: boolean;
   /** Aleppo pines built pad by pad with single needles, umbrella crowns on crooked trunks (heroPine.ts). */
@@ -110,6 +112,14 @@ export interface Biome {
   snowBand?: [number, number];
   /** Layered tilted limestone walls, scree, conifer slopes and glacial lakes (Rockies; terrainMaterial banff block). */
   rockies?: boolean;
+  /** Flachgau village houses in detail: plinths, balconies with flower boxes, varied plaster and timber, shaded eaves. */
+  villageHouses?: boolean;
+  /** Showpiece ground: even turf without the photo's smears, grass on the inside of hairpins, none on footpaths. */
+  cleanTurf?: boolean;
+  /** Draw the mapped side streets, driveways and footways in asphalt where the route lies below this height (m): a village start. */
+  villageStreets?: number;
+  /** Share of larches among the conifers above `above` metres, instead of one in ten above 800 m. */
+  larch?: { share: number; above: number };
   /** The Bow Valley's trees: lodgepole pine, spruce, Douglas-fir and yellow aspen in the six tree slots (banffTrees.ts). */
   banffTrees?: boolean;
   /** North American Rockies roadside: wildlife instead of cattle, pickups and motorhomes, no Alpine wayside props (banffLife.ts). */
@@ -118,6 +128,11 @@ export interface Biome {
   yellowCentre?: boolean;
   /** Pavement instead of meadow inside the townsite only (banffTown.ts): the `streets` ground, gated by the built-up mask. */
   townGround?: boolean;
+  /** Colours of the showpiece's grass blades (linear): green and straw, how far it leans to straw, and whether
+   * beech saplings stand under the trees. Default: the Alpine October meadow. */
+  heroGrass?: { green: [number, number, number]; straw: [number, number, number]; dry: number; tall: number; saplings: boolean; density: number };
+  /** Sunbeam haze against the default: thin in dry mountain air, where it washed out every view towards the sun. */
+  shaftGain?: number;
   // (Banff fields go above this line)
   // ----- London Parks & Thames: fields -----
   /** The route lies well above the sea: no sea-level water in the terrain shader and no ocean plane. */
@@ -140,6 +155,8 @@ export interface Biome {
   promenade?: { spans: [number, number, 1 | 2][]; width: number };
   /** Sun [elevation°, azimuth°] for a time preset on this route (the presets are Salzburg's October sun). */
   sunTimes?: Record<string, [number, number]>;
+  /** Added to the cumulus coverage (negative: scattered fair-weather clouds). */
+  cloudShift?: number;
   // (Rio fields go above this line)
 }
 
@@ -240,6 +257,8 @@ export const BANFF: Biome = {
   banffLife: true,
   yellowCentre: true,
   townGround: true,
+  heroGrass: { green: [0.2, 0.22, 0.065], straw: [0.56, 0.4, 0.14], dry: 0.45, tall: 1.6, saplings: false, density: 0.6 },
+  shaftGain: 0.4,
   dash: [3, 9],
 };
 

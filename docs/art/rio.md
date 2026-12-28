@@ -118,3 +118,25 @@ Checked the seafront, Botafogo and the lagoon at noon. The Sunday crowd now load
 pavement. Walkers and families use the mosaic side and faster traffic leaves the cyclist room.
 More palms line the two promenades. Tropical almonds shade the inland streets. Distant slopes show
 forest and weathered granite. The rock treatment uses the existing elevation mesh. Independent review is pending.
+
+## Showpiece pass · 2026-12-28
+
+Film light (scattered cumulus, thin sea haze), coconut and imperial palms and tropical almonds built frond by frond
+near the camera, green banks and hillsides, kiosks with glazed counters. Facades with split or continuous balconies,
+awnings, air conditioners, shop fronts and lobby doors, more cream, sand, pale green and terracotta. Inland ground in
+pedra portuguesa with planting beds, trees in grates, parked cars on the side streets. The Copacabana Palace with its
+arcade, cornices and flags.
+
+**Golden hour.** Sun at 259 degrees, 8.6 degrees up: peach sky all round, warm fill, a glitter road on the water.
+
+**Hero moment: km 15.6 to 16.4.** The road runs at 253 degrees, straight at Dois Irmaos (bearing 251 to 253,
+6 to 9 degrees up) with the sun just right of them over the lagoon. Both brothers line up one behind the other from
+here, so they read as one sharp peak. Pedra da Gavea (844 m in the terrain, about 7.6 km, bearing 257) is only a
+small flat nub to their right: it cannot be the big silhouette from this road, and should not be planned as one.
+The pair also shows well, side on, around km 13.6.
+
+**Cheat.** The statue of Christ is drawn 1.8 times life size and takes only 15 % of the haze, or its arms vanish
+from the road at km 10.15.
+
+Open: blocky people and vehicles, smooth grey-green banks at km 12, plain side walls on town houses. Independent
+review is pending.

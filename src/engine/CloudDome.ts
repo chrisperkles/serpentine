@@ -55,7 +55,7 @@ void main() {
   float mu = dot(rd, uSunDir);
   float ph = 0.55 + 0.9 * pow(max(mu, 0.0), 8.0) + 0.6 * pow(max(mu, 0.0), 40.0);
   float T = 1.0; vec3 L = vec3(0.0);
-  vec3 sky = mix(uZenith, vec3(0.6, 0.7, 0.86), 0.55) * 0.75;
+  vec3 sky = mix(uZenith, uCoolHz * vec3(0.732, 0.795, 0.896), 0.55) * 0.75;
   float jit = atmoHash(gl_FragCoord.xy);
   for (int i = 0; i < N; i++) {
     vec3 p = rd * (t0 + (float(i) + jit) * dt);

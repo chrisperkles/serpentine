@@ -100,5 +100,7 @@ Second review 2026-10-12 (`research/kitzbueheler-horn/review-2026-10-12-r2.md`):
 
 Round 3, 2026-10-12: route extended to the Alpenhaus (10.13 km), which is now dark timber with grey metal roofs from its OSM footprint, cows beside it; the km 4.7 "house" is a hay shed (24 m² in OSM); no centre line; tufts lit like the turf (no dark spikes); shade less teal. The blue patch at 1.4 km is a real OSM water polygon (316102983) and the grey bands at the old end are real asphalt side roads.
 
+**2026-12-28** · Showpiece look: grass to the hairpin bends, mapped side streets in the village (below 790 m), golden larch towards the tree line (species still unsourced: a normal Tirol subalpine stand, set by eye), thinner sunbeams above 1300 m.
+
 **2026-12-13** · Late sun and meadow edges on the climb.
 Chase comparison at 8.95 km (golden). Independent visual review pending.

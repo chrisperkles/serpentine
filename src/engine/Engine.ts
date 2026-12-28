@@ -24,7 +24,7 @@ import { ASPHALT_LIFT, Road } from './Road.ts';
 import { Sky } from './Sky.ts';
 import { Terrain } from './Terrain.ts';
 import { TerrainShadow } from './TerrainShadow.ts';
-import { buildHoodoos } from './banffRock.ts';
+import { buildHoodoos, HOODOO_IN } from './banffRock.ts';
 import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask } from './terrainMaterial.ts';
 import { Vegetation } from './Vegetation.ts';
 import { GroundCover } from './GroundCover.ts';
@@ -108,6 +108,7 @@ export class Engine {
   private ao: N8AOPostPass;
   /** Showpiece routes: tree shadows out to 170 m (a shadow map, not a light), sunbeams through them, cumulus. */
   private sunFar = new THREE.DirectionalLight(0x000000, 0);
+  private beamStrength = 0;
   private farAge = 0;
   private shafts: SunShaftsPass;
   private clouds: CloudDome | null = null;
@@ -335,8 +336,8 @@ export class Engine {
     // valley-fog inversions sit a fixed height above the valley floor of the route
     atmo.uFogTop.value = t.fogAbove !== undefined && this.world ? this.world.route.minEle + t.fogAbove : -1e4;
     this.farAge = 0;
-    this.shafts.strength.value = (t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052) * (this.biome?.filmMist ?? 1);
-    this.clouds?.start(Math.min(0.56, 0.32 + t.cloudCover * 0.42) * (this.biome?.filmClouds ?? 1));
+    this.beamStrength = (t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052) * (this.biome?.filmMist ?? 1) * (this.biome?.shaftGain ?? 1);
+    this.clouds?.start(Math.min(0.56, 0.32 + t.cloudCover * 0.42) * (this.biome?.filmClouds ?? 1) + (this.biome?.cloudShift ?? 0));
     this.sun.color.setRGB(...t.sun);
     this.sun.intensity = t.sunIntensity;
     this.hemi.color.setRGB(...t.ambientSky);
@@ -376,7 +377,7 @@ export class Engine {
     this.biome = biome;
     if (biome.film) {
       this.clouds ??= new CloudDome();
-      this.clouds.start(0.5);
+      this.clouds.start(0.5 + (biome.cloudShift ?? 0));
     } else {
       this.clouds?.dispose();
       this.clouds = null;
@@ -468,7 +469,8 @@ export class Engine {
         if (rn.index >= 0) {
           const dx = hx - route.x[rn.index], dz = hz - route.z[rn.index];
           const dl = Math.hypot(dx, dz) || 1;
-          landmarks.add(buildHoodoos(hx + (dx / dl) * 40, hz + (dz / dl) * 40, dx / dl, dz / dl, (x, z) => terrain.groundHeight(x, z)));
+          // drawn nearer than the real ones (120 m and more down the bluff, which the 30 m model lacks): seen from the saddle
+          landmarks.add(buildHoodoos(hx - (dx / dl) * HOODOO_IN, hz - (dz / dl) * HOODOO_IN, dx / dl, dz / dl, (x, z) => terrain.groundHeight(x, z)));
         }
       }
       if (this.world !== world) return;
@@ -584,6 +586,7 @@ export class Engine {
       coverAt: (x, z) => this.coverAt(x, z),
       canopyAt: (x, z) => this.canopyAt(x, z),
       screeAt: (x, z) => this.screeAt(x, z),
+      yardAt: (x, z) => this.yardAt(x, z),
     });
     world.cover = cover;
     this.scene.add(cover);
@@ -640,6 +643,10 @@ export class Engine {
     // city streets: lawn only inside the parks (Stadtpark, Burggarten, Volksgarten …); the shader and the tufts read it
     if (this.biome.streets || this.biome.townGround) ctx.fill(pathOf(osm.parks), 'evenodd');
     ctx.fillStyle = '#0000ff';
+    // Banff's townsite is paved along its streets only (paintBanffTown): the built-up polygons are whole blocks of
+    // yards and lawns, and paving them made grey plazas of them
+    // there the yards read as lawn, not as the photo's grey
+    if (this.biome.townGround) ctx.fillStyle = '#00ff00';
     ctx.fill(pathOf(osm.cover.filter((c) => c.cls === 'built').map((c) => c.poly)), 'evenodd');
     if (this.biome.buildings === 'danube' || this.biome.buildings === 'seewinkel') {
       // Small village yards often fall outside the mapped residential area.
@@ -707,7 +714,10 @@ export class Engine {
     // beach sand and sandstone where the biome has them (R, G); city biomes add the OSM carriageways (B) so the
     // shader can tell asphalt from pavement and lawn at a few metres' accuracy
     const city = !!(this.biome.lawn || this.biome.streets || this.biome.suburb || this.biome.townGround);
-    if ((this.biome.sand && osm.shore) || city) {
+    // a village start (biome.villageStreets): forecourts around the houses down there, in the same blue channel
+    const village = city ? undefined : this.biome.villageStreets;
+    this.yardMask = null;
+    if ((this.biome.sand && osm.shore) || city || village) {
       const sc = document.createElement('canvas');
       sc.width = cw;
       sc.height = ch;
@@ -753,6 +763,36 @@ export class Engine {
           sx.stroke();
         }
       }
+      const index = this.world?.index;
+      if (village && index) {
+        sx.fillStyle = sx.strokeStyle = '#0000ff';
+        for (const b of osm.buildings) {
+          const n = b.ring.length / 2;
+          let x = 0, z = 0;
+          for (let i = 0; i < n; i++) { x += b.ring[i * 2] / n; z += b.ring[i * 2 + 1] / n; }
+          const near = index.nearest(x, z, 250);
+          if (near.index < 0 || near.ele > village) continue;
+          // an apron of about 3 m around the walls
+          const p = pathOf([{ outer: b.ring, holes: [] }]);
+          sx.lineJoin = 'round';
+          sx.lineWidth = 6 / res;
+          sx.stroke(p);
+          sx.fill(p);
+          // a house by the road opens its forecourt to it
+          if (near.dist < 24) {
+            let r = 0;
+            for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(b.ring[i * 2] - x, b.ring[i * 2 + 1] - z));
+            const k = near.index;
+            sx.lineCap = 'butt';
+            sx.lineWidth = Math.min(16, r * 1.3) / res;
+            sx.beginPath();
+            sx.moveTo((x - x0) / res, (z - z0) / res);
+            sx.lineTo((route.x[k] - x0) / res, (route.z[k] - z0) / res);
+            sx.stroke();
+          }
+        }
+        this.yardMask = { data: sx.getImageData(0, 0, cw, ch).data, x0, z0, res, w: cw, h: ch };
+      }
       const stex = new THREE.CanvasTexture(sc);
       stex.flipY = false;
       stex.wrapS = stex.wrapT = THREE.ClampToEdgeWrapping;
@@ -760,6 +800,21 @@ export class Engine {
       stex.generateMipmaps = false;
       setSurfaceMask(stex);
     }
+  }
+
+  private yardMask: { data: Uint8ClampedArray; x0: number; z0: number; res: number; w: number; h: number } | null = null;
+
+  /** Forecourt around a village house (0..1): no grass blades there. */
+  yardAt(x: number, z: number): number {
+    const m = this.yardMask;
+    if (!m) return 0;
+    // filtered like the shader's texture, so the blades end exactly where the paving begins
+    const fx = (x - m.x0) / m.res - 0.5, fz = (z - m.z0) / m.res - 0.5;
+    const px = Math.floor(fx), pz = Math.floor(fz);
+    if (px < 0 || pz < 0 || px >= m.w - 1 || pz >= m.h - 1) return 0;
+    const at = (i: number, j: number) => m.data[(j * m.w + i) * 4 + 2] / 255;
+    const u = fx - px, v = fz - pz;
+    return (at(px, pz) * (1 - u) + at(px + 1, pz) * u) * (1 - v) + (at(px, pz + 1) * (1 - u) + at(px + 1, pz + 1) * u) * v;
   }
 
   private canopyMask: { data: Uint8ClampedArray; x0: number; z0: number; res: number; w: number; h: number } | null = null;
@@ -1092,6 +1147,7 @@ export class Engine {
   private updateFarSun() {
     const on = !!this.biome?.film && this.preset !== QUALITY.low;
     this.sunFar.visible = this.shafts.enabled = on;
+    this.shafts.strength.value = this.beamStrength * (this.biome?.beams ?? 1);
     if (!on) return;
     const ahead = this.camera.getWorldDirection(this.tmpV).setY(0).normalize().multiplyScalar(FAR_BOX * 0.62).add(this.camera.position);
     if (this.farAge-- > 0 && ahead.distanceTo(this.sunFar.target.position) < 9) return;

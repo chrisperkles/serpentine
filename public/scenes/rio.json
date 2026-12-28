@@ -1,3 +1,5 @@
 {
-  "biome": "rio"
+  "biome": "rio",
+  "overpasses": [{ "lon": -43.204216, "lat": -22.963071, "skip": true }],
+  "showpiece": {"film": true, "filmMist": 0.22, "cloudShift": -0.08, "heroTrees": true, "atlas": "/textures/foliage-rio.png"}
 }

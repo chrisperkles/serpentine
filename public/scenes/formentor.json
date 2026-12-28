@@ -1,5 +1,5 @@
 {
-  "showpiece": {"film": true, "heroPines": true, "garrigue": true, "filmMist": 0.18, "filmClouds": 0.82},
+  "showpiece": {"film": true, "atlas": "/textures/foliage-pine.png", "heroPines": true, "garrigue": true, "filmMist": 0.18, "filmClouds": 0.82},
   "biome": "mediterranean",
  "barriers": [
   {
