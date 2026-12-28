@@ -882,7 +882,15 @@ export class GroundCover extends THREE.Group {
         const inBox = px[j] > x0 && px[j] < x1 && pz[j] > z0 && pz[j] < z1;
         const near = inBox ? index.nearest(px[j], pz[j], clear + 1) : null;
         const onRoad = !!near && near.index >= 0 && near.dist < clear;
-        if (!inBox || onRoad) {
+        // Rio: platforms and footways mapped out in the lagoon lay on it as grey slabs
+        const wet = !!this.biome.rioSea && inBox && this.o.coverAt?.(px[j], pz[j]) === 3;
+        // Rio: footways mapped over the hill beside a cutting were draped down its face as grey strips of paving
+        let steep = false;
+        if (this.biome.rioSea && inBox) {
+          const h = groundHeight(px[j], pz[j]);
+          for (const [ox, oz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (Math.abs(groundHeight(px[j] + ox, pz[j] + oz) - h) > 0.7) steep = true;
+        }
+        if (!inBox || onRoad || wet || steep) {
           flush();
           continue;
         }

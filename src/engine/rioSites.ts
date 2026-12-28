@@ -18,9 +18,9 @@ export function setRioSites(idx: RouteIndex | null, osm?: OsmWorld) {
   index = idx;
   route = idx?.route ?? null;
   sand = osm?.shore?.sand ?? [];
-  // the Copacabana Palace's three wings (OSM ways 1041128647, 1041128648, 1041128653 and their parts)
+  // the Copacabana Palace's own footprint (OSM relation 22756127 and its parts; the towers 90 m north-east are others)
   palace = route
-    ? ([[-43.17853, -22.96636], [-43.17837, -22.96662], [-43.17828, -22.96688]] as const).map(([lo, la]) => lonLatToWorld(route!.frame, lo, la))
+    ? ([[-43.17894, -22.96694]] as const).map(([lo, la]) => lonLatToWorld(route!.frame, lo, la))
     : [];
 }
 
@@ -64,7 +64,7 @@ export function siteOf(x: number, z: number, reach = 160): Site {
 }
 
 export function isPalace(x: number, z: number, height: number): boolean {
-  if (height < 25) return false;
-  for (const [px, pz] of palace) if ((x - px) ** 2 + (z - pz) ** 2 < 32 * 32) return true;
+  if (height < 10) return false;
+  for (const [px, pz] of palace) if ((x - px) ** 2 + (z - pz) ** 2 < 62 * 62) return true;
   return false;
 }

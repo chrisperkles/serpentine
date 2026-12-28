@@ -22,13 +22,14 @@ const KIOSK_BAND = [
   srgb(0.86, 0.3, 0.22), srgb(0.2, 0.52, 0.72), srgb(0.95, 0.72, 0.2), srgb(0.22, 0.6, 0.42), srgb(0.9, 0.45, 0.2), srgb(0.2, 0.55, 0.62),
 ];
 const WHITE = srgb(0.94, 0.93, 0.9);
-const PALACE_WALL = srgb(0.95, 0.93, 0.86);
+const PALACE_WALL = srgb(0.97, 0.96, 0.93);
+const PALACE_STONE = srgb(0.99, 0.98, 0.95);
 
-// whites, creams and sand are most of the seafront; a few pastel yellows, greens, salmons and blue-greys break the row
+// cream, sand and pale paint, pale green, terracotta tile and a few whites: neighbours should never read as one long white grid
 const FRONT = [
-  srgb(0.93, 0.92, 0.88), srgb(0.93, 0.92, 0.88), srgb(0.9, 0.89, 0.85), srgb(0.95, 0.9, 0.78), srgb(0.95, 0.9, 0.78),
-  srgb(0.88, 0.82, 0.68), srgb(0.9, 0.84, 0.55), srgb(0.78, 0.84, 0.72), srgb(0.9, 0.76, 0.68), srgb(0.8, 0.82, 0.84),
-  srgb(0.76, 0.84, 0.9), srgb(0.85, 0.8, 0.74),
+  srgb(0.93, 0.92, 0.88), srgb(0.91, 0.89, 0.84), srgb(0.95, 0.88, 0.72), srgb(0.93, 0.85, 0.68), srgb(0.84, 0.74, 0.56),
+  srgb(0.8, 0.68, 0.5), srgb(0.9, 0.8, 0.5), srgb(0.72, 0.82, 0.66), srgb(0.62, 0.74, 0.62), srgb(0.86, 0.66, 0.56),
+  srgb(0.74, 0.46, 0.34), srgb(0.68, 0.52, 0.42), srgb(0.72, 0.8, 0.86), srgb(0.84, 0.8, 0.76), srgb(0.6, 0.6, 0.58),
 ];
 const HOUSE = [
   srgb(0.9, 0.74, 0.32), srgb(0.82, 0.46, 0.36), srgb(0.52, 0.7, 0.8), srgb(0.9, 0.9, 0.85), srgb(0.62, 0.76, 0.52),
@@ -226,13 +227,24 @@ export function addRioBuilding(bld: Building, b: Builder, heightAt: (x: number, 
       if (o.index < 0 || (n.index >= 0 && n.dist <= o.dist)) continue;
       const d = new THREE.Vector2().subVectors(q, p).divideScalar(L);
       const depth = 1.25;
-      const len = L * 0.82;
-      const bx = (p.x + q.x) / 2 + nor[i].x * (depth / 2 - 0.04);
-      const bz = (p.y + q.y) / 2 + nor[i].y * (depth / 2 - 0.04);
-      for (let f = 1; f < floors; f++) {
-        const y = gmax + gH + (f - 1) * uh;
-        b.setAux(y - 0.2);
-        b.box(bx, bz, d, len / 2, depth / 2, y - 0.2, y + 1.0, slabCol, RIO_BALCONY);
+      // a continuous band, or separate balconies with a strip of wall between them
+      const split = rnd(seed + 31) < 0.55 ? Math.min(4, Math.max(1, Math.floor(L / 6.5))) : 1;
+      const span = (L * (split === 1 ? 0.86 : 0.94)) / split;
+      const half = (span * (split === 1 ? 1 : 0.72)) / 2;
+      for (let k = 0; k < split; k++) {
+        const u = (k - (split - 1) / 2) * span;
+        const bx = (p.x + q.x) / 2 + d.x * u, bz = (p.y + q.y) / 2 + d.y * u;
+        const at = (du: number, dv: number, y: number) => new THREE.Vector3(bx + d.x * du + nor[i].x * dv, y, bz + d.y * du + nor[i].y * dv);
+        for (let f = 1; f < floors; f++) {
+          const y = gmax + gH + (f - 1) * uh;
+          b.setAux(y - 0.2);
+          b.box(bx + nor[i].x * (depth / 2 - 0.04), bz + nor[i].y * (depth / 2 - 0.04), d, half, depth / 2, y - 0.2, y, slabCol, RIO_BALCONY);
+          const inside = at(0, 0, y + 0.5);
+          b.quad(at(-half, depth - 0.1, y), at(half, depth - 0.1, y), at(half, depth - 0.1, y + 1.02), at(-half, depth - 0.1, y + 1.02), slabCol, RIO_BALCONY, inside);
+          for (const e of [-half, half]) {
+            b.quad(at(e, 0, y), at(e, depth - 0.1, y), at(e, depth - 0.1, y + 1.02), at(e, 0, y + 1.02), slabCol, RIO_BALCONY, at(0, depth / 2, y + 0.5));
+          }
+        }
       }
     }
   }
@@ -254,14 +266,23 @@ export const RIO_GLSL = /* glsl */ `
     float fres = pow(max(1.0 - abs(dot(-v, n)), 0.0), 3.0);
     vec3 base = diffuseColor.rgb;
     vec3 pane = mix(vec3(0.07, 0.09, 0.11), sky * 0.85, 0.22 + 0.5 * fres);
-    vec3 railCol = bid2 > 0.55 ? vec3(0.62, 0.64, 0.64) : vec3(0.1, 0.24, 0.26);
+    float kind = fHash(vec2(bid, 41.0));
+    vec3 railCol = bid2 > 0.66 ? vec3(0.62, 0.64, 0.64) : bid2 > 0.33 ? vec3(0.1, 0.24, 0.26) : vec3(0.07, 0.07, 0.08);
+    float near = 1.0 - smoothstep(25.0, 90.0, camD);
     if (sid == 18) {
       float t = wp.y - vAux;
       vec3 c18 = base;
-      if (n.y < 0.5) {
-        float post = step(0.9, fract(uc / 1.15)) ;
-        vec3 rail = mix(railCol * 0.9, sky * 0.55 + railCol * 0.3, (bid2 > 0.55 ? 0.1 : 0.5) * (0.4 + fres));
-        c18 = t < 0.2 ? base * 1.06 : mix(rail, base * 1.1, post * 0.8 * step(0.55, bid2));
+      if (n.y < -0.5) c18 = base * 0.6;
+      else if (n.y < 0.5 && t > 0.2) {
+        vec3 rail = mix(railCol * 0.9, sky * 0.55 + railCol * 0.3, 0.15 + 0.3 * fres);
+        float post = step(0.88, fract(uc / 1.15));
+        float top = step(1.1, t);
+        // a third of the blocks have solid painted fronts, the rest glass or bars with a pale hand rail
+        c18 = kind > 0.67 ? base * (0.93 + 0.07 * step(0.45, t)) : mix(rail, base * 1.05, max(top, post * step(0.33, bid2)));
+        // pots and trailing green on some flats
+        vec2 pc = floor(vec2(uc / 1.3, (wp.y - vAux) * 0.0 + vAux));
+        float plant = step(0.84, fHash(pc + bid)) * step(0.62 + 0.45 * fHash(floor(vec2(uc * 5.0, t * 7.0))), t) * near;
+        c18 = mix(c18, vec3(0.06, 0.14, 0.035), plant);
       }
       diffuseColor.rgb = c18;
     } else {
@@ -274,40 +295,62 @@ export const RIO_GLSL = /* glsl */ `
       float gH = ty > 3.5 && ty < 4.5 ? 4.6 : (ty > 2.5 ? 3.2 : (fl >= 5.0 ? 4.2 : 3.2));
       float uh = max((total - gH) / max(fl - 1.0, 1.0), 2.6);
       float inWall = step(hy, total + 0.2);
-      float near = 1.0 - smoothstep(25.0, 90.0, camD);
       base *= 0.95 + 0.1 * fHash(floor(vec2(uc / 3.0, hy / 2.5)) + bid);
-      float up = (hy - gH) / uh;
+      // a block on a slope has wall below its ground level: more storeys down to the ground, not a blank plinth
+      float below = step(hy, -1.2);
+      float wy = mix(hy, gH + mod(hy, uh), below);
+      float up = (wy - gH) / uh;
       float fy = fract(up);
       float bay = (ty > 1.5 && ty < 2.5) ? 1.6 : 3.2 + 0.8 * bid;
       float fx = fract(uc / bay);
       float fine = wallF * (1.0 - smoothstep(0.22, 0.6, max(fwidth(uc) / bay, fwidth(hy) / uh)));
       float k = fine * inWall;
-      float gf = (1.0 - step(gH, hy)) * (1.0 - elev);
+      float gf = (1.0 - step(gH, wy)) * (1.0 - elev) * (1.0 - below);
       vec3 col = base;
       // soot under the parapet and a stained plinth
       col *= 1.0 - 0.12 * smoothstep(1.2, 0.0, total - hy) - 0.14 * (1.0 - step(0.8, hy));
+      // what sets one window apart from the next: a hash per flat
+      vec2 cell = vec2(floor(uc / bay), floor(up));
+      float c1 = fHash(cell + bid * 7.0), c2 = fHash(cell.yx + bid * 13.0), c3 = fHash(cell + 31.7);
+      vec3 blind = c3 > 0.5 ? vec3(0.62, 0.55, 0.4) : c3 > 0.25 ? vec3(0.66, 0.66, 0.63) : vec3(0.2, 0.34, 0.3);
+      float upper = step(gH, wy) * k;
+      // a column of terracotta or dark tile up the front of some blocks
+      float tile = step(0.7, fHash(vec2(floor((uc + bay * 2.0) / (bay * 4.0)), bid * 3.0))) * step(1.5, mod(floor(uc / bay), 4.0)) * step(mod(floor(uc / bay), 4.0), 2.5);
+      if (ty < 1.5) base = mix(base, bid2 > 0.5 ? vec3(0.4, 0.17, 0.09) : base * 0.55, tile * step(0.4, kind) * step(gH, wy));
       if (ty < 0.5) {
         // balcony tower: slab edge, a rail band in front of a dark glazed door, wall above
         float slab = step(fy, 0.06);
         float inD = step(0.07, fx) * step(fx, 0.93);
         float zone = step(0.06, fy) * step(fy, 0.84);
-        float door = inD * zone * step(gH, hy);
+        float door = inD * zone * step(gH, wy);
         vec3 recess = mix(vec3(0.045, 0.045, 0.05), pane * 0.7, step(0.46, fy) * 0.55);
         float railBand = door * step(fy, 0.34);
         col = mix(col, recess, door * k);
         col = mix(col, railCol * (0.8 + 0.4 * fres), railBand * k);
-        col = mix(col, base * 1.08, slab * step(gH, hy) * k);
+        col = mix(col, base * 1.08, slab * step(gH, wy) * k);
         float mull = door * step(abs(fx - 0.5), 0.025) * step(0.34, fy);
         col = mix(col, base * 1.1, mull * k);
-        col *= 1.0 - 0.3 * smoothstep(0.84, 1.0, fy) * step(gH, hy) * k;
+        col *= 1.0 - 0.3 * smoothstep(0.84, 1.0, fy) * step(gH, wy) * k;
+        // blinds half down, a canvas awning here and there, air conditioners on the piers
+        col = mix(col, blind, door * step(0.55, c1) * step(fract(c2 * 7.0) * 0.6 + 0.2, fy) * step(abs(fx - 0.5 - 0.22 * sign(c3 - 0.5)), 0.2) * k);
+        float awn = inD * step(0.66, fy) * step(fy, 0.86) * step(0.86 - 0.3 * step(0.8, kind), c2) * upper;
+        col = mix(col, awnCol(fHash(vec2(bid, 8.0))) * (1.6 - 1.4 * (fy - 0.66)), awn);
       } else if (ty < 1.5) {
         // ribbon windows: a band of sliding glass per floor between pale spandrels
         float inD = step(0.06, fx) * step(fx, 0.94);
-        float win = inD * step(0.27, fy) * step(fy, 0.76) * step(gH, hy);
+        float win = inD * step(0.27, fy) * step(fy, 0.76) * step(gH, wy);
         float mull = win * step(abs(fx - 0.5), 0.02);
         col = mix(col, pane, win * k);
         col = mix(col, base * 1.08, mull * k);
-        col = mix(col, base * 0.9, step(fy, 0.1) * step(gH, hy) * k * 0.6);
+        col = mix(col, base * 0.9, step(fy, 0.1) * step(gH, wy) * k * 0.6);
+        // sill and shadow line, sliding leaves and curtains drawn to different places, boxes under some sills
+        col = mix(col, base * 1.12, inD * step(0.22, fy) * step(fy, 0.27) * upper);
+        col *= 1.0 - 0.35 * win * step(0.66, fy) * k;
+        col = mix(col, blind, win * step(0.6, c1) * step(fx, 0.2 + 0.5 * fract(c2 * 5.0)) * k);
+        float ac = step(0.6, fx) * step(fx, 0.6 + 0.75 / bay) * step(0.06, fy) * step(fy, 0.22) * step(0.68, c2) * upper;
+        col = mix(col, vec3(0.6, 0.61, 0.6) * (0.8 + 0.2 * step(0.5, fract(hy / 0.09))), ac);
+        float awn = inD * step(0.68, fy) * step(fy, 0.82) * step(0.84, c3) * upper * step(0.6, kind);
+        col = mix(col, awnCol(fHash(vec2(bid, 8.0))) * 1.5, awn);
       } else if (ty < 2.5) {
         // dark glass slab: curtain wall with a spandrel at every floor and a mullion grid
         float spandrel = step(fy, 0.18) + step(0.93, fy);
@@ -325,8 +368,8 @@ export const RIO_GLSL = /* glsl */ `
         col = mix(col, counter, opening * k);
         col = mix(col, vec3(0.95, 0.94, 0.9), step(abs(fk - 0.5), 0.5) * step(0.12, fk) * step(fk, 0.88) * step(2.15, hy) * 0.0);
       } else if (ty > 3.5) {
-        // Copacabana Palace: cream stone, tall white-framed windows in every bay, string courses, pale piers
-        float pf = hy < gH ? hy / gH : fy;
+        // Copacabana Palace: white stone, tall white-framed windows in every bay, string courses, pale piers
+        float pf = wy < gH ? wy / gH : fy;
         float inW = step(0.27, fx) * step(fx, 0.73);
         float opening = inW * step(0.16, pf) * step(pf, 0.84);
         float pane2 = step(0.33, fx) * step(fx, 0.67) * step(0.22, pf) * step(pf, 0.8);
@@ -335,40 +378,67 @@ export const RIO_GLSL = /* glsl */ `
         col = mix(col, base * 0.9, step(pf, 0.06) * k);
         col = mix(col, vec3(0.97, 0.96, 0.92), opening * k);
         col = mix(col, pane * 0.9, pane2 * (1.0 - mullion) * k);
-        float rail = step(0.2, fx) * step(fx, 0.8) * step(0.06, pf) * step(pf, 0.2) * step(gH, hy) * step(0.5, fract(floor(up) * 0.5));
+        float rail = step(0.2, fx) * step(fx, 0.8) * step(0.06, pf) * step(pf, 0.2) * step(gH, wy) * step(0.5, fract(floor(up) * 0.5));
         col = mix(col, base * 0.78, rail * k);
         col = mix(col, base * 1.06, step(total - 1.4, hy) * k);
+        // the ground floor: tall round-headed openings, warm inside
+        float ax = (fract(uc / 3.6) - 0.5) * 3.6;
+        float arch = step(abs(ax), 1.25) * (1.0 - step(2.6, wy) * step(1.25, length(vec2(ax, wy - 2.6))));
+        float trim = step(abs(ax), 1.45) * (1.0 - step(2.6, wy) * step(1.45, length(vec2(ax, wy - 2.6))));
+        float gnd = (1.0 - step(gH, wy)) * wallF * (1.0 - smoothstep(0.25, 0.7, fwidth(uc) / 1.2));
+        col = mix(col, base, gnd);
+        col = mix(col, base * 1.04, trim * gnd);
+        col = mix(col, mix(vec3(0.09, 0.06, 0.04), vec3(0.34, 0.23, 0.11), step(2.6, wy)) + sky * 0.08, arch * gnd * (1.0 - step(abs(ax), 0.05)));
       } else {
         // town house: framed windows and a door, strong paint
         float fh = 3.2;
-        float fyh = fract(hy / fh);
+        float fyh = fract(wy / fh);
         float ww = 0.17;
         float inX = step(0.5 - ww, fx) * step(fx, 0.5 + ww);
-        float win = inX * step(0.3, fyh) * step(fyh, 0.8) * step(0.5, hy);
+        float win = inX * step(0.3, fyh) * step(fyh, 0.8) * step(0.5, wy);
         float frame = win * (1.0 - step(0.5 - ww + 0.03, fx) * step(fx, 0.5 + ww - 0.03) * step(0.34, fyh) * step(fyh, 0.76));
         float door = step(0.84, fHash(vec2(floor(uc / bay), bid * 9.0))) * step(0.36, fx) * step(fx, 0.64) * step(hy, 2.2) * step(0.0, hy);
         col = mix(col, pane, win * (1.0 - door) * k);
         col = mix(col, vec3(0.92, 0.9, 0.85), frame * (1.0 - door) * k);
         col = mix(col, vec3(0.2, 0.12, 0.08), door * k);
       }
+      col = mix(col, base * 0.82 + sky * 0.03, (1.0 - fine) * wallF * 0.9 * (ty > 1.5 && ty < 2.5 ? 0.3 : 1.0));
       if (ty < 2.5 && ty > -0.5) {
-        // street level: shopfront glass, awnings, a lobby door; houses keep their plain ground floor
+        // street level: shop windows under a signboard and awning, a doorway with a canopy every few bays. Faded on its
+        // own scale (a shop is wider than a window), or the ground floor turned into a blank brown band down the street
         float shopW = 4.0 + 1.5 * bid;
         float sseg = floor(uc / shopW);
         float sf = fract(uc / shopW);
         float sh = fHash(vec2(sseg, bid * 13.0));
-        float glassF = step(0.06, sf) * step(sf, 0.94) * step(0.35, hy) * step(hy, gH * 0.7);
-        vec3 shopGlass = mix(vec3(0.05, 0.045, 0.04), sky * 0.6, 0.1 + 0.5 * fres);
-        shopGlass = mix(shopGlass, vec3(0.85, 0.66, 0.4) * 0.5, step(0.5, sh) * 0.45 * (1.0 - fres));
-        float awning = step(0.04, sf) * step(sf, 0.96) * step(gH * 0.72, hy) * step(hy, gH * 0.94) * step(0.4, sh);
-        vec3 ac = awnCol(fHash(vec2(sseg, bid * 5.0)));
-        vec3 stripe = mix(ac, ac * 1.6 + 0.05, step(0.5, fract(uc / 0.45)) * near);
-        vec3 gcol = base * 0.92;
-        gcol = mix(gcol, shopGlass, glassF);
-        gcol = mix(gcol, stripe * (0.75 + 0.25 * smoothstep(gH * 0.72, gH * 0.94, hy)), awning);
-        col = mix(col, gcol, gf * fine * inWall);
+        float gfine = wallF * (1.0 - smoothstep(0.25, 0.7, fwidth(uc) / shopW * 3.0));
+        float entry = step(0.8, fHash(vec2(sseg, bid * 29.0)));
+        float open = step(0.07, sf) * step(sf, 0.93) * step(0.32, hy) * step(hy, gH * 0.68);
+        // a lit room behind the glass: brighter towards the ceiling, goods on a low stand
+        float goods = step(hy, 1.15) * step(0.35, fHash(floor(vec2(uc * 3.4, 2.0)) + bid));
+        vec3 room = vec3(0.045, 0.04, 0.035) + vec3(0.2, 0.14, 0.07) * step(0.45, sh) * smoothstep(0.8, gH * 0.68, hy);
+        room = mix(room, awnCol(fHash(floor(vec2(uc * 3.4, 5.0)) + bid)) * 0.7 + 0.04, goods * 0.6);
+        vec3 shopGlass = mix(room, sky * 0.6, 0.08 + 0.5 * fres);
+        float mull = step(abs(fract(sf * 3.0) - 0.5), 0.46);
+        vec3 pier = bid2 > 0.5 ? vec3(0.52, 0.5, 0.46) * (0.85 + 0.15 * step(0.06, fract(hy / 0.6))) : base * 0.8;
+        vec3 gcol = mix(pier, mix(vec3(0.5, 0.5, 0.48), shopGlass, mull), open * (1.0 - entry));
+        // the signboard over each shop
+        float sign = step(0.1, sf) * step(sf, 0.9) * step(gH * 0.7, hy) * step(hy, gH * 0.86) * (1.0 - entry);
+        vec3 sc = awnCol(fHash(vec2(sseg, bid * 2.0))) * 1.8 + 0.05;
+        float letters = step(0.4, fHash(floor(vec2(uc * 3.2, 1.0) + bid))) * step(abs(hy - gH * 0.78), gH * 0.035) * step(0.22, sf) * step(sf, 0.78);
+        gcol = mix(gcol, mix(sc, vec3(0.9, 0.88, 0.8), letters), sign);
+        // awning over the window
+        float awning = step(0.04, sf) * step(sf, 0.96) * step(gH * 0.6, hy) * step(hy, gH * 0.72) * step(0.62, sh) * (1.0 - entry);
+        vec3 ac = awnCol(fHash(vec2(sseg, bid * 5.0))) * 1.3;
+        gcol = mix(gcol, mix(ac, ac * 1.6 + 0.08, step(0.5, fract(uc / 0.45))) * (0.75 + 0.35 * (hy - gH * 0.6) / (gH * 0.12)), awning);
+        // lobby: tall glass door with a pale frame and a canopy
+        float door = entry * step(0.28, sf) * step(sf, 0.72) * step(hy, gH * 0.7);
+        float leaf = step(0.31, sf) * step(sf, 0.69) * step(hy, gH * 0.66) * step(0.012, abs(sf - 0.5));
+        gcol = mix(gcol, mix(vec3(0.75, 0.73, 0.68), shopGlass, leaf), door);
+        gcol = mix(gcol, vec3(0.82, 0.8, 0.74), entry * step(0.18, sf) * step(sf, 0.82) * step(gH * 0.72, hy) * step(hy, gH * 0.8));
+        gcol = mix(gcol, gcol * 0.5, step(gH * 0.93, hy));
+        float gf = (1.0 - step(gH, wy)) * (1.0 - elev) * (1.0 - below);
+        col = mix(col, mix(base * 0.62, gcol, gfine), gf * inWall);
       }
-      col = mix(col, base * 0.82 + sky * 0.03, (1.0 - fine) * wallF * 0.9 * (ty > 1.5 && ty < 2.5 ? 0.3 : 1.0));
       diffuseColor.rgb = mix(diffuseColor.rgb, col, wallF);
     }
 `;
@@ -388,9 +458,9 @@ function palaceExtras(
     b.box(x + 0.9, z, new THREE.Vector2(1, 0), 0.38, 0.045, roofY + h - 0.95, roofY + h - 0.35, FLAG_YELLOW, TRIM);
   };
   if (area > 450) pole(cx, cz, 6.5);
-  // a taller central pavilion would sit on the front: a plain attic block on the facing wall's middle
   if (!street) return;
   let bi = -1, bl = 0;
+  const front: number[] = [];
   for (let i = 0; i < local.length; i++) {
     const p = local[i], q = local[(i + 1) % local.length];
     const L = p.distanceTo(q);
@@ -401,6 +471,44 @@ function palaceExtras(
     if (o.index < 0 || (n.index >= 0 && n.dist <= o.dist)) continue;
     bi = i;
     bl = L;
+  }
+  // cornices round the building, and on the walls that face the street an arcade on columns under a terrace
+  for (let i = 0; i < local.length; i++) {
+    const p = local[i], q = local[(i + 1) % local.length];
+    const L = p.distanceTo(q);
+    if (L < 2) continue;
+    const d = new THREE.Vector2().subVectors(q, p).divideScalar(L);
+    const mx = (p.x + q.x) / 2, mz = (p.y + q.y) / 2;
+    const band = (out: number, y0: number, y1: number) =>
+      b.box(mx + nor[i].x * out / 2, mz + nor[i].y * out / 2, d, L / 2 + out / 2, out / 2 + 0.05, y0, y1, PALACE_STONE, TRIM);
+    band(0.7, roofY - 0.35, roofY);
+    band(0.45, roofY - 1.75, roofY - 1.45);
+    band(0.3, gmax + 8.9, gmax + 9.2);
+    const o = street.nearest(mx + ox + nor[i].x * 4, mz + oz + nor[i].y * 4, 200);
+    const n = street.nearest(mx + ox - nor[i].x * 4, mz + oz - nor[i].y * 4, 200);
+    if (L >= 12 && o.index >= 0 && !(n.index >= 0 && n.dist <= o.dist)) front.push(i);
+  }
+  for (const i of front) {
+    const p = local[i], q = local[(i + 1) % local.length];
+    const L = p.distanceTo(q);
+    const d = new THREE.Vector2().subVectors(q, p).divideScalar(L);
+    const mx = (p.x + q.x) / 2, mz = (p.y + q.y) / 2;
+    b.box(mx + nor[i].x * 1.3, mz + nor[i].y * 1.3, d, L / 2, 1.3, gmax + 4.3, gmax + 4.75, PALACE_STONE, TRIM);
+    b.box(mx + nor[i].x * 2.5, mz + nor[i].y * 2.5, d, L / 2, 0.09, gmax + 4.75, gmax + 5.6, PALACE_STONE, TRIM);
+    const bays = Math.max(2, Math.round(L / 3.6));
+    for (let k = 0; k <= bays; k++) {
+      const u = (k / bays - 0.5) * (L - 0.5);
+      const x = mx + d.x * u + nor[i].x * 2.3, z = mz + d.y * u + nor[i].y * 2.3;
+      b.box(x, z, d, 0.24, 0.24, gmax - 0.3, gmax + 4.3, PALACE_STONE, TRIM);
+      b.box(x, z, d, 0.42, 0.36, gmax + 3.75, gmax + 4.3, PALACE_STONE, TRIM);
+    }
+    // flags along the terrace over the front
+    if (i === bi) for (let k = -2; k <= 2; k++) {
+      const x = mx + d.x * k * 2.6 + nor[i].x * 2.3, z = mz + d.y * k * 2.6 + nor[i].y * 2.3;
+      b.box(x, z, d, 0.05, 0.05, gmax + 4.75, gmax + 9.0, POLE, TRIM);
+      const cloth = [FLAG_GREEN, WHITE, FLAG_YELLOW, KIOSK_BAND[0], FLAG_GREEN][k + 2];
+      b.box(x + d.x * 0.62, z + d.y * 0.62, d, 0.62, 0.03, gmax + 7.9, gmax + 8.9, cloth, TRIM);
+    }
   }
   if (bi < 0) return;
   const p = local[bi], q = local[(bi + 1) % local.length];
