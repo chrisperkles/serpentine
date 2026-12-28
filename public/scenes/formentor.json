@@ -1,5 +1,5 @@
 {
-  "showpiece": {"film": true},
+  "showpiece": {"film": true, "heroPines": true, "filmMist": 0.18, "filmClouds": 0.82},
   "biome": "mediterranean",
  "barriers": [
   {

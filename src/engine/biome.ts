@@ -83,8 +83,14 @@ export interface Biome {
   // The showpiece look, in three parts; a route switches them on in its scene file's "showpiece" block.
   /** Tree shadows out to 170 m, sunbeams through them, volumetric clouds (Engine.sunFar, sunShafts.ts, CloudDome.ts). */
   film?: boolean;
+  /** Share of the sunbeams' mist (sunShafts.ts): clear sea air carries less. */
+  filmMist?: number;
+  /** Share of the volumetric clouds' cover (CloudDome.ts): few fair-weather clouds over southern coasts. */
+  filmClouds?: number;
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
   heroTrees?: boolean;
+  /** Aleppo pines built pad by pad with single needles, umbrella crowns on crooked trunks (heroPine.ts). */
+  heroPines?: boolean;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */
   heroGround?: boolean;
   /** Day of the year the foliage shows, instead of today's. */

@@ -1,4 +1,4 @@
 {
-  "showpiece": {"film": true},
+  "showpiece": {"film": true, "filmMist": 0.25, "filmClouds": 0.82},
   "biome": "sydney"
 }

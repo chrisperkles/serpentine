@@ -17,7 +17,8 @@ export const heroZone = { value: new THREE.Vector3(0, 0, 0) };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** Bark along a trunk or limb: the texture repeats (mirrored) every ring instead of stretching over the whole length. */
-function barkTube(b: Builder, pts: THREE.Vector3[], radii: number[], seg: number, reg: Region, tint: RGB, flare = 0) {
+export function barkTube(b: Builder, pts: THREE.Vector3[], radii: number[], seg: number, reg: Region, tint: RGB | ((ring: number) => RGB), flare = 0) {
+  const col = typeof tint === 'function' ? tint : () => tint;
   const fr: [THREE.Vector3, THREE.Vector3][] = [];
   let x: THREE.Vector3 | undefined;
   for (let i = 0; i < pts.length; i++) {
@@ -39,7 +40,7 @@ function barkTube(b: Builder, pts: THREE.Vector3[], radii: number[], seg: number
         pts[i + 1].clone().addScaledVector(o[2], rad(i + 1, k + 1)), pts[i + 1].clone().addScaledVector(o[3], rad(i + 1, k)),
       ];
       const w = reg.u1 - reg.u0;
-      b.quadC(p, o, { ...reg, u0: reg.u0 + (w * k) / seg, u1: reg.u0 + (w * (k + 1)) / seg }, [tint, tint, tint, tint], false, i % 2 ? [1, 0] : [0, 1]);
+      b.quadC(p, o, { ...reg, u0: reg.u0 + (w * k) / seg, u1: reg.u0 + (w * (k + 1)) / seg }, [col(i), col(i), col(i + 1), col(i + 1)], false, i % 2 ? [1, 0] : [0, 1]);
     }
   }
 }
@@ -48,7 +49,7 @@ function barkTube(b: Builder, pts: THREE.Vector3[], radii: number[], seg: number
  * A spray of twigs: a card from `at` along `dir`, bent downwards halfway and folded along its stem, so it never
  * shows as one flat plane. `n` is the crown normal (light wraps the whole crown, not the card).
  */
-function spray(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, len: number, wid: number, roll: number, sag: number, reg: Region, n: THREE.Vector3, ao0: number, ao1: number, bends = 2, fold = 0.25) {
+export function spray(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, len: number, wid: number, roll: number, sag: number, reg: Region, n: THREE.Vector3, ao0: number, ao1: number, bends = 2, fold = 0.25) {
   const side = V().crossVectors(dir, UP).normalize();
   if (side.lengthSq() < 0.5) side.set(1, 0, 0);
   const up = V().crossVectors(side, dir).normalize();

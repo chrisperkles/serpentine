@@ -16,6 +16,7 @@ import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
+import { heroPine } from './heroPine.ts';
 import { HeroTrees, heroBeech, heroPark, heroSpruce, heroZone, leafDepthMaterial, leafMaterial } from './heroTrees.ts';
 import { leafFall } from './leafFall.ts';
 import { WorldGroup } from './dispose.ts';
@@ -184,6 +185,12 @@ type Kind = 'spruceF' | 'spruceO' | 'beechF' | 'beechO' | 'extraA' | 'extraB';
 const KINDS: Kind[] = ['spruceF', 'spruceO', 'beechF', 'beechO', 'extraA', 'extraB'];
 const STRIDE = 9; // x, y, z, width, height, rot, r, g, b
 
+/** heroPines: the pine slots, the two extra ones taking half of each so four crown shapes stand about. */
+const PINE_KINDS: Kind[] = ['spruceF', 'spruceO', 'extraA', 'extraB'];
+const PINE_SHAPES: [number, boolean][] = [[1, false], [5, true], [12, false], [23, true]];
+const PINE_PALE = new THREE.Color(1.3, 1.27, 1.45);
+const pineLight = new THREE.Color();
+
 /** Central Park's six crowns in slot order (KINDS): plane, elm, two oaks, a second elm and plane. */
 const parkModels = (full: boolean): Record<Kind, THREE.BufferGeometry> => ({
   spruceF: heroPark('plane', 7, full), spruceO: heroPark('elm', 11, full), beechF: heroPark('oak', 3, full), beechO: heroPark('oak', 19, full),
@@ -220,6 +227,13 @@ export class Vegetation extends WorldGroup {
     const lists = new Map<string, Record<Kind, number[]>>();
     const tint = new THREE.Color();
     const add = (kind: Kind, x: number, y: number, z: number, w: number, h: number, rot: number, c: THREE.Color) => {
+      if (o.biome?.heroPines && (kind === 'spruceF' || kind === 'spruceO')) {
+        // an umbrella pine is rarely as narrow as a spruce
+        w = Math.max(w, h * 0.55);
+        // Aleppo needles are a light grey-green, paler than the old cards' tint
+        c = pineLight.copy(c).multiply(PINE_PALE);
+        if ((rot * 7.13) % 1 > 0.5) kind = kind === 'spruceF' ? 'extraA' : 'extraB';
+      }
       const key = `${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`;
       let l = lists.get(key);
       if (!l) lists.set(key, (l = { spruceF: [], spruceO: [], beechF: [], beechO: [], extraA: [], extraB: [] }));
@@ -240,7 +254,8 @@ export class Vegetation extends WorldGroup {
     // then an angophora (A) and a coastal banksia (B)
     const park = biome.buildings === 'manhattan';
     const show = !!biome.heroTrees;
-    if (show) this.nearDistance = 120;
+    const pines = !!biome.heroPines;
+    if (show || pines) this.nearDistance = 120;
     // The full trees now cost more. Switch distant blocks to the six baked silhouettes earlier.
     if (biome.parkTrees && !show) this.nearDistance = 165;
     // Rio: coconut palm (F) and imperial palm (O), tropical almond (F) and ficus street tree (O), forest dome (A), fig (B)
@@ -296,24 +311,26 @@ export class Vegetation extends WorldGroup {
           beechO: broadleafGeometry(9, 0.22, 1.2),
         };
     const near: Record<Kind, THREE.BufferGeometry> = { extraA: near4.beechF, extraB: near4.beechF, ...near4 };
+    if (pines) PINE_KINDS.forEach((k, i) => (near[k] = heroPine(...PINE_SHAPES[i], false)));
     // distant trees: impostor cards rendered from the near models (fallback: simple solids)
     if (biome.parkTrees && !biome.londonTrees && !show) {
       near.extraA = parkTreeGeometry('elm', 29, 1, true);
       near.extraB = parkTreeGeometry('plane', 41, 1, true);
     }
-    const six = biome.parkTrees || biome.rioTrees || biome.sydneyTrees || biome.banffTrees || biome.londonTrees;
+    const six = biome.parkTrees || biome.rioTrees || biome.sydneyTrees || biome.banffTrees || biome.londonTrees || pines;
     const cells = six ? 6 : 4;
     const far: Record<Kind, THREE.BufferGeometry> = o.renderer
       ? {
-        spruceF: impostorGeometry(0, cells),
-        spruceO: impostorGeometry(1, cells),
+        spruceF: impostorGeometry(0, cells, pines ? 0.84 : undefined),
+        spruceO: impostorGeometry(1, cells, pines ? 0.84 : undefined),
         beechF: impostorGeometry(2, cells),
         beechO: impostorGeometry(3, cells),
-        extraA: impostorGeometry(4, cells),
-        extraB: impostorGeometry(5, cells),
+        extraA: impostorGeometry(4, cells, pines ? 0.84 : undefined),
+        extraB: impostorGeometry(5, cells, pines ? 0.84 : undefined),
       }
       : { spruceF: coniferGeometry(1), spruceO: coniferGeometry(1), beechF: broadGeometry(1), beechO: broadGeometry(1), extraA: broadGeometry(1), extraB: broadGeometry(1) };
-    const atlas = treeAtlas(biome.atlas);
+    const atlasUrl = pines ? '/textures/foliage-pine.png' : biome.atlas;
+    const atlas = treeAtlas(atlasUrl);
     const nearMat = show ? leafMaterial(atlas, 'outside', 'mid') : preserveCoverage(
       patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
         key: `treecard2:${biome.id}${park ? ':ny' : biome.parkTrees ? ':park' : ''}`,
@@ -329,12 +346,16 @@ export class Vegetation extends WorldGroup {
         [heroSpruce(1, 0.36, true), heroSpruce(21, 0.42, true)], [heroSpruce(5, 0.07, true), heroSpruce(25, 0.12, true)],
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
       ]
-      : null;
+      : pines ? PINE_SHAPES.map((s) => [heroPine(...s, true)]) : null;
+    // the slots whose trees are swapped for a full one near the camera
+    const heroKinds = pines ? PINE_KINDS : full ? KINDS.slice(0, full.length) : [];
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas);
+      this.hero = new HeroTrees(full, heroKinds.map((k) => all.map((l) => l[k])), atlas);
       this.add(...this.hero.meshes);
     } else heroZone.value.z = 0;
+    const pineMat = pines ? leafMaterial(atlas, 'outside', 'mid') : null;
+    const pineDepth = pines ? leafDepthMaterial(atlas, 'outside') : null;
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     blank.needsUpdate = true;
     const farMat = o.renderer
@@ -349,9 +370,12 @@ export class Vegetation extends WorldGroup {
     if (o.renderer) {
       farMat.alphaToCoverage = true;
       const renderer = o.renderer;
-      void treeAtlasReady(biome.atlas).then((tex) => {
+      const far6 = [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB];
+      // impostors are drawn from the full trees, in KINDS order
+      if (full) heroKinds.forEach((k, i) => (far6[KINDS.indexOf(k)] = full[i][0]));
+      void treeAtlasReady(atlasUrl).then((tex) => {
         if (this.disposed) return;
-        farMat.map = renderImpostorAtlas(renderer, full ? full.map((v) => v[0]) : six ? [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB] : [near.spruceF, near.spruceO, near.beechF, near.beechO], tex);
+        farMat.map = renderImpostorAtlas(renderer, far6.slice(0, full && !pines ? full.length : six ? 6 : 4), tex);
         farMat.needsUpdate = true;
         blank.dispose();
       });
@@ -381,12 +405,13 @@ export class Vegetation extends WorldGroup {
           colors.array[i * 3 + 2] = arr[k + 8];
         }
         for (const lod of [0, 1] as const) {
-          const mesh = new THREE.InstancedMesh(lod === 0 ? near[kind] : far[kind], lod === 0 ? nearMat : farMat, n);
+          const pine = pines && PINE_KINDS.includes(kind);
+          const mesh = new THREE.InstancedMesh(lod === 0 ? near[kind] : far[kind], lod === 1 ? farMat : pine ? pineMat! : nearMat, n);
           mesh.instanceMatrix = matrices;
           mesh.instanceColor = colors;
           mesh.computeBoundingSphere();
           mesh.castShadow = lod === 0;
-          if (lod === 0) mesh.customDepthMaterial = depthMat;
+          if (lod === 0) mesh.customDepthMaterial = pine ? pineDepth! : depthMat;
           mesh.receiveShadow = lod === 0;
           mesh.visible = false;
           (lod === 0 ? bucket.near : bucket.far).push(mesh);
