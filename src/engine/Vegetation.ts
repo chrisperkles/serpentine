@@ -805,6 +805,7 @@ export class Vegetation extends WorldGroup {
         }
       }
     }
+    if (o.biome?.gardenTrees) this.gardenTrees(route, index, osm, o, blockers, add, day, tint);
     const onWater = o.biome?.londonTrees ? londonOnWater(osm) : null;
     for (let i = 0; i < osm.trees.length; i += 2) {
       const x = osm.trees[i];
@@ -818,6 +819,43 @@ export class Vegetation extends WorldGroup {
       broadleafTint(day, y, hash2(i, 7), tint);
       add('beechO', x, y - 0.3, z, h * 0.9, h, hash2(i, 5) * 6.283, tint);
     }
+  }
+
+  /** Apple, pear, walnut and lime beside the houses: none on a road, in the lake or against a wall. */
+  private gardenTrees(
+    route: Route, index: RouteIndex, osm: OsmWorld, o: VegetationOptions, blockers: Edges[],
+    add: (k: Kind, x: number, y: number, z: number, w: number, h: number, rot: number, c: THREE.Color) => void,
+    day: number, tint: THREE.Color,
+  ) {
+    const [bx0, bz0, bx1, bz1] = route.bounds;
+    const cell = 2, x0 = bx0 - o.corridor, z0 = bz0 - o.corridor;
+    const W = Math.ceil((bx1 - bx0 + 2 * o.corridor) / cell), H = Math.ceil((bz1 - bz0 + 2 * o.corridor) / cell);
+    const mask = new Uint8Array(W * H);
+    for (const f of blockers) fillPolygon(mask, W, H, x0, z0, cell, { ...f, kind: 1 });
+    for (const road of osm.roads) markRoad(mask, W, H, x0, z0, cell, road.pts, road.width / 2 + 1.5);
+    const free = (x: number, z: number) => {
+      const c = Math.floor((x - x0) / cell), r = Math.floor((z - z0) / cell);
+      return c >= 0 && r >= 0 && c < W && r < H && !mask[r * W + c];
+    };
+    osm.buildings.forEach(({ ring }, i) => {
+      const [ax, az, cx, cz] = ringBox(ring);
+      const mx = (ax + cx) / 2, mz = (az + cz) / 2, reach = Math.hypot(cx - ax, cz - az) / 2;
+      for (let k = 0; k < 3; k++) {
+        const a = hash2(i, k * 7 + 1) * 6.283, d = reach + 3.5 + hash2(i, k * 7 + 2) * 9;
+        const x = mx + Math.cos(a) * d, z = mz + Math.sin(a) * d;
+        if (hash2(i, k * 7 + 3) > 0.6) continue;
+        const near = index.nearest(x, z, o.corridor);
+        if (near.index < 0 || near.dist < o.roadHalfWidth + 5) continue;
+        // room for the crown, not only the trunk
+        if (![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([u, v]) => free(x + u, z + v))) continue;
+        const y = o.heightAt(x, z);
+        if (!Number.isFinite(y)) continue;
+        const h = 4.5 + hash2(i, k * 7 + 4) ** 2 * 8;
+        this.leafEdge(route, o, near.index, x, y, z, h);
+        broadleafTint(day, y, hash2(i, k * 7 + 5), tint);
+        add('beechO', x, y - 0.25, z, h * (0.75 + 0.35 * hash2(i, k * 7 + 6)), h, a * 3, tint);
+      }
+    });
   }
 
   /** Trees within r metres, normalised to 0..1 (1 ≈ closed forest). */

@@ -400,6 +400,11 @@ export class GroundCover extends THREE.Group {
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
         if (o.isWater?.(x, z)) return true;
+        const paved = this.biome.paved;
+        if (paved) {
+          const n = o.index.nearest(x, z, o.halfWidth + 25);
+          if (n.index >= 0 && paved.some(([a, b]) => n.f * o.route.step >= a && n.f * o.route.step <= b)) return true;
+        }
         if (!this.onOtherRoad(x, z)) return false;
         // OSM's line of our own road is wider than the asphalt and a little off: along the edge only a side road counts,
         // one that is still there 5 m further out

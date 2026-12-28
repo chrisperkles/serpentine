@@ -110,6 +110,9 @@ export class Engine {
   private sunFar = new THREE.DirectionalLight(0x000000, 0);
   private farAge = 0;
   private shafts: SunShaftsPass;
+  private shaftBase = 0;
+  /** Smoothed share of forest floor around the camera; -1 until first measured. */
+  private wood = -1;
   private clouds: CloudDome | null = null;
   private sun = new THREE.DirectionalLight(0xffffff, 2.5);
   private hemi = new THREE.HemisphereLight(0xbcd0ff, 0x4a4030, 1.2);
@@ -335,7 +338,8 @@ export class Engine {
     // valley-fog inversions sit a fixed height above the valley floor of the route
     atmo.uFogTop.value = t.fogAbove !== undefined && this.world ? this.world.route.minEle + t.fogAbove : -1e4;
     this.farAge = 0;
-    this.shafts.strength.value = t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052;
+    this.shafts.strength.value = this.shaftBase = t.id === 'noon' ? 0.003 : t.id === 'dusk' ? 0.005 : 0.0052;
+    this.wood = -1;
     this.clouds?.start(Math.min(0.56, 0.32 + t.cloudCover * 0.42));
     this.sun.color.setRGB(...t.sun);
     this.sun.intensity = t.sunIntensity;
@@ -1082,6 +1086,18 @@ export class Engine {
     const on = !!this.biome?.film && this.preset !== QUALITY.low;
     this.sunFar.visible = this.shafts.enabled = on;
     if (!on) return;
+    const open = this.biome!.openShafts;
+    if (open !== undefined) {
+      // beams need crowns to break them: in open country the march only adds a white veil towards the sun
+      const { x, z } = this.camera.position;
+      let near = 0;
+      for (let k = 0; k < 16; k++) {
+        const d = k % 2 ? 14 : 34;
+        near += this.canopyAt(x + Math.cos(k * 0.785) * d, z + Math.sin(k * 0.785) * d) > 0.4 ? 1 / 16 : 0;
+      }
+      this.wood = this.wood < 0 ? near : this.wood + (near - this.wood) * 0.02;
+      this.shafts.strength.value = this.shaftBase * (open + (1 - open) * THREE.MathUtils.smoothstep(this.wood, 0.45, 0.85));
+    }
     const ahead = this.camera.getWorldDirection(this.tmpV).setY(0).normalize().multiplyScalar(FAR_BOX * 0.62).add(this.camera.position);
     if (this.farAge-- > 0 && ahead.distanceTo(this.sunFar.target.position) < 9) return;
     this.farAge = 90;

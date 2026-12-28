@@ -83,6 +83,12 @@ export interface Biome {
   // The showpiece look, in three parts; a route switches them on in its scene file's "showpiece" block.
   /** Tree shadows out to 170 m, sunbeams through them, volumetric clouds (Engine.sunFar, sunShafts.ts, CloudDome.ts). */
   film?: boolean;
+  /** Strength of the sunbeams away from woods (0..1); unset leaves them at full strength everywhere. */
+  openShafts?: number;
+  /** Fruit and shade trees in the gardens around mapped houses, where OSM forests leave the villages bare. */
+  gardenTrees?: boolean;
+  /** Stretches of the route (metres) through paved squares: no blades of grass beside the road. */
+  paved?: [number, number][];
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
   heroTrees?: boolean;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */
