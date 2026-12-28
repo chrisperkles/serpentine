@@ -1572,7 +1572,7 @@ export class Life extends WorldGroup {
       if (this.streetLife) {
         // the city pavement lies level with the asphalt, above the ground: the lay-by and its car go on top of it
         const p = pointAt(route, sp.s, this.tmp);
-        c.obj.position.y = p.ele + ASPHALT_LIFT + 0.015;
+        c.obj.position.y = p.ele + ASPHALT_LIFT + 0.05;
         c.obj.rotation.x = Math.atan((p.grade * facing) / 100);
       }
     }, this.streetLife ? 2 : 1.4);
