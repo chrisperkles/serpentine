@@ -142,4 +142,4 @@ A lead-in is baked in four steps: `python3 -I scripts/bake-leadin.py gaisberg` (
 
 Layout: `src/geo` (projection, DEM, imagery, OSM, routes), `src/engine` (Three.js terrain LOD, road, trees, buildings, rider, sky, camera), `src/devices` (Web Bluetooth), `src/workouts`, `src/training` (plans, ramp test), `src/sim` (physics, session, stats, FIT, storage), `src/audio`, `src/ui`, `electron` (the Mac app: local server, Bluetooth chooser and reconnect, updates, icon). Releasing the app: [docs/releasing.md](docs/releasing.md). What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Visual work follows a brief-first, separate-reviewer loop: see [CLAUDE.md](CLAUDE.md) for the rules, [docs/art/](docs/art/README.md) for the art direction, per-route briefs and the review scorecard, and [docs/lessons.md](docs/lessons.md) for what past fixes taught us.
+Visual work follows a brief-first, separate-reviewer loop: see [AGENTS.md](AGENTS.md) for the rules, [docs/art/](docs/art/README.md) for the art direction, per-route briefs and the review scorecard, and [docs/lessons.md](docs/lessons.md) for what past fixes taught us.

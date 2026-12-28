@@ -102,7 +102,7 @@ instead of on one road.
 ## Art: every route to APPROVE
 
 No route has passed the art review yet (`docs/art/scorecard.md`). The loop is brief → build → capture → review, as
-in CLAUDE.md. What Chris cares about (2026-11-21): the surroundings — trees, buildings, the feel of the real place.
+in AGENTS.md. What Chris cares about (2026-11-21): the surroundings — trees, buildings, the feel of the real place.
 Not road cracks or asphalt detail.
 
 ### Where we left off (2026-11-21)
