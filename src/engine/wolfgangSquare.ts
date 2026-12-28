@@ -80,7 +80,7 @@ export class Square extends THREE.Group {
   constructor(site: SquareSite) {
     super();
     this.site = site;
-    const { index, heightAt, water, paved } = site;
+    const { index, water, paved } = site;
     const route = index.route;
     const within = (s: number) => paved.some(([a, b]) => s >= a && s <= b);
     // the road through the square, its end loop included
