@@ -180,6 +180,8 @@ export interface VegetationOptions {
 
 // near-LOD variants: forest-grown (high crown base) and open/edge-grown (foliage to the ground)
 // Sydney and Central Park each use two additional silhouettes.
+const LARCH_LIFT = new THREE.Color(2.6, 2.0, 0.9);
+
 type Kind = 'spruceF' | 'spruceO' | 'beechF' | 'beechO' | 'extraA' | 'extraB';
 const KINDS: Kind[] = ['spruceF', 'spruceO', 'beechF', 'beechO', 'extraA', 'extraB'];
 const STRIDE = 9; // x, y, z, width, height, rot, r, g, b
@@ -521,16 +523,22 @@ export class Vegetation extends WorldGroup {
         continue;
       }
       const park = o.biome?.parkTrees === true;
-      const conifer = t.kind[i] === 1 && !park;
+      // up at the tree line no beech grows: what the bake took for broadleaf there is larch (biome.larch)
+      const lc = o.biome?.larch;
+      const high = !!lc && t.kind[i] !== 1 && y > lc.above + 100 + r1 * 100;
+      const conifer = (t.kind[i] === 1 || high) && !park;
       // forest edges along the road keep their lower branches, like open-grown trees
       // park trees stand apart on lawns: every one grows the wide, low crown of an open-grown tree
       const edge = t.open[i] === 1 || near.dist < hw + 14 || o.biome?.lawn === true;
       const cr = t.crown[i];
       const med = o.biome?.evergreen === true;
       if (conifer) {
-        const larch = !med && r2 < 0.1 && y > 800;
+        // denser towards the tree line, from a broad band so no contour shows
+        const larch = high || !med && (lc ? r2 < 0.1 + (lc.share - 0.1) * THREE.MathUtils.smoothstep(y + (r1 - 0.5) * 120, lc.above - 150, lc.above + 150) : r2 < 0.1) && y > 800;
         if (med) pineTint(r1, tint);
         else coniferTint(day, y, r1, larch, tint);
+        // the needle texture is a dark spruce green: a larch turned gold has to be lifted well past it
+        if (lc && larch) tint.multiply(LARCH_LIFT);
         // pines: crowns as wide as the canopy model says (open, umbrella-like)
         let w = med ? Math.min(Math.max(cr / 0.3, h * 0.45), h * 1.1) : Math.min(Math.max(cr / 0.24, h * 0.42), h * 0.95);
         // beside the lane a spruce is trimmed up: boughs to the ground hung across the road

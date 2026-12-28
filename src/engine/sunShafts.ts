@@ -50,7 +50,10 @@ void main() {
     float mist = 0.55 + 0.9 * n3(p * vec3(0.07, 0.13, 0.07) + vec3(uTime * 0.12, 0.0, uTime * 0.05));
     sum += lit * mist * ds * smoothstep(0.0, 0.08, e) * (1.0 - smoothstep(0.7, 1.0, s / uReach));
   }
-  gl_FragColor = vec4(uSunColor * phase * sum * uStrength, min(dist, 60000.0));
+  // above the tree line there is hardly anything to cut beams out of the mist, which then only veils the mountain
+  // (world y is metres above sea level; Gaisberg's summit stays below the band)
+  float thin = 1.0 - 0.7 * smoothstep(1290.0, 1420.0, uCam.y);
+  gl_FragColor = vec4(uSunColor * phase * sum * uStrength * thin, min(dist, 60000.0));
 }`;
 
 const MERGE = /* glsl */ `

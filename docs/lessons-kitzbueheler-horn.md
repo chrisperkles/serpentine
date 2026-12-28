@@ -1,0 +1,6 @@
+## 2026-12-28 · Kitzbüheler Horn showpiece
+
+- **A bank beside a hairpin had no grass and pale stripes.** OSM's line of our own road cuts across hairpins up to 7 m off the drawn asphalt, so the hero grass took it for a side road; the bare ground showed the photo's real road, smeared. Fix (`biome.cleanTurf`): segments that stay within 9 m of the route do not block grass (`GroundCover.addHero`), and the terrain near the camera is turf of one tone (`terrainMaterial.ts`, `uTurf`). Would likely help the other showpiece routes; not switched on there.
+- **Looking into the morning sun above the tree line, the sunbeams veiled the whole mountain.** With nothing to cut them, long lit rays add up to a flat haze. Capping by the share of shade or by a soft ceiling barely helped (the terrain itself shades the march). Fix: strength falls off with altitude, 1290 to 1420 m (`sunShafts.ts`).
+- **Side streets drawn as ribbons did not show.** Filtering them by `coverAt === 2` kept only `landuse=residential`; the commercial street has none. Fix: choose by the route's height (`biome.villageStreets`).
+- **Larches tinted gold stayed dark green.** The tint multiplies a dark spruce needle texture. Fix: lift it far above 1 (`LARCH_LIFT`, `Vegetation.ts`, `biome.larch`).

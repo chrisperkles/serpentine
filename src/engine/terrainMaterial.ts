@@ -60,6 +60,8 @@ export const terrainUniforms = {
   uVillage: { value: 0 },
   /** The showpiece (biome.heroGround): blades of grass carry the relief, so the ground's own grain is calmer. */
   uCalm: { value: 0 },
+  /** biome.cleanTurf: the showpiece ground up close is turf of one tone, without the photo's smears. */
+  uTurf: { value: 0 },
   /** Height bands: lowland (vegetated banks) fades out over x..y, snow fades in over z..w (Alpine 1450,1900,1500,1950). */
   uBands: { value: new THREE.Vector4(1450, 1900, 1500, 1950) },
   /** Rockies (biome.rockies): layered limestone walls, scree, conifer slopes, glacial lakes. */
@@ -119,6 +121,7 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uTill.value.w = 0;
   terrainUniforms.uVillage.value = b.buildings === 'danube' || b.buildings === 'seewinkel' ? 1 : 0;
   terrainUniforms.uCalm.value = b.heroGround ? 1 : 0;
+  terrainUniforms.uTurf.value = b.cleanTurf ? 1 : 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
   terrainUniforms.uCityKind.value = b.suburb ? 2 : b.streets || b.townGround ? 1 : 0;
   // mown October turf in Central Park, pale cool granite in Vienna, light yellow-green kikuyu and concrete in Sydney
@@ -216,6 +219,7 @@ uniform sampler2D uBankTex;
 uniform float uBanks;
 uniform float uVillage;
 uniform float uCalm;
+uniform float uTurf;
 uniform vec4 uBands;
 uniform float uRockies;
 uniform vec4 uTill;
@@ -319,6 +323,8 @@ float tBump = 0.0;
   // detail textures (mean ~1): two scales against tiling
   float gd = texture2D(uGrassTex, p * 0.6).r * 2.0 * (0.55 + 0.9 * texture2D(uGrassTex, p * 0.063 + 0.31).r);
   gd = 1.0 + (gd - 1.0) * mix(0.5, 0.3, smoothstep(30.0, 160.0, camD));
+  // the grain is projected from above and drags into pale streaks down a steep bank
+  gd = mix(gd, 1.0, uTurf * smoothstep(0.14, 0.34, slope));
   vec3 bw = pow(abs(wn), vec3(4.0));
   bw /= (bw.x + bw.y + bw.z);
   float rd = (texture2D(uRockTex, q.zy * vec2(0.13, 0.21)).r * bw.x + texture2D(uRockTex, q.xz * 0.13).r * bw.y + texture2D(uRockTex, q.xy * vec2(0.13, 0.21)).r * bw.z) * 2.0;
@@ -349,6 +355,12 @@ float tBump = 0.0;
   vec3 meadowCol = mix(blc * vec3(0.8, 1.06, 0.5), blc * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint;
   float bright = smoothstep(0.5, 0.75, L) * (1.0 - smoothstep(uBands.z, uBands.w, vAtmoWorld.y)) * uMeadowPush * (1.0 - scree);
   base = mix(base, meadowCol, clamp(grassy * 0.6 + bright * 0.9 * (1.0 - canopy), 0.0, 1.0));
+  // biome.cleanTurf: the photo's pale smears (the real road a few metres off ours, tracks, dry patches
+  // stretched over a bank) become grass of one tone, outside built-up ground
+  float turf = uTurf * (1.0 - smoothstep(0.3, 0.8, land.b)) * (1.0 - scree) * (1.0 - steep) * (1.0 - canopy) * (1.0 - wSnow) * (1.0 - smoothstep(90.0, 260.0, camD));
+  turf *= 1.0 - smoothstep(uBands.z - 100.0, uBands.w, vAtmoWorld.y) * wRock;
+  float tb = clamp(bl, 0.1, 0.17 + 0.07 * straw);
+  base = mix(base, mix(tb * vec3(0.8, 1.06, 0.5), tb * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint, turf * max(wGrass, verge) * 0.92);
   // city streets: pavement is warm grey stone, not the photo's teal or the bleached white of its sunlit squares
   {
     float pl = dot(base, vec3(0.3, 0.55, 0.15));

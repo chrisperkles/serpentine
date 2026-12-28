@@ -33,6 +33,9 @@ function rng(seed: number) {
 /** Mapped footways that become a visible surface in the city biomes (parks, sidewalks), with their width (m). */
 const PATH_WIDTH: Record<string, number> = { footway: 2.0, path: 2.0, pedestrian: 4.0, cycleway: 2.6, bridleway: 2.4 };
 
+/** The side streets, yards and pavements of a village (biome.villageStreets), by OSM kind: width in metres. */
+const VILLAGE_WIDTH: Record<string, number> = { service: 3.2, residential: 5, living_street: 4.5, unclassified: 5, pedestrian: 3, footway: 1.8, cycleway: 2.4 };
+
 /**
  * Footpaths as thin ribbons draped over the terrain: crisp edges at any width, which the 3 m land-cover mask cannot give.
  * Central Park's are pale asphalt, Vienna's paved sidewalks or (inside parks) fine gravel, Sydney's concrete with joints.
@@ -235,6 +238,7 @@ export class GroundCover extends THREE.Group {
   private biome: Biome;
   private roadGrid = new Map<number, number[]>();
   private roadSegs: number[] = [];
+  private footLines: ArrayLike<number>[] = [];
   private pathMat: THREE.Material | null = null;
   private pathLines: { pts: Float32Array; half: number }[] = [];
   private pathGrid = new Map<number, number[]>();
@@ -350,11 +354,16 @@ export class GroundCover extends THREE.Group {
         });
       })
       .catch(() => undefined);
-    if (this.biome.lawn || this.biome.streets || this.biome.suburb) {
+    const village = !!this.biome.villageStreets;
+    if (this.biome.lawn || this.biome.streets || this.biome.suburb || village) {
       this.pathMat = pathMaterial(this.biome);
       for (const road of o.roads ?? []) {
-        const w = PATH_WIDTH[road.kind];
+        const w = village ? VILLAGE_WIDTH[road.kind] : PATH_WIDTH[road.kind];
         if (!w || road.pts.length < 4) continue;
+        // only down in the village: a forest or farm track up the mountain is not asphalt
+        const mid = (road.pts.length >> 2) * 2;
+        const near = village ? o.index.nearest(road.pts[mid], road.pts[mid + 1], 250) : null;
+        if (near && (near.index < 0 || near.ele > this.biome.villageStreets!)) continue;
         const id = this.pathLines.length;
         this.pathLines.push({ pts: road.pts, half: w / 2 });
         // 64 m grid cells over the line's points (a point every few metres: good enough to find the line near a chunk)
@@ -370,7 +379,12 @@ export class GroundCover extends THREE.Group {
       }
     }
     for (const road of o.roads ?? []) {
-      if (road.kind === 'path' || road.kind === 'footway') continue;
+      const foot = road.kind === 'path' || road.kind === 'footway';
+      // the showpiece's blades reach far from the road: biome.cleanTurf keeps them off footpaths too
+      if (foot) {
+        if (this.biome.cleanTurf) this.footLines.push(road.pts);
+        continue;
+      }
       const hw = road.width / 2 + 0.6;
       for (let i = 0; i + 3 < road.pts.length; i += 2) {
         const seg = this.roadSegs.length;
@@ -391,6 +405,43 @@ export class GroundCover extends THREE.Group {
 
   private addHero() {
     const o = this.o;
+    const feet = new Map<number, number[]>();
+    for (const p of this.footLines) {
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const [ax, az, bx, bz] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
+        for (let cz = Math.floor((Math.min(az, bz) - 1) / 16); cz <= Math.floor((Math.max(az, bz) + 1) / 16); cz++) {
+          for (let cx = Math.floor((Math.min(ax, bx) - 1) / 16); cx <= Math.floor((Math.max(ax, bx) + 1) / 16); cx++) {
+            const k = cx * 100003 + cz;
+            let l = feet.get(k);
+            if (!l) feet.set(k, (l = []));
+            l.push(ax, az, bx, bz);
+          }
+        }
+      }
+    }
+    const onFoot = (x: number, z: number) => {
+      const l = feet.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16));
+      if (!l) return false;
+      for (let i = 0; i < l.length; i += 4) {
+        const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1];
+        const t = Math.max(0, Math.min(1, ((x - l[i]) * dx + (z - l[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - l[i] - dx * t, z - l[i + 1] - dz * t) < 0.9) return true;
+      }
+      return false;
+    };
+    // OSM's line of our own road cuts across hairpins, metres off the asphalt we draw: a segment that stays within a few
+    // metres of the route is our road (or a stub beside it), not a side road to keep grass off
+    const own = new Map<number, boolean>();
+    const ownRoad = (i: number) => {
+      if (!this.biome.cleanTurf) return false;
+      let v = own.get(i);
+      if (v === undefined) {
+        const s = this.roadSegs, reach = o.halfWidth + 6;
+        v = [0, 0.5, 1].every((t) => o.index.nearest(s[i] + (s[i + 2] - s[i]) * t, s[i + 1] + (s[i + 3] - s[i + 1]) * t, reach).index >= 0);
+        own.set(i, v);
+      }
+      return v;
+    };
     this.hero = new HeroGround({
       drawn: o.drawn!,
       roadEdge: (x, z) => {
@@ -399,8 +450,8 @@ export class GroundCover extends THREE.Group {
       },
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
-        if (o.isWater?.(x, z)) return true;
-        if (!this.onOtherRoad(x, z)) return false;
+        if (o.isWater?.(x, z) || onFoot(x, z)) return true;
+        if (!this.onOtherRoad(x, z, ownRoad)) return false;
         // OSM's line of our own road is wider than the asphalt and a little off: along the edge only a side road counts,
         // one that is still there 5 m further out
         const d = (a: number, b: number) => o.index.nearest(a, b, o.halfWidth + 20).dist;
@@ -408,7 +459,7 @@ export class GroundCover extends THREE.Group {
         if (!(here < 3)) return true;
         const gx = d(x + 0.5, z) - d(x - 0.5, z), gz = d(x, z + 0.5) - d(x, z - 0.5), l = Math.hypot(gx, gz) || 1;
         const out = 5.5 - here;
-        return this.onOtherRoad(x + (gx / l) * out, z + (gz / l) * out);
+        return this.onOtherRoad(x + (gx / l) * out, z + (gz / l) * out, ownRoad);
       },
       coverAt: (x, z) => o.coverAt?.(x, z) ?? 0,
       canopyAt: (x, z) => o.canopyAt?.(x, z) ?? 0,
@@ -419,14 +470,14 @@ export class GroundCover extends THREE.Group {
     this.add(this.hero);
   }
 
-  private onOtherRoad(x: number, z: number): boolean {
+  private onOtherRoad(x: number, z: number, skip?: (seg: number) => boolean): boolean {
     const l = this.roadGrid.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16));
     if (!l) return false;
     const s = this.roadSegs;
     for (const i of l) {
       const ax = s[i], az = s[i + 1], dx = s[i + 2] - ax, dz = s[i + 3] - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < s[i + 4]) return true;
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < s[i + 4] && !skip?.(i)) return true;
     }
     return false;
   }
