@@ -298,7 +298,7 @@ export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THR
     const tx = tx0 / l, tz = tz0 / l;
     for (const side of [-1, 1]) {
       if (r() < 0.3) continue;
-      const x = route.x[i] - tz * side * (halfWidth + 1.8), z = route.z[i] + tx * side * (halfWidth + 1.8);
+      const x = route.x[i] - tz * side * (halfWidth + 3), z = route.z[i] + tx * side * (halfWidth + 3);
       if (crossing(x, z, tx, tz)) continue;
       const car = kinds[Math.floor(r() * kinds.length)].children[0] as THREE.Mesh;
       bodies.push(car.geometry.clone().rotateY(Math.atan2(-tz * side, tx * side)).translate(x, route.ele[i] - 0.03, z));
