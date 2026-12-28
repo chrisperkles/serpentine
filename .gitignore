@@ -14,6 +14,9 @@ research/*/board*.jpg
 *.fit
 .claude/*
 !.claude/agents/
+# Personal instructions for this checkout
+/AGENTS.override.md
+/CLAUDE.local.md
 __pycache__/
 dist-electron
 dist-app

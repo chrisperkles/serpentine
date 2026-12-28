@@ -50,7 +50,7 @@ the review itself:
 
 - `electron/`, `server/`, `relay/`, `public/sw.js`
 - `package.json`, `package-lock.json`, `vite.config.ts`, `electron-builder.yml`, `scripts/release-app.sh`
-- `.github/`, `.claude/`, `CLAUDE.md`, `CONTRIBUTING.md`
+- `.github/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`
 
 Merged is not released. Chris publishes new app versions, and the installed app updates itself from those.
 
@@ -72,5 +72,7 @@ Result: **merge**, **changes needed** (with a list), or **needs Chris** (one of 
 
 ## Working with an agent
 
-Point it at [CLAUDE.md](CLAUDE.md) and the one doc for your task. Don't let it read the whole repo: some files in
+See [Coding agents](README.md#coding-agents) for personal overrides and worktrees.
+
+Point it at [AGENTS.md](AGENTS.md) and the one doc for your task. Don't let it read the whole repo: some files in
 `public/osm/` are over 10 MB. Search `docs/lessons.md` for your topic instead of reading it from top to bottom.
