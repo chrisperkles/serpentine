@@ -10,6 +10,7 @@ import { pointAt, type Route, type RoutePoint } from '../geo/route.ts';
 import type { Overpass, RouteBridge } from '../geo/bridges.ts';
 import { patchMaterial } from './atmosphere.ts';
 import type { Biome } from './biome.ts';
+import { londonViaduct } from './londonViaduct.ts';
 import { markShared, WorldGroup } from './dispose.ts';
 import { Frame, towerBridge, triumphalGate } from './londonBridges.ts';
 
@@ -235,6 +236,7 @@ export class Bridges extends WorldGroup {
   private lampDirs: number[] = [];
   private tmp: Partial<RoutePoint> = {};
   private deckExtra: number;
+  private london: boolean;
   private route: Route;
   private hw: number;
   private groundAt: (x: number, z: number) => number;
@@ -256,6 +258,7 @@ export class Bridges extends WorldGroup {
     this.hw = hw;
     this.groundAt = groundAt;
     this.rawAt = rawAt;
+    this.london = biome.id === 'london';
     this.deckExtra = biome.streets ? 2.2 : biome.suburb || biome.lawn ? 1.6 : 1.0;
     for (const b of route.bridges) this.routeBridge(b);
     // a route that passes under the same bridge twice (out and back) gets one deck, not two on top of each other
@@ -681,6 +684,10 @@ export class Bridges extends WorldGroup {
   private overpass(o: Overpass) {
     if (o.style === 'gate') {
       this.gate(o);
+      return;
+    }
+    if (o.style === 'brick-arch' && this.london) {
+      londonViaduct(o, this.q, this.groundAt, this.route, this.hw);
       return;
     }
     const hw = o.width / 2;
