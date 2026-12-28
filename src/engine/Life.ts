@@ -28,7 +28,7 @@ const CITY_KITS = [...KITS, '#e11d48', '#0ea5e9', '#84cc16', '#f97316', '#334155
 const CITY_SHORTS = ['#111214', '#111214', '#1d3557', '#f1f1ee', '#e63946', '#2a9d8f'];
 const CITY_BIKES = ['#e9e9e4', '#1a1c1f', '#c0392b', '#2c3e50', '#2a9d8f'];
 // Vienna drives white, silver, black and grey; taxis are cream; the post is yellow
-// (tinted() converts a colour to linear twice, so Post yellow has to be written much paler than it should look)
+// (tinted() converts bus and people colours to linear twice; car paints only once)
 const VIE_CARS = ['#f2f2ef', '#d9dbdd', '#9ea3a8', '#1f2329', '#1f2329', '#2d4a6b', '#f2f2ef', '#8c1c13', '#c9ccd0'];
 // Australia drives white, silver and grey
 const SYD_CARS = ['#f2f2ef', '#d9dbdd', '#9ea3a8', '#1f2329', '#8c1c13', '#2d4a6b', '#f2f2ef', '#c7a25a'];
@@ -66,7 +66,9 @@ export function tinted(src: THREE.Group, names: string[], colour: string): THREE
     const swap = (mat: THREE.Material) => {
       if (!names.includes(mat.name)) return mat;
       const cl = mat.clone() as THREE.MeshStandardMaterial;
-      cl.color.set(colour).convertSRGBToLinear();
+      cl.color.set(colour);
+      // set() already converts from sRGB; the second conversion turns dark car paints black (other models are tuned to it)
+      if (!mat.name.startsWith('car-')) cl.color.convertSRGBToLinear();
       if (/_body$/.test(mat.name)) {
         cl.metalness = 0.12;
         cl.roughness = 0.32;
@@ -562,7 +564,7 @@ export class Life extends WorldGroup {
     for (const c of carColours) this.cars.push(tinted(hatch, ['car-hatchback_body'], c));
     this.cars.push(taxi(), taxi());
     // Austrian Post is yellow; London's vans are white
-    for (const c of lon ? ['#f2f2ef', '#f2f2ef', '#9ea3a8'] : ['#f2f2ef', '#fff27a', '#d9dbdd']) this.cars.push(tinted(van, ['car-van_body'], c));
+    for (const c of lon ? ['#f2f2ef', '#f2f2ef', '#9ea3a8'] : ['#f2f2ef', '#ffd200', '#d9dbdd']) this.cars.push(tinted(van, ['car-van_body'], c));
     if (lon) {
       // cabs and buses are most of what a rider meets on Regent Street and the Strand
       for (let i = 0; i < 4; i++) this.cars.push(taxi());
@@ -584,7 +586,7 @@ export class Life extends WorldGroup {
       c.visible = false;
       this.add(c);
     }
-    const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], this.london ? '#9ea3a8' : '#fff27a'), taxi()];
+    const bases = [...(this.london ? LON_CARS : VIE_CARS).map((c) => tinted(hatch, ['car-hatchback_body'], c)), tinted(van, ['car-van_body'], '#f2f2ef'), tinted(van, ['car-van_body'], this.london ? '#9ea3a8' : '#ffd200'), taxi()];
     for (let i = 0; i < 18; i++) {
       const o = bayed(bases[(i * 5) % bases.length].clone(true), this.keep, 1.25);
       o.visible = false;

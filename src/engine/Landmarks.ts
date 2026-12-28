@@ -130,7 +130,8 @@ export class Landmarks extends WorldGroup {
             let c = painted.get(mat);
             if (!c) {
               const cl = mat.clone() as THREE.MeshStandardMaterial;
-              cl.color.set(p.tint!).convertSRGBToLinear();
+              cl.color.set(p.tint!);
+              if (!mat.name.startsWith('car-')) cl.color.convertSRGBToLinear();
               // clear-coated paint: mostly dielectric with a glossy sky reflection
               cl.metalness = 0.12;
               cl.roughness = 0.32;

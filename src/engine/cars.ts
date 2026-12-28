@@ -82,7 +82,15 @@ export function carMaterial(name = 'car'): THREE.MeshStandardMaterial {
       .replace('#include <common>', '#include <common>\nvarying vec3 vSurf;')
       .replace('#include <color_fragment>', 'diffuseColor.rgb = vColor.rgb * mix(vec3(1.0), diffuse, step(0.5, vSurf.z));')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;');
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
+      // a clear coat over paint, glass and lamps: the sky in them, strongest at grazing angles
+      .replace('#include <opaque_fragment>', `#ifdef USE_ENVMAP
+if (vSurf.x < 0.3) {
+  float coat = 0.07 + 0.6 * pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0);
+  outgoingLight += getIBLRadiance(geometryViewDir, normal, 0.06) * coat;
+}
+#endif
+#include <opaque_fragment>`);
   };
   patchMaterial(mat, { key: 'car' });
   // Material.clone drops the shader hook: a tinted copy is a fresh material with the same name
@@ -94,12 +102,13 @@ interface Spec {
   len: number;
   /** Half width. */
   w: number;
+  /** Overall height, roof crown included. */
   h: number;
   sill: number;
   r: number;
-  /** Front and rear axle, from the nose and from the tail. */
-  axles: [number, number];
-  /** Belt line: [metres from the nose, height]; negative metres count from the tail. */
+  /** Front and rear overhang: nose to front axle, rear axle to tail. */
+  over: [number, number];
+  /** Belt line: [metres from the nose, height]. The first point is the top of the upright front. */
   belt: [number, number][];
   /** Glasshouse from the nose: windscreen foot, windscreen head, roof end, rear window foot. */
   cabin: [number, number, number, number];
@@ -108,12 +117,12 @@ interface Spec {
 }
 
 const SPECS: Record<CarKind, Spec> = {
-  hatch: { len: 4.15, w: 0.9, h: 1.47, sill: 0.24, r: 0.32, axles: [0.82, 0.74], belt: [[0, 0.68], [0.3, 0.8], [1.15, 0.96], [-0.05, 1.0], [0, 0.92]], cabin: [1.15, 1.95, 3.45, 4.08] },
-  estate: { len: 4.6, w: 0.9, h: 1.49, sill: 0.24, r: 0.32, axles: [0.85, 0.98], belt: [[0, 0.68], [0.3, 0.8], [1.3, 0.95], [-0.05, 1.0], [0, 0.92]], cabin: [1.3, 2.12, 4.3, 4.56] },
-  suv: { len: 4.6, w: 0.95, h: 1.72, sill: 0.33, r: 0.37, axles: [0.9, 0.95], belt: [[0, 0.82], [0.3, 0.98], [1.25, 1.12], [-0.05, 1.16], [0, 1.05]], cabin: [1.25, 1.95, 4.2, 4.54] },
-  van: { len: 5.0, w: 0.98, h: 2.02, sill: 0.32, r: 0.34, axles: [0.92, 1.0], belt: [[0, 0.85], [0.3, 1.0], [0.8, 1.14], [-0.05, 1.16], [0, 1.12]], cabin: [0.75, 1.55, 4.9, 4.99], glassTo: 2.25 },
-  pickup: { len: 5.4, w: 0.98, h: 1.9, sill: 0.42, r: 0.41, axles: [1.0, 1.2], belt: [[0, 0.95], [0.3, 1.12], [1.4, 1.2], [-0.05, 1.2], [0, 1.14]], cabin: [1.4, 2.0, 3.25, 3.38] },
-  cab: { len: 4.85, w: 0.93, h: 1.86, sill: 0.3, r: 0.34, axles: [0.85, 1.0], belt: [[0, 0.7], [0.2, 0.92], [1.3, 1.08], [-0.6, 1.08], [-0.08, 1.02], [0, 0.85]], cabin: [1.3, 1.8, 4.25, 4.75] },
+  hatch: { len: 4.0, w: 0.9, h: 1.47, sill: 0.22, r: 0.32, over: [0.8, 0.66], belt: [[0, 0.84], [0.14, 0.9], [1.05, 1.0], [4.0, 1.05]], cabin: [1.05, 1.82, 3.55, 3.92] },
+  estate: { len: 4.7, w: 0.91, h: 1.49, sill: 0.22, r: 0.32, over: [0.86, 0.98], belt: [[0, 0.83], [0.14, 0.89], [1.2, 0.99], [4.7, 1.05]], cabin: [1.2, 1.98, 4.4, 4.64] },
+  suv: { len: 4.6, w: 0.95, h: 1.69, sill: 0.34, r: 0.37, over: [0.86, 0.9], belt: [[0, 0.99], [0.14, 1.05], [1.2, 1.14], [4.6, 1.18]], cabin: [1.2, 1.88, 4.22, 4.52] },
+  van: { len: 5.4, w: 0.98, h: 2.2, sill: 0.3, r: 0.34, over: [0.9, 1.15], belt: [[0, 0.9], [0.14, 0.98], [0.72, 1.2], [5.4, 1.2]], cabin: [0.72, 1.38, 5.33, 5.39], glassTo: 2.2 },
+  pickup: { len: 5.3, w: 0.97, h: 1.87, sill: 0.42, r: 0.4, over: [0.92, 1.12], belt: [[0, 1.05], [0.14, 1.13], [1.35, 1.22], [5.3, 1.2]], cabin: [1.35, 1.95, 3.25, 3.32] },
+  cab: { len: 4.75, w: 0.93, h: 1.86, sill: 0.27, r: 0.34, over: [0.8, 0.86], belt: [[0, 0.9], [0.14, 0.99], [1.1, 1.1], [4.3, 1.1], [4.75, 1.0]], cabin: [1.1, 1.52, 4.15, 4.55] },
 };
 
 const interp = (pts: [number, number][], u: number) => {
@@ -128,27 +137,29 @@ const interp = (pts: [number, number][], u: number) => {
 function lay(out: Shell, kind: CarKind, far: boolean) {
   const S = SPECS[kind], { len, w, h, sill, r } = S;
   const z0 = -len / 2;
-  const beltPts = S.belt.map(([u, y]): [number, number] => [u < 0 || (u === 0 && y !== S.belt[0][1]) ? len + u : u, y]);
-  const belt = (u: number) => interp(beltPts, u);
-  const axles = [S.axles[0], len - S.axles[1]];
-  const R = r + 0.075;
+  const belt = (u: number) => interp(S.belt, u);
+  const axles = [S.over[0], len - S.over[1]];
+  const R = r + 0.07;
   const bottom = (u: number) => {
-    let y = u < 0.25 ? sill + 0.1 * (1 - u / 0.25) : u > len - 0.25 ? sill + 0.12 * (1 - (len - u) / 0.25) : sill;
+    let y = u < 0.25 ? sill + 0.05 * (1 - u / 0.25) : u > len - 0.3 ? sill + 0.14 * (1 - (len - u) / 0.3) : sill;
     if (!far) for (const a of axles) if (Math.abs(u - a) < R) y = Math.max(y, r + Math.sqrt(R * R - (u - a) ** 2));
     return y;
   };
-  // plan view: the corners are drawn in
-  const half = (u: number) => w * (1 - 0.13 * (1 - Math.min(1, u / 0.55)) ** 2 - 0.08 * (1 - Math.min(1, (len - u) / 0.4)) ** 2);
+  // plan view: rounded corners, a flat flank between them
+  const corner = (d: number, rc: number) => (d >= rc ? 0 : rc - Math.sqrt(rc * rc - (rc - d) ** 2));
+  const half = (u: number) => w - 0.7 * corner(u, 0.34) - 0.6 * corner(len - u, kind === 'van' ? 0.14 : 0.26);
 
   // ---- lower body: a half section lofted along the car, mirrored
   const section = (u: number): [number, number][] => {
     const hw = half(u), b = belt(u), yb = bottom(u), mid = Math.max(yb + (b - yb) * 0.55, yb + 0.1);
+    // near-vertical flanks with a crease below the window line
+    const low = kind === 'suv' || kind === 'pickup' ? 0.2 : 0.11;
     return [
-      [0, yb], [hw * 0.86, yb], [hw * 0.975, Math.min(yb + 0.13, mid - 0.04)], [hw, mid], [hw * 0.972, b - 0.08],
-      [hw * 0.87, b], [0, b + 0.035],
+      [0, yb], [hw * 0.91, yb], [hw * 0.985, Math.min(yb + low, mid - 0.03)], [hw, mid], [hw * 0.995, b - 0.1],
+      [hw * 0.93, b], [0, b + 0.035],
     ];
   };
-  const stations: number[] = far ? [0, 0.45, len - 0.3, len] : [0, 0.05, 0.16, 0.34, len - 0.3, len - 0.14, len - 0.04, len];
+  const stations: number[] = far ? [0, 0.14, len - 0.14, len] : [0, 0.015, 0.05, 0.11, 0.14, 0.2, 0.34, len - 0.26, len - 0.15, len - 0.07, len - 0.025, len];
   if (!far) {
     for (const a of axles) for (let k = 0; k <= 8; k++) stations.push(a - R * Math.cos((k / 8) * Math.PI));
     stations.push(S.cabin[0], (axles[0] + axles[1]) / 2);
@@ -183,7 +194,7 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
       }
       for (const f of faces) {
         const k = k0 + f[0][1];
-        const [c, s]: [THREE.Color | null, Surf] = k === 0 || k === 1 ? [DARK, TRIM] : [null, PAINT];
+        const [c, s]: [THREE.Color | null, Surf] = k <= (kind === 'suv' ? 1 : 0) || (k === 1 && kind !== 'cab') ? [DARK, TRIM] : [null, PAINT];
         const p = f.map(([i, j]) => P[i][j]), n = f.map(([i, j]) => N[i][j]);
         const hint = n[0].map((x, j) => x + n[2][j]) as V;
         out.tri([p[0], p[1], p[2]], c, s, hint, [n[0], n[1], n[2]]);
@@ -195,17 +206,17 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
   for (const [i, dir] of [[0, -1], [us.length - 1, 1]] as const) {
     const s = sections[i], z = z0 + us[i];
     for (let k = 1; k < 6; k++) {
-      const trim = k === 1;
+      const trim = k === 1 || (k === 2 && kind === 'suv');
       out.quad([s[k][0], s[k][1], z], [s[k + 1][0], s[k + 1][1], z], [-s[k + 1][0], s[k + 1][1], z], [-s[k][0], s[k][1], z], trim ? DARK : null, trim ? TRIM : PAINT, [0, 0, dir]);
     }
   }
 
   // ---- glasshouse
   const [cA, cB, cC, cD] = S.cabin;
-  const wb = w * 0.86, wr = w * (kind === 'van' ? 0.8 : kind === 'cab' ? 0.75 : 0.7);
+  const wb = w * (kind === 'van' ? 0.985 : 0.93), wr = wb * (kind === 'van' ? 0.97 : 0.87), top = h - 0.035;
   const rail: { u: number; y: number; x: number }[] = [
-    { u: cA, y: belt(cA), x: wb }, { u: cB, y: h - 0.055, x: wr }, { u: S.glassTo ?? (cB + cC) / 2, y: h, x: wr },
-    { u: cC, y: h - (kind === 'van' ? 0.02 : 0.06), x: wr }, { u: cD, y: belt(cD), x: wb },
+    { u: cA, y: belt(cA), x: wb }, { u: cB, y: top - 0.05, x: wr }, { u: S.glassTo ?? (cB + cC) / 2, y: top, x: wr },
+    { u: cC, y: top - (kind === 'van' ? 0.005 : 0.05), x: wr }, { u: cD, y: belt(cD), x: wb },
   ];
   const at = (i: number, side: number, x = rail[i].x): V => [side * x, rail[i].y, z0 + rail[i].u];
   const foot = (i: number, side: number): V => [side * wb, belt(rail[i].u) - 0.005, z0 + rail[i].u];
@@ -273,7 +284,7 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
     const p = (u: number, y: number): V => [side * (flank(u, y) + 0.007), y, z0 + u];
     out.quad(p(u0 + nu, y0 + ny), p(u1 + nu, y1 + ny), p(u1 - nu, y1 - ny), p(u0 - nu, y0 - ny), c, s, [side, 0, 0]);
   };
-  const glassX = (y: number, hb: number) => wb + (wr - wb) * THREE.MathUtils.clamp((y - hb) / (h - 0.055 - hb), 0, 1) + 0.008;
+  const glassX = (y: number, hb: number) => wb + (wr - wb) * THREE.MathUtils.clamp((y - hb) / (top - 0.05 - hb), 0, 1) + 0.008;
   /** A band on the glasshouse flank (pillars, frames). */
   const frame = (u0: number, y0: number, u1: number, y1: number, t: number, c: THREE.Color | null, s: Surf, side: number, lift = 0) => {
     const du = u1 - u0, dy = y1 - y0, l = Math.hypot(du, dy) || 1, nu = (-dy / l) * t / 2, ny = (du / l) * t / 2;
@@ -284,10 +295,18 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
   for (const side of [1, -1]) {
     for (let i = 0; i + 1 < rail.length; i++) {
       if (S.glassTo !== undefined && i >= 2) continue;
-      frame(rail[i].u, rail[i].y - 0.01, rail[i + 1].u, rail[i + 1].y - 0.01, i === 3 ? 0.16 : 0.075, null, PAINT, side, i === 3 ? 0.004 : 0);
+      const a = rail[i], b = rail[i + 1], t = i === 3 ? (kind === 'hatch' || kind === 'cab' ? 0.2 : 0.13) : 0.075;
+      if (i !== 3) {
+        frame(a.u, a.y - 0.01, b.u, b.y - 0.01, t, null, PAINT, side);
+        continue;
+      }
+      // the rear pillar: a solid corner from the roofline down to the belt, wide on a hatchback
+      const wide = kind === 'hatch' || kind === 'cab' ? 0.26 : 0.14;
+      const q = (u: number, y: number): V => [side * (glassX(y, belt(cA)) + 0.004), y, z0 + u];
+      out.quad(q(a.u - wide, a.y - 0.005), q(a.u, a.y), q(b.u, b.y), q(b.u - wide * 0.8, belt(b.u - wide * 0.8)), null, PAINT, [side, 0.3, 0]);
     }
-    frame(pillarB, belt(pillarB), pillarB - 0.03, h - 0.05, 0.085, DARK, TRIM, side, 0.002);
-    if (kind === 'cab' || kind === 'estate' || kind === 'suv') frame(cC - 0.42, belt(cC), cC - 0.45, h - 0.07, 0.06, DARK, TRIM, side, 0.002);
+    frame(pillarB, belt(pillarB), pillarB - 0.03, top - 0.03, 0.085, DARK, TRIM, side, 0.002);
+    if (kind === 'cab' || kind === 'estate' || kind === 'suv') frame(cC - 0.42, belt(cC), cC - 0.45, top - 0.06, 0.06, DARK, TRIM, side, 0.002);
     frame(cA + 0.1, belt(cA) + 0.015, Math.min(cD - 0.06, S.glassTo ?? cD), belt(cD) + 0.015, 0.03, DARK, TRIM, side, 0.006);
     // headrests behind the glass: the hint of an interior
     for (const u of [pillarB - 0.28, pillarB + 0.45]) {
@@ -323,25 +342,42 @@ function lay(out: Shell, kind: CarKind, far: boolean) {
     const z = dir * (len / 2 + lift);
     out.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c, s, [0, 0, dir]);
   };
-  const nose = belt(0), tail = belt(len);
+  const nose = belt(0), tail = belt(len), foot0 = bottom(0);
+  const round = (x: number, y: number, rad: number, c: THREE.Color, su: Surf, lift: number) =>
+    out.add(new THREE.CircleGeometry(rad, 12).rotateY(Math.PI).translate(x, y, -len / 2 - lift), c, su);
+  const hw = half(0), tw = half(len), tall = kind === 'van' || kind === 'suv' || kind === 'estate';
   for (const side of [1, -1]) {
-    const hw = half(0);
-    end(-1, side * hw * 0.42, side * hw * 0.84, nose - 0.17, nose - 0.04, HEAD, LAMP);
-    const tw = half(len), high = kind === 'van' || kind === 'suv' || kind === 'estate';
-    end(1, side * tw * 0.66, side * tw * 0.87, tail - (high ? 0.3 : 0.2), tail - 0.03, TAIL, LAMP);
-    // the lamps wrap round the corner
-    band(len - 0.2, tail - 0.11, len - 0.02, tail - 0.11, 0.11, TAIL, LAMP, side);
-    band(0.04, nose - 0.11, 0.2, nose - 0.075, 0.07, HEAD, LAMP, side);
+    if (kind === 'cab') {
+      round(side * hw * 0.74, nose - 0.18, 0.11, ALU, ALLOY, 0.008);
+      round(side * hw * 0.74, nose - 0.18, 0.085, HEAD, LAMP, 0.013);
+    } else {
+      end(-1, side * hw * 0.5, side * hw * 0.98, nose - 0.17, nose - 0.03, HEAD, LAMP);
+      // the lamps wrap round the corner
+      band(0.02, nose - 0.1, 0.24, nose - 0.07, 0.09, HEAD, LAMP, side);
+    }
+    end(1, side * tw * 0.7, side * tw * 0.96, tail - (tall ? 0.42 : 0.24), tail - 0.04, TAIL, LAMP);
+    band(len - 0.2, tail - 0.14, len - 0.02, tail - 0.14, 0.13, TAIL, LAMP, side);
   }
-  end(-1, -w * 0.3, w * 0.3, nose - 0.2, nose - 0.05, DARK, TRIM);
-  end(-1, -0.26, 0.26, bottom(0) + 0.04, bottom(0) + 0.15, PLATE, TRIM, 0.012);
-  end(1, -0.26, 0.26, tail - 0.33, tail - 0.21, PLATE, TRIM);
+  if (kind === 'cab') {
+    // the upright chrome-framed grille of a London cab
+    end(-1, -0.23, 0.23, foot0 + 0.2, nose - 0.02, ALU, ALLOY);
+    for (let k = -3; k <= 3; k++) end(-1, k * 0.058 - 0.017, k * 0.058 + 0.017, foot0 + 0.23, nose - 0.05, DARK, TRIM, 0.012);
+  } else {
+    const deep = kind === 'pickup' || kind === 'suv' || kind === 'van';
+    end(-1, -hw * 0.44, hw * 0.44, nose - (deep ? 0.34 : 0.2), nose - 0.05, DARK, TRIM);
+    for (const y of [nose - 0.09, nose - 0.14]) end(-1, -hw * 0.4, hw * 0.4, y - 0.012, y, ALU, ALLOY, 0.012);
+  }
+  end(-1, -hw * 0.8, hw * 0.8, foot0 + 0.04, foot0 + 0.13, DARK, TRIM);
+  end(-1, -0.26, 0.26, foot0 + 0.15, foot0 + 0.26, PLATE, TRIM, 0.016);
+  end(1, -0.26, 0.26, tail - 0.36, tail - 0.24, PLATE, TRIM);
+  end(1, -tw * 0.85, tw * 0.85, bottom(len) + 0.02, bottom(len) + 0.14, DARK, TRIM);
+  if (kind === 'van') end(1, -0.008, 0.008, bottom(len) + 0.16, h - 0.12, DARK, TRIM, 0.012);
   if (kind === 'pickup') {
     // the open bed, seen from above
     const u0 = cD + 0.12, u1 = len - 0.14, x = w * 0.74;
     out.quad([-x, belt(u0) + 0.042, z0 + u0], [x, belt(u0) + 0.042, z0 + u0], [x, belt(u1) + 0.042, z0 + u1], [-x, belt(u1) + 0.042, z0 + u1], DARK, TRIM, [0, 1, 0]);
   }
-  if (kind === 'cab') out.add(new THREE.BoxGeometry(0.55, 0.17, 0.22).translate(0, h + 0.11, z0 + cB + 0.25), AMBER, LAMP);
+  if (kind === 'cab') out.add(new THREE.BoxGeometry(0.56, 0.16, 0.16).translate(0, h + 0.04, z0 + cB + 0.1), AMBER, LAMP);
 }
 
 const geos = new Map<string, THREE.BufferGeometry>();
