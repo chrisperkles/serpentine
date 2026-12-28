@@ -361,10 +361,12 @@ float tBump = 0.0;
   base = mix(base, meadowCol, clamp(grassy * 0.6 + bright * 0.9 * (1.0 - canopy), 0.0, 1.0));
   // biome.cleanTurf: the photo's pale smears (the real road a few metres off ours, tracks, dry patches
   // stretched over a bank) become grass of one tone, outside built-up ground
-  float turf = uTurf * (1.0 - smoothstep(0.3, 0.8, land.b)) * (1.0 - scree) * (1.0 - steep) * (1.0 - canopy) * (1.0 - wSnow) * (1.0 - smoothstep(90.0, 260.0, camD));
+  float turf = uTurf * (1.0 - smoothstep(0.3, 0.8, land.b) * (1.0 - uYards)) * (1.0 - scree) * (1.0 - steep) * (1.0 - canopy) * (1.0 - wSnow) * (1.0 - smoothstep(90.0, 260.0, camD));
   turf *= 1.0 - smoothstep(uBands.z - 100.0, uBands.w, vAtmoWorld.y) * wRock;
   float tb = clamp(bl, 0.1, 0.17 + 0.07 * straw);
-  base = mix(base, mix(tb * vec3(0.8, 1.06, 0.5), tb * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint, turf * max(wGrass, verge) * 0.92);
+  base = mix(base, mix(tb * vec3(0.8, 1.06, 0.5), tb * vec3(1.05, 1.0, 0.62), straw * 0.6) * 1.05 * uMeadowTint, turf * max(max(wGrass, verge), uYards * land.b) * 0.92);
+  // in the village the blades thin out with distance: a grain keeps the lawn between them from reading as a smooth sheet
+  base *= 1.0 + (tNoise(p * 9.0) - 0.5) * 0.55 * turf * uYards * (1.0 - smoothstep(15.0, 45.0, camD));
   // city streets: pavement is warm grey stone, not the photo's teal or the bleached white of its sunlit squares
   {
     float pl = dot(base, vec3(0.3, 0.55, 0.15));
@@ -421,19 +423,34 @@ float tBump = 0.0;
     base = mix(base * (lifted / max(dl, 1e-3)), vegHue * lifted, darkW * 0.8);
   }
   if (uYards > 0.5) {
-    float yard = smoothstep(0.3, 0.55, sfc.b + (tNoise(p * 0.45) - 0.5) * 0.35) * (1.0 - steep);
+    // one hard border: the same 0.5 contour of the mask that stops the blades (Engine.yardAt), with a kerb inside it
+    float aa = fwidth(sfc.b) * 0.7 + 0.01;
+    float flatW = 1.0 - steep;
+    float yard = smoothstep(0.5 - aa, 0.5 + aa, sfc.b) * flatW;
     if (yard > 0.0) {
-      // each forecourt of a neighbourhood its own surface: asphalt, gravel or paving
+      // each forecourt of a neighbourhood its own surface: asphalt, gravel or setts
       float kind = tNoise(p * 0.045 + 17.0);
       float grain = texture2D(uGravelTex, p * 0.9).r * 2.0;
-      vec3 asphalt = vec3(0.17, 0.17, 0.168) * (0.9 + 0.2 * tNoise(p * 2.3));
+      vec3 asphalt = vec3(0.17, 0.17, 0.168) * (0.9 + 0.2 * tNoise(p * 2.3)) * (1.0 + (tNoise(p * 17.0) - 0.5) * 0.7 * (1.0 - smoothstep(7.0, 24.0, camD)));
       vec3 gravel = vec3(0.36, 0.325, 0.265) * (1.0 + (grain - 1.0) * 0.5 * near);
-      vec2 cell = floor(p / vec2(0.26, 0.18));
-      vec2 jf = abs(fract(p / vec2(0.26, 0.18)) - 0.5);
-      float joint = step(0.46, max(jf.x, jf.y)) * (1.0 - smoothstep(8.0, 30.0, camD));
-      vec3 paving = vec3(0.3, 0.27, 0.235) * (0.93 + 0.14 * tHash(cell)) * (1.0 - 0.22 * joint);
-      vec3 court = kind < 0.45 ? asphalt : kind < 0.62 ? gravel : paving;
+      // small granite setts in uneven courses, joints worn wider here and packed with sand or dirt there
+      vec2 pw = p + (vec2(tNoise(p * 3.1), tNoise(p * 3.1 + 9.0)) - 0.5) * 0.05;
+      float row = floor(pw.y / 0.1);
+      float u = pw.x / 0.13 + tHash(vec2(row, 5.0));
+      vec2 cell = vec2(floor(u), row);
+      vec2 jf = vec2(fract(u), fract(pw.y / 0.1));
+      float fine = 1.0 - smoothstep(7.0, 24.0, camD);
+      float gap = min(min(jf.x, 1.0 - jf.x) * 0.13, min(jf.y, 1.0 - jf.y) * 0.1);
+      float joint = 1.0 - smoothstep(0.004, 0.008 + 0.012 * tNoise(p * 1.3), gap);
+      float tone = tHash(cell);
+      vec3 sett = mix(vec3(0.27, 0.262, 0.255), vec3(0.34, 0.29, 0.23), tHash(cell + 17.0));
+      sett *= 1.0 + (tone - 0.5) * 0.5 * fine;
+      vec3 grout = mix(vec3(0.115, 0.1, 0.075), vec3(0.25, 0.215, 0.16), smoothstep(0.3, 0.7, tNoise(p * 0.9)));
+      sett = mix(mix(sett, grout, 0.25), mix(sett, grout, joint), fine) * (0.86 + 0.28 * tNoise(p * 0.55));
+      vec3 court = kind < 0.34 ? asphalt : kind < 0.46 ? gravel : sett;
       base = mix(base, court, yard);
+      float kerb = (yard - smoothstep(0.57 - aa, 0.57 + aa, sfc.b) * flatW) * (1.0 - smoothstep(50.0, 130.0, camD));
+      base = mix(base, vec3(0.44, 0.42, 0.38) * (0.85 + 0.3 * tHash(floor(p / 0.5))), clamp(kerb, 0.0, 1.0));
       wGrass *= 1.0 - yard;
       tDetail = mix(tDetail, 1.0, yard);
       tBump *= 1.0 - yard;

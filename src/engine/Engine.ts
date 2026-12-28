@@ -791,10 +791,13 @@ export class Engine {
   yardAt(x: number, z: number): number {
     const m = this.yardMask;
     if (!m) return 0;
-    const px = Math.floor((x - m.x0) / m.res);
-    const pz = Math.floor((z - m.z0) / m.res);
-    if (px < 0 || pz < 0 || px >= m.w || pz >= m.h) return 0;
-    return m.data[(pz * m.w + px) * 4 + 2] / 255;
+    // filtered like the shader's texture, so the blades end exactly where the paving begins
+    const fx = (x - m.x0) / m.res - 0.5, fz = (z - m.z0) / m.res - 0.5;
+    const px = Math.floor(fx), pz = Math.floor(fz);
+    if (px < 0 || pz < 0 || px >= m.w - 1 || pz >= m.h - 1) return 0;
+    const at = (i: number, j: number) => m.data[(j * m.w + i) * 4 + 2] / 255;
+    const u = fx - px, v = fz - pz;
+    return (at(px, pz) * (1 - u) + at(px + 1, pz) * u) * (1 - v) + (at(px, pz + 1) * (1 - u) + at(px + 1, pz + 1) * u) * v;
   }
 
   private canopyMask: { data: Uint8ClampedArray; x0: number; z0: number; res: number; w: number; h: number } | null = null;

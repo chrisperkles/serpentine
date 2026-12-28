@@ -257,7 +257,7 @@ export function simplify(ring: Float32Array): THREE.Vector2[] {
 
 /** Plaster of a village street: white and cream, with ochre, rose, sage and grey among them. */
 const VILLAGE_WALLS = [srgb(0.95, 0.93, 0.88), srgb(0.96, 0.88, 0.68), srgb(0.87, 0.71, 0.48), srgb(0.93, 0.8, 0.72), srgb(0.75, 0.8, 0.68), srgb(0.8, 0.78, 0.73), srgb(0.97, 0.96, 0.93)];
-const PLINTH = srgb(0.45, 0.42, 0.37);
+const PLINTH = srgb(0.58, 0.55, 0.49);
 /** biome.villageHouses, set per world like `timberService`. */
 let villageHouses = false;
 
@@ -288,8 +288,8 @@ function villageWalls(
       b.setAux(door((a.x + c.x) / 2, (a.y + c.y) / 2));
       b.quad(V3(a, base), V3(c, base), V3(c, split), V3(a, split), tone, PLASTER, centre);
       if (timber) b.quad(V3(a, split), V3(c, split), V3(c, wallTop), V3(a, wallTop), wood, WOOD, centre);
-      b.quad(V3(a, base, 0.07), V3(c, base, 0.07), V3(c, floor + 0.35, 0.07), V3(a, floor + 0.35, 0.07), PLINTH, TRIM, centre);
-      b.quad(V3(a, floor + 0.35), V3(c, floor + 0.35), V3(c, floor + 0.5, 0.07), V3(a, floor + 0.5, 0.07), PLINTH, TRIM, centre);
+      b.quad(V3(a, base, 0.07), V3(c, base, 0.07), V3(c, floor + 0.08, 0.07), V3(a, floor + 0.08, 0.07), PLINTH, TRIM, centre);
+      b.quad(V3(a, floor + 0.08), V3(c, floor + 0.08), V3(c, floor + 0.16, 0.07), V3(a, floor + 0.16, 0.07), PLINTH, TRIM, centre);
       const w = len / n;
       if (w < 6 || levels < 2 || rnd(h) < 0.42) continue;
       const mx = (a.x + c.x) / 2, mz = (a.y + c.y) / 2, half = (w * (0.7 + 0.22 * rnd(h + 1))) / 2;
@@ -359,7 +359,7 @@ function addBuilding(
   const alm = !big && (/alm|hütte|huette|goasn|alpenhaus|berghaus/i.test(bld.name ?? '') || bld.kind === 'hut' || bld.kind === 'cabin');
   const homes = villageHouses && !med && !barn && !alm && !church && !['industrial', 'container', 'service', 'garage', 'garages', 'roof'].includes(bld.kind);
   // on sloping ground the storeys start part way down, not at the highest corner over a blank base
-  const floor = homes ? gmin + Math.min(0.5, (gmax - gmin) / 2) : gmax;
+  const floor = homes ? gmin + Math.min(0.15, (gmax - gmin) / 2) : gmax;
   const wood = WOODS[Math.floor(rnd(seed + 5) * WOODS.length)];
   const wallSet = style.walls;
   const wall = parseColour(bld.wallColour, barn && !med ? wood : homes ? VILLAGE_WALLS[Math.floor(rnd(seed) * VILLAGE_WALLS.length)] : wallSet[Math.floor(rnd(seed) * wallSet.length)]).clone();
@@ -1891,7 +1891,7 @@ function facadeMaterial(style: Style, homes = false) {
   } else if (sid == 0 || sid == 5) {
     // plaster with a socle, windows with frames, shutters and sky reflections
     diffuseColor.rgb *= 0.96 + 0.04 * fHash(floor(wp.xz * 3.0) + floor(wp.y * 3.0));
-    float socle = 1.0 - step(0.55, hy);
+    float socle = (1.0 - step(0.55, hy)) * (1.0 - uHomes);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.7, 0.66), socle * wallF);
     float bay = sid == 5 ? 2.2 : 3.1;
     // village houses: window size and spacing belong to the house

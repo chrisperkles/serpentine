@@ -383,11 +383,16 @@ export class GroundCover extends THREE.Group {
     for (const road of o.roads ?? []) {
       const foot = road.kind === 'path' || road.kind === 'footway';
       // the showpiece's blades reach far from the road: biome.cleanTurf keeps them off footpaths too
+      const mid = (road.pts.length >> 2) * 2;
+      const at = village ? o.index.nearest(road.pts[mid], road.pts[mid + 1], 250) : null;
+      const inVillage = !!at && at.index >= 0 && at.ele <= this.biome.villageStreets!;
       if (foot) {
-        if (this.biome.cleanTurf) this.footLines.push(road.pts);
+        if (this.biome.cleanTurf && !(inVillage && road.kind === 'path')) this.footLines.push(road.pts);
         continue;
       }
-      const hw = road.width / 2 + 0.6;
+      // else a bare strip of turf colour runs along each village side street
+      const ribbon = inVillage ? VILLAGE_WIDTH[road.kind] : undefined;
+      const hw = ribbon ? ribbon / 2 + 0.1 : road.width / 2 + 0.6;
       for (let i = 0; i + 3 < road.pts.length; i += 2) {
         const seg = this.roadSegs.length;
         this.roadSegs.push(road.pts[i], road.pts[i + 1], road.pts[i + 2], road.pts[i + 3], hw);
@@ -497,6 +502,7 @@ export class GroundCover extends THREE.Group {
       screeAt: (x, z) => o.screeAt?.(x, z) ?? 0,
       atlas: treeAtlas(this.biome.atlas),
       lawn: !!this.biome.lawn,
+      builtLawn: !!this.biome.villageStreets,
     }, Math.min(1, o.density ?? 1));
     this.add(this.hero);
   }
