@@ -1871,6 +1871,7 @@ function facadeMaterial(style: Style, homes = false) {
   // double-sided: from the street you look up at the underside of the eaves; with one-sided roofs it
   // vanished and left the gable edge of tall blocks hanging in the sky
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  // `flat`: these seed the per-house hashes, and a blended value wobbles in its last bits, which a hash turns into speckle
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uHomes = { value: homes ? 1 : 0 };
     shader.uniforms.uShutA = { value: style.shutters[0] };
@@ -1878,14 +1879,14 @@ function facadeMaterial(style: Style, homes = false) {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        'attribute vec2 wallSpan;\n#include <common>\nattribute float surf;\nattribute float baseY;\nattribute float topY;\nattribute float aux;\nvarying float vSurf;\nvarying float vBaseY;\nvarying float vTopY;\nvarying float vAux;\nvarying vec2 vSpan;\nvarying vec3 vFNormal;',
+        'attribute vec2 wallSpan;\n#include <common>\nattribute float surf;\nattribute float baseY;\nattribute float topY;\nattribute float aux;\nflat varying float vSurf;\nflat varying float vBaseY;\nflat varying float vTopY;\nflat varying float vAux;\nflat varying vec3 vTone;\nvarying vec2 vSpan;\nvarying vec3 vFNormal;',
       )
       .replace(
         '#include <beginnormal_vertex>',
-        '#include <beginnormal_vertex>\nvFNormal = normalize(mat3(modelMatrix) * objectNormal);\nvSurf = surf;\nvBaseY = baseY;\nvTopY = topY;\nvAux = aux;\nvSpan = wallSpan;',
+        '#include <beginnormal_vertex>\nvFNormal = normalize(mat3(modelMatrix) * objectNormal);\nvSurf = surf;\nvBaseY = baseY;\nvTopY = topY;\nvAux = aux;\nvTone = color;\nvSpan = wallSpan;',
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uHomes;\nuniform vec3 uShutA;\nuniform vec3 uShutB;\nvarying float vSurf;\nvarying float vBaseY;\nvarying float vTopY;\nvarying float vAux;\nvarying vec2 vSpan;\nvarying vec3 vFNormal;\nfloat fHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvec3 awnCol(float h) { return h < 0.2 ? vec3(0.1, 0.22, 0.15) : h < 0.4 ? vec3(0.36, 0.1, 0.11) : h < 0.6 ? vec3(0.09, 0.14, 0.27) : h < 0.8 ? vec3(0.5, 0.37, 0.14) : vec3(0.14, 0.14, 0.15); }')
+      .replace('#include <common>', '#include <common>\nuniform float uHomes;\nuniform vec3 uShutA;\nuniform vec3 uShutB;\nflat varying float vSurf;\nflat varying float vBaseY;\nflat varying float vTopY;\nflat varying float vAux;\nflat varying vec3 vTone;\nvarying vec2 vSpan;\nvarying vec3 vFNormal;\nfloat fHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvec3 awnCol(float h) { return h < 0.2 ? vec3(0.1, 0.22, 0.15) : h < 0.4 ? vec3(0.36, 0.1, 0.11) : h < 0.6 ? vec3(0.09, 0.14, 0.27) : h < 0.8 ? vec3(0.5, 0.37, 0.14) : vec3(0.14, 0.14, 0.15); }')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -2282,7 +2283,7 @@ ${SYDNEY_GLSL}
     // plain upper floors, and the cornice under the eaves (geometry). Measured along the wall like Manhattan.
     float mono = sid == 12 ? 1.0 : 0.0;
     float uc = dot(wp.xz, vec2(-n.z, n.x)) / max(length(n.xz), 0.001);
-    float bid = fHash(vec2(vBaseY * 7.31 + diffuseColor.r * 91.0, vTopY * 3.17 + diffuseColor.g * 57.0));
+    float bid = fHash(vec2(vBaseY * 7.31 + vTone.r * 91.0, vTopY * 3.17 + vTone.g * 57.0));
     float total = vTopY - vBaseY;
     float h2 = fHash(vec2(bid, 2.0)), h3 = fHash(vec2(bid, 3.0)), h4 = fHash(vec2(bid, 4.0));
     float h5 = fHash(vec2(bid, 5.0)), h6 = fHash(vec2(bid, 6.0)), h7 = fHash(vec2(bid, 7.0));

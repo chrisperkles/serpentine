@@ -7,6 +7,9 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 
 - **GLSL redefinition errors on GLB models.** A material was patched twice (loaded model plus its clone). Fix:
   `patchMaterial` is idempotent through an `atmo` flag. Where: `src/engine/atmosphere.ts`.
+- **Windows full of speckle in Vienna and London.** The facade shader hashes per-house values (base and roof height,
+  colour) that came in as blended varyings. They are equal at every corner, yet interpolation wobbles in the last bits and
+  a hash turns that into another house per pixel. Fix: `flat varying`. Where: `Buildings.ts`.
 - **Black environment lighting.** `PMREMGenerator.fromScene` uses a default far plane of 100, smaller than the sky
   radius. Fix: `fromScene(scene, 0.04, 0.5, 3000)`. Where: `Engine.updateEnvironment`.
 - **Bloom blacks out the whole frame.** GLSL `pow()` of a negative base gives NaN, and bloom spreads it. Fix: clamp
