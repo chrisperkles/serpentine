@@ -490,6 +490,12 @@ export class Terrain extends THREE.Group {
         if (w > 0) h += (n.ele - 0.1 - h) * w;
       }
     }
+    // London is all but flat, and its height model holds the roofs, ramps and parapets beside the street: they stood up
+    // as grey banks along the Westminster Bridge approach. What rises above the road is taken down to it
+    if (route.id === 'london') {
+      const n = routeIndex.nearest(x, z, roadHalfWidth + 32);
+      if (n.index >= 0 && !n.turn && h > n.ele - 0.1) h += (n.ele - 0.1 - h) * (1 - smooth01((n.dist - roadHalfWidth - 16) / 16));
+    }
     const near = routeIndex.nearest(x, z, roadHalfWidth + 17);
     if (near.index < 0) return h;
     const s = near.f * route.step;

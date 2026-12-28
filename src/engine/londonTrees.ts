@@ -37,7 +37,8 @@ function hash(x: number, y: number): number {
 }
 
 /** Stretches (m along the route) lined by planes on both sides. */
-const ROWS: [number, number][] = [[0, 1450], [14550, 15650], [23850, 24400]];
+// (the Southwark and Waterloo streets between the viaducts had wide bare forecourts: trees there too)
+const ROWS: [number, number][] = [[0, 1450], [14550, 15650], [20500, 22000], [23850, 24400]];
 
 export interface TreeSpot {
   x: number;
