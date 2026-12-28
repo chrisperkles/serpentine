@@ -389,8 +389,37 @@ export class GroundCover extends THREE.Group {
     }
   }
 
+  /** Is a point on a mapped footpath? Segments in a 16 m grid, built once for the showpiece's blades. */
+  private onPath(): (x: number, z: number) => boolean {
+    const grid = new Map<number, number[]>();
+    for (const { pts, half } of this.pathLines) {
+      for (let i = 0; i + 3 < pts.length; i += 2) {
+        const seg = [pts[i], pts[i + 1], pts[i + 2], pts[i + 3], half + 0.2];
+        for (let cz = Math.floor((Math.min(seg[1], seg[3]) - seg[4]) / 16); cz <= Math.floor((Math.max(seg[1], seg[3]) + seg[4]) / 16); cz++) {
+          for (let cx = Math.floor((Math.min(seg[0], seg[2]) - seg[4]) / 16); cx <= Math.floor((Math.max(seg[0], seg[2]) + seg[4]) / 16); cx++) {
+            const k = cx * 100003 + cz;
+            let l = grid.get(k);
+            if (!l) grid.set(k, (l = []));
+            l.push(...seg);
+          }
+        }
+      }
+    }
+    return (x, z) => {
+      const s = grid.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16));
+      if (!s) return false;
+      for (let i = 0; i < s.length; i += 5) {
+        const ax = s[i], az = s[i + 1], dx = s[i + 2] - ax, dz = s[i + 3] - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < s[i + 4]) return true;
+      }
+      return false;
+    };
+  }
+
   private addHero() {
     const o = this.o;
+    const onPath = this.biome.lawn ? this.onPath() : null;
     this.hero = new HeroGround({
       drawn: o.drawn!,
       roadEdge: (x, z) => {
@@ -399,7 +428,7 @@ export class GroundCover extends THREE.Group {
       },
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
-        if (o.isWater?.(x, z)) return true;
+        if (o.isWater?.(x, z) || onPath?.(x, z)) return true;
         // the townsite's pavements carry no blades (banffTown.ts)
         if (this.biome.townGround && o.coverAt?.(x, z) === 2) return true;
         if (!this.onOtherRoad(x, z)) return false;

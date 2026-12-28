@@ -212,6 +212,28 @@ interface Vehicle {
   overtaking: boolean;
 }
 
+/** The runs of a polyline (flat x, z) that keep `clear` metres from the route's centre line, sampled every 2 m. */
+function offRoad(pts: ArrayLike<number>, index: RouteIndex, clear: number): number[][] {
+  const out: number[][] = [];
+  let run: number[] = [];
+  const flush = () => {
+    if (run.length >= 6) out.push(run);
+    run = [];
+  };
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    const ax = pts[i], az = pts[i + 1], dx = pts[i + 2] - ax, dz = pts[i + 3] - az;
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 2));
+    for (let k = i ? 1 : 0; k <= n; k++) {
+      const x = ax + (dx * k) / n, z = az + (dz * k) / n;
+      const on = index.nearest(x, z, clear);
+      if (on.index >= 0 && on.dist < clear) flush();
+      else run.push(x, z);
+    }
+  }
+  flush();
+  return out;
+}
+
 export class Life extends WorldGroup {
   private gliders: Glider[] = [];
   private cows: Cow[] = [];
@@ -973,8 +995,12 @@ export class Life extends WorldGroup {
     // on the footpaths within sight of the drive, pooled around the rider like everyone else
     for (const l of osm.roads) {
       if (!['path', 'footway', 'pedestrian'].includes(l.kind) || l.pts.length < 6) continue;
-      const m = Math.floor(l.pts.length / 4) * 2;
-      if (index.nearest(l.pts[m], l.pts[m + 1], 160).index >= 0) this.walkLines.push({ pts: l.pts, mx: l.pts[m], mz: l.pts[m + 1] });
+      // Paths are cut at the drive's kerb, so walkers turn back there: they sank into the road slab (the park maps
+      // stretches of the drive as footway) or strolled across it through the rider.
+      for (const pts of offRoad(l.pts, index, this.halfWidth + 0.8)) {
+        const m = Math.floor(pts.length / 4) * 2;
+        if (index.nearest(pts[m], pts[m + 1], 160).index >= 0) this.walkLines.push({ pts: Float32Array.from(pts), mx: pts[m], mz: pts[m + 1] });
+      }
     }
     for (let i = 0; i < 40 && this.walkLines.length; i++) {
       const run = r() < 0.25;
