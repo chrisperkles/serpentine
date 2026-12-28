@@ -11,12 +11,16 @@ import type { RouteIndex } from '../geo/route.ts';
 export interface SquareSite {
   index: RouteIndex;
   heightAt: (x: number, z: number) => number;
+  /** The drawn terrain mesh: the fine heights arrive after the square is laid out, so it is re-draped on it. */
+  drawn: { drawnTile(x: number, z: number): object | null; drawnHeight(tile: object, x: number, z: number): number };
   water: (x: number, z: number) => boolean;
   buildings: { ring: Float32Array }[];
   paved: [number, number][];
 }
 
 const CELL = 1.1, REACH = 17, ROAD = 3.4;
+// quiet tones: a stronger spread read as a chequerboard
+const TONES = [0x918b81, 0x8b857b, 0x969086, 0x8e887d].map((h) => new THREE.Color(h));
 
 function inside(ring: Float32Array, x: number, z: number): boolean {
   let hit = false;
@@ -65,9 +69,18 @@ function tub() {
 }
 
 export class Square extends THREE.Group {
+  private site: SquareSite;
+  private cells: { x: number; z: number; tone: number }[] = [];
+  private standing: { o: THREE.Object3D; lift: number }[] = [];
+  private samples: [number, number][] = [];
+  private drapedOn: (object | null)[] = [];
+  private setts = new THREE.BufferGeometry();
+  private turn = 0;
+
   constructor(site: SquareSite) {
     super();
-    const { index, heightAt, water, paved } = site;
+    this.site = site;
+    const { index, water, paved } = site;
     const route = index.route;
     const within = (s: number) => paved.some(([a, b]) => s >= a && s <= b);
     // the road through the square, its end loop included
@@ -84,27 +97,20 @@ export class Square extends THREE.Group {
 
     const xs = line.map((p) => p[0]), zs = line.map((p) => p[1]);
     const x0 = Math.min(...xs) - REACH, x1 = Math.max(...xs) + REACH, z0 = Math.min(...zs) - REACH, z1 = Math.max(...zs) + REACH;
-    const pos: number[] = [], col: number[] = [];
     const free: [number, number][] = [];
-    const tone = [0x938d83, 0x857f76, 0xa09a8f, 0x8d8578].map((h) => new THREE.Color(h));
     const nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL);
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = x0 + i * CELL, z = z0 + j * CELL;
       if (!onSquare(x + CELL / 2, z + CELL / 2)) continue;
-      const q = [[x, z], [x, z + CELL], [x + CELL, z + CELL], [x + CELL, z]].map(([a, b]) => [a, heightAt(a, b) + 0.07, b]);
-      if (q.some((p) => !Number.isFinite(p[1]))) continue;
       // rows of setts, offset in bond
-      const c = tone[(i * 7 + j * 13 + ((i * j) % 5)) % tone.length];
-      for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...q[k]); col.push(c.r, c.g, c.b); }
+      this.cells.push({ x, z, tone: (i * 7 + j * 13 + ((i * j) % 5)) % TONES.length });
       free.push([x + CELL / 2, z + CELL / 2]);
     }
-    const setts = new THREE.BufferGeometry();
-    setts.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    setts.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    setts.computeVertexNormals();
+    for (let i = 0; i < line.length; i += 12) this.samples.push(line[i]);
     const mat = patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'square' });
-    const floor = new THREE.Mesh(setts, mat);
+    const floor = new THREE.Mesh(this.setts, mat);
     floor.receiveShadow = true;
+    floor.frustumCulled = false;
     this.add(floor);
 
     let seed = 11;
@@ -133,7 +139,8 @@ export class Square extends THREE.Group {
         const at = spot(lo, hi, clear);
         if (!at) continue;
         const m = new THREE.Mesh(geo, mat);
-        m.position.set(at[0], heightAt(at[0], at[1]) + 0.05, at[1]);
+        m.position.set(at[0], 0, at[1]);
+        this.standing.push({ o: m, lift: 0.05 });
         m.rotation.y = toRoad(at[0], at[1]);
         m.castShadow = m.receiveShadow = true;
         this.add(m);
@@ -152,10 +159,46 @@ export class Square extends THREE.Group {
         const p = kit.standing(kit.look('walk', r), 0.93 + r() * 0.1);
         const a = a0 + (i / n) * 6.283, rad = n === 1 ? 0 : 0.6;
         const x = at[0] + Math.cos(a) * rad, z = at[1] + Math.sin(a) * rad;
-        p.position.set(x, heightAt(x, z) + 0.07, z);
+        p.position.set(x, 0, z);
+        this.standing.push({ o: p, lift: 0.07 });
         p.rotation.y = n === 1 ? r() * 6.283 : Math.atan2(Math.cos(a), Math.sin(a)) + (r() - 0.5) * 0.6;
         this.add(p);
       }
+    }
+  }
+
+  /** Lay everything on the ground as it is drawn now; again whenever finer terrain has come in. */
+  update() {
+    if (this.turn++ % 30) return;
+    const { drawn, heightAt } = this.site;
+    const under = this.samples.map(([x, z]) => drawn.drawnTile(x, z));
+    if (this.drapedOn.length && under.every((t, i) => t === this.drapedOn[i])) return;
+    this.drapedOn = under;
+    const known = new Map<string, number>();
+    const height = (x: number, z: number) => {
+      const key = `${x.toFixed(1)},${z.toFixed(1)}`;
+      let h = known.get(key);
+      if (h === undefined) {
+        const t = drawn.drawnTile(x, z);
+        h = t ? drawn.drawnHeight(t, x, z) : heightAt(x, z);
+        known.set(key, h);
+      }
+      return h;
+    };
+    const pos: number[] = [], col: number[] = [];
+    for (const { x, z, tone } of this.cells) {
+      const q = [[x, z], [x, z + CELL], [x + CELL, z + CELL], [x + CELL, z]].map(([a, b]) => [a, height(a, b) + 0.07, b]);
+      if (q.some((p) => !Number.isFinite(p[1]))) continue;
+      const c = TONES[tone];
+      for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...q[k]); col.push(c.r, c.g, c.b); }
+    }
+    this.setts.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    this.setts.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    this.setts.computeVertexNormals();
+    for (const { o, lift } of this.standing) {
+      const h = height(o.position.x, o.position.z);
+      o.visible = Number.isFinite(h);
+      if (o.visible) o.position.y = h + lift;
     }
   }
 

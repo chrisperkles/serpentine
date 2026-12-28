@@ -220,7 +220,7 @@ function church(s: LakeSite, ring: THREE.Vector2[], gmin: number, gmax: number, 
   lancet(b, P(u0 + th - th, 0, gmax), W, U.clone().negate(), 2.2, 3.9, DOOR);
 }
 
-/** Awnings, shop windows and flower boxes on the walls that face the square. */
+/** Plinth, windows, flower boxes and small awnings on the walls that face the square. */
 function front(s: LakeSite, ring: THREE.Vector2[], gmax: number, seed: number) {
   const { b, index, heightAt, ox, oz } = s;
   const near = (x: number, z: number) => index.nearest(x + ox, z + oz, 40);
@@ -241,27 +241,25 @@ function front(s: LakeSite, ring: THREE.Vector2[], gmax: number, seed: number) {
     const bays = Math.max(1, Math.floor((len - 0.6) / 2.4)), bw = (len - 0.6) / bays;
     const pane = (l: number, r: number, y0: number, y1: number, off: number, col: THREE.Color) =>
       b.quad(at(l, off, y0), at(r, off, y0), at(r, off, y1), at(l, off, y1), col, TRIM, inside);
+    // a stone plinth, and on the street below the house's own floor an ordinary wall: windows with shutters and geraniums
     for (let k = 0; k < bays; k++) {
-      const a = 0.3 + k * bw + 0.3, z = a + bw - 0.6, m = at((a + z) / 2, 0, 0);
-      // the shop stands on the street below it, not on the highest corner of the house
+      const c = 0.3 + (k + 0.5) * bw, m = at(c, 0, 0);
       const floor = heightAt(m.x + ox, m.z + oz);
-      pane(a - 0.1, z + 0.1, floor + 0.5, floor + 2.45, 0.06, WHITE);
-      const half = (z - a - 0.1) / 2;
-      for (const l of [a, a + half + 0.1]) pane(l, l + half, floor + 0.6, floor + 2.35, 0.1, PANE);
-      b.quad(at(a - 0.2, 0.1, floor + 3), at(z + 0.2, 0.1, floor + 3), at(z + 0.2, 1.1, floor + 2.55), at(a - 0.2, 1.1, floor + 2.55), red, TRIM, at((a + z) / 2, 0.2, floor));
-      pane(a - 0.2, z + 0.2, floor + 2.35, floor + 2.55, 1.1, red);
-      // storeys between the street and the ground floor the house's own windows start from
-      for (let y = floor + 3.6; y + 1.3 < gmax + 0.3; y += 2.9) {
-        const c = (a + z) / 2;
-        pane(c - 0.6, c + 0.6, y - 0.1, y + 1.45, 0.06, WHITE);
-        pane(c - 0.5, c - 0.04, y, y + 1.35, 0.1, PANE);
-        pane(c + 0.04, c + 0.5, y, y + 1.35, 0.1, PANE);
-        for (const [l, r] of [[c - 1, c - 0.65], [c + 0.65, c + 1]]) if (bw > 2.1) pane(l, r, y, y + 1.35, 0.08, SHUTTER);
-        // a box of geraniums on the sill
-        pane(c - 0.65, c + 0.65, y - 0.32, y - 0.1, 0.2, DOOR);
+      pane(c - bw / 2, c + bw / 2, floor - 0.3, floor + 0.7, 0.05, PLINTH);
+      for (let y = floor + 1.15; y + 1.2 < gmax + 0.3; y += 2.8) {
+        pane(c - 0.58, c + 0.58, y - 0.08, y + 1.28, 0.06, WHITE);
+        pane(c - 0.48, c - 0.04, y, y + 1.2, 0.1, PANE);
+        pane(c + 0.04, c + 0.48, y, y + 1.2, 0.1, PANE);
+        for (const [l, r] of [[c - 0.95, c - 0.62], [c + 0.62, c + 0.95]]) if (bw > 2.1) pane(l, r, y, y + 1.2, 0.08, SHUTTER);
+        pane(c - 0.62, c + 0.62, y - 0.3, y - 0.08, 0.2, DOOR);
         for (let q = 0; q < 7; q++) {
-          const x = c - 0.58 + q * 0.18;
-          pane(x, x + 0.14, y - 0.14, y + 0.06 + (q % 3) * 0.05, 0.22, q % 3 === 2 ? LEAF : GERANIUM);
+          const x = c - 0.55 + q * 0.17;
+          pane(x, x + 0.13, y - 0.12, y + 0.07 + (q % 3) * 0.05, 0.22, q % 3 === 2 ? LEAF : GERANIUM);
+        }
+        // a short red awning over every other ground-floor window
+        if (y < floor + 2 && k % 2 === 0) {
+          b.quad(at(c - 0.8, 0.1, y + 1.75), at(c + 0.8, 0.1, y + 1.75), at(c + 0.8, 0.7, y + 1.45), at(c - 0.8, 0.7, y + 1.45), red, TRIM, at(c, 0.2, floor));
+          pane(c - 0.8, c + 0.8, y + 1.33, y + 1.45, 0.7, red);
         }
       }
     }

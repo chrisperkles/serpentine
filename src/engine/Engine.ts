@@ -522,7 +522,7 @@ export class Engine {
       this.scene.add(trees);
       if (biome.outcrops) world.cover?.replant();
       if (biome.lakeChurches && biome.paved) {
-        world.square = new Square({ index, heightAt, water: (x, z) => this.coverAt(x, z) === 3, buildings: osm.buildings, paved: biome.paved });
+        world.square = new Square({ index, heightAt, drawn: terrain, water: (x, z) => this.coverAt(x, z) === 3, buildings: osm.buildings, paved: biome.paved });
         this.scene.add(world.square);
       }
       void world.props
@@ -1150,6 +1150,7 @@ export class Engine {
       w.terrain.update(this.camera);
       w.trees?.update(this.camera.position, this.preset.trees, this.camera.getWorldDirection(this.tmpV));
       w.cover?.update(this.riderS, this.camera.position);
+      w.square?.update();
       w.life.update(dt, this.riderS, this.riderDir, this.riderSpeed, atmo.uTime.value);
       w.shadow.update(this.renderer);
       // sun shadows follow the rider, or what a scripted camera looks at
