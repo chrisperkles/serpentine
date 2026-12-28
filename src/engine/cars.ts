@@ -476,7 +476,7 @@ export function parkingBay(side: number, near: number, away: number, len = 6): T
   const key = `${side}:${near}:${away}:${len}`;
   let g = bayGeos.get(key);
   if (!g) {
-    const out = new Shell(lin(0.045, 0.047, 0.052));
+    const out = new Shell(lin(0.075, 0.07, 0.064));
     const x0 = side * near, x1 = -side * away;
     out.quad([x0, -0.012, -len / 2], [x1, -0.012, -len / 2], [x1, -0.012, len / 2], [x0, -0.012, len / 2], null, RUBBER, [0, 1, 0]);
     g = markShared(out.build());

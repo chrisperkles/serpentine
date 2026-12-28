@@ -259,7 +259,7 @@ export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THR
     ['estate', '#2d4a6b'], ['hatch', '#b8bcc2'], ['suv', '#6b1f24'], ['van', '#f2f2ef'], ['pickup', '#b8bcc2'], ['estate', '#4a5d3a'],
   ];
   // merged per 100 m of street, so each block switches to the far models on its own and is culled on its own
-  const blocks = new Map<number, { near: THREE.BufferGeometry[]; far: THREE.BufferGeometry[]; shade: THREE.BufferGeometry[]; mats: THREE.Matrix4[] }>();
+  const blocks = new Map<number, { near: THREE.BufferGeometry[]; far: THREE.BufferGeometry[]; shade: THREE.BufferGeometry[] }>();
   const mat = carMaterial();
   let shade: THREE.Material | undefined;
   const streets = osm.roads.filter((o) => o.kind !== 'path' && o.kind !== 'footway' && o.kind !== 'track' && o.kind !== 'cycleway');
@@ -282,19 +282,21 @@ export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THR
     const tx0 = route.x[i + 1] - route.x[i - 1], tz0 = route.z[i + 1] - route.z[i - 1], l = Math.hypot(tx0, tz0) || 1;
     const tx = tx0 / l, tz = tz0 / l;
     for (const side of [-1, 1]) {
-      if (r() < 0.3) continue;
       const x = route.x[i] - tz * side * (halfWidth + 3), z = route.z[i] + tx * side * (halfWidth + 3);
       if (crossing(x, z, tx, tz)) continue;
-      const [kind, colour] = kinds[Math.floor(r() * kinds.length)];
-      const paint = new THREE.Color(colour);
       let b = blocks.get(Math.floor(s / 100));
-      if (!b) blocks.set(Math.floor(s / 100), (b = { near: [], far: [], shade: [], mats: [] }));
+      if (!b) blocks.set(Math.floor(s / 100), (b = { near: [], far: [], shade: [] }));
       // right-hand traffic: each kerb's cars face their own direction, the road on their left
       const m4 = new THREE.Matrix4().makeRotationY(Math.atan2(-tx * side, -tz * side)).setPosition(x, route.ele[i] + 0.02, z);
-      const bay = parkingBay(-1, 3, 1.2, 6.5).geometry;
-      for (const [list, far] of [[b.near, false], [b.far, true]] as const) {
-        list.push(carGeometry(kind, far, paint).clone().applyMatrix4(m4), bay.clone().applyMatrix4(m4));
-      }
+      // every slot gets its asphalt, so the parking lane runs unbroken past the empty ones
+      const bay = parkingBay(-1, 3, 1.2, 6.6).geometry;
+      b.near.push(bay.clone().applyMatrix4(m4));
+      b.far.push(bay.clone().applyMatrix4(m4));
+      if (r() < 0.3) continue;
+      const [kind, colour] = kinds[Math.floor(r() * kinds.length)];
+      const paint = new THREE.Color(colour);
+      b.near.push(carGeometry(kind, false, paint).clone().applyMatrix4(m4));
+      b.far.push(carGeometry(kind, true, paint).clone().applyMatrix4(m4));
       const sm = contactShadow(kind);
       shade = sm.material as THREE.Material;
       b.shade.push(sm.geometry.clone().applyMatrix4(m4));
@@ -303,7 +305,7 @@ export function banffParked(route: Route, osm: OsmWorld, halfWidth: number): THR
   const out: THREE.Object3D[] = [];
   for (const b of blocks.values()) {
     const merged = [b.near, b.far, b.shade].map((list) => {
-      const g = mergeGeometries(list)!;
+      const g = list.length ? mergeGeometries(list)! : new THREE.BufferGeometry();
       for (const part of list) part.dispose();
       return g;
     });
