@@ -98,6 +98,8 @@ export interface Biome {
   snowBand?: [number, number];
   /** Layered tilted limestone walls, scree, conifer slopes and glacial lakes (Rockies; terrainMaterial banff block). */
   rockies?: boolean;
+  /** Flachgau village houses in detail: plinths, balconies with flower boxes, varied plaster and timber, shaded eaves. */
+  villageHouses?: boolean;
   /** Showpiece ground: even turf without the photo's smears, grass on the inside of hairpins, none on footpaths. */
   cleanTurf?: boolean;
   /** Draw the mapped side streets, driveways and footways in asphalt where the route lies below this height (m): a village start. */

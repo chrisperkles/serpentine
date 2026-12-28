@@ -22,6 +22,8 @@
   "biomeTweaks": {
     "centreLine": false,
     "cleanTurf": true,
+    "villageHouses": true,
+    "lowlandBand": [1750, 2200],
     "villageStreets": 790,
     "larch": {"share": 0.38, "above": 1300}
   },

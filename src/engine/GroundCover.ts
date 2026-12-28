@@ -209,6 +209,8 @@ export interface GroundCoverOptions {
   canopyAt?: (x: number, z: number) => number;
   /** OSM scree / bare rock 0..1 at a point: no grass there, only the odd boulder. */
   screeAt?: (x: number, z: number) => number;
+  /** Paved forecourt around a village house, 0..1. */
+  yardAt?: (x: number, z: number) => number;
   biome?: Biome;
 }
 
@@ -450,7 +452,7 @@ export class GroundCover extends THREE.Group {
       },
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
-        if (o.isWater?.(x, z) || onFoot(x, z)) return true;
+        if (o.isWater?.(x, z) || onFoot(x, z) || (o.yardAt?.(x, z) ?? 0) > 0.5) return true;
         if (!this.onOtherRoad(x, z, ownRoad)) return false;
         // OSM's line of our own road is wider than the asphalt and a little off: along the edge only a side road counts,
         // one that is still there 5 m further out

@@ -255,6 +255,58 @@ export function simplify(ring: Float32Array): THREE.Vector2[] {
   return out.length >= 3 ? out : pts;
 }
 
+/** Plaster of a village street: white and cream, with ochre, rose, sage and grey among them. */
+const VILLAGE_WALLS = [srgb(0.95, 0.93, 0.88), srgb(0.96, 0.88, 0.68), srgb(0.87, 0.71, 0.48), srgb(0.93, 0.8, 0.72), srgb(0.75, 0.8, 0.68), srgb(0.8, 0.78, 0.73), srgb(0.97, 0.96, 0.93)];
+const PLINTH = srgb(0.45, 0.42, 0.37);
+/** biome.villageHouses, set per world like `timberService`. */
+let villageHouses = false;
+
+/**
+ * The walls of a village house (biome.villageHouses): long fronts split into sections of their own plaster, a stone
+ * plinth down to the ground, timber upper storeys and balconies with flower boxes, so no block stands as one white slab.
+ */
+function villageWalls(
+  b: Builder, ring: THREE.Vector2[], base: number, floor: number, wallTop: number, levels: number, wall: THREE.Color, wood: THREE.Color,
+  timber: boolean, seed: number, centre: THREE.Vector3, door: (x: number, z: number) => number,
+) {
+  let turn = 0;
+  for (let i = 0; i < ring.length; i++) turn += ring[i].x * ring[(i + 1) % ring.length].y - ring[(i + 1) % ring.length].x * ring[i].y;
+  const split = timber ? wallTop - 2.75 : wallTop;
+  const second = VILLAGE_WALLS[Math.floor(rnd(seed + 41) * VILLAGE_WALLS.length)];
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i], q = ring[(i + 1) % ring.length];
+    const len = p.distanceTo(q);
+    if (len < 0.1) continue;
+    const dir = new THREE.Vector2().subVectors(q, p).divideScalar(len);
+    const out = new THREE.Vector2(dir.y, -dir.x).multiplyScalar(Math.sign(turn) || 1);
+    const n = Math.max(1, Math.round(len / 12));
+    for (let k = 0; k < n; k++) {
+      const a = p.clone().lerp(q, k / n), c = p.clone().lerp(q, (k + 1) / n);
+      const tone = n > 1 && k % 2 === 1 ? second : wall;
+      const h = seed + i * 13 + k * 7;
+      const V3 = (v: THREE.Vector2, y: number, o = 0) => new THREE.Vector3(v.x + out.x * o, y, v.y + out.y * o);
+      b.setAux(door((a.x + c.x) / 2, (a.y + c.y) / 2));
+      b.quad(V3(a, base), V3(c, base), V3(c, split), V3(a, split), tone, PLASTER, centre);
+      if (timber) b.quad(V3(a, split), V3(c, split), V3(c, wallTop), V3(a, wallTop), wood, WOOD, centre);
+      b.quad(V3(a, base, 0.07), V3(c, base, 0.07), V3(c, floor + 0.35, 0.07), V3(a, floor + 0.35, 0.07), PLINTH, TRIM, centre);
+      b.quad(V3(a, floor + 0.35), V3(c, floor + 0.35), V3(c, floor + 0.5, 0.07), V3(a, floor + 0.5, 0.07), PLINTH, TRIM, centre);
+      const w = len / n;
+      if (w < 6 || levels < 2 || rnd(h) < 0.42) continue;
+      const mx = (a.x + c.x) / 2, mz = (a.y + c.y) / 2, half = (w * (0.7 + 0.22 * rnd(h + 1))) / 2;
+      const flowers = rnd(h + 2) < 0.75;
+      // under the eaves first, a second one below on the taller houses
+      for (let s = levels - 1; s >= Math.max(1, levels - (rnd(h + 3) < 0.5 ? 2 : 1)); s--) {
+        const y = floor + 0.45 + 2.9 * s - 0.12;
+        if (y > wallTop - 1.6) continue;
+        b.box(mx + out.x * 0.48, mz + out.y * 0.48, dir, half, 0.48, y - 0.14, y, wood, TRIM);
+        b.box(mx + out.x * 0.93, mz + out.y * 0.93, dir, half, 0.04, y, y + 0.95, wood, WOOD);
+        if (flowers) b.box(mx + out.x * 1.05, mz + out.y * 1.05, dir, half - 0.2, 0.11, y + 0.78, y + 1.1, GERANIUM, FLOWERS);
+      }
+    }
+  }
+  b.setAux(0);
+}
+
 function addBuilding(
   bld: Building, b: Builder, heightAt: (x: number, z: number) => number, seed: number, ox: number, oz: number, style: Style,
 ) {
@@ -305,16 +357,19 @@ function addBuilding(
   // mountain huts and inns (Goasn Alm, Gersbergalm, the Alpenhaus on the Kitzbüheler Horn…): all-timber
   // chalets with shingle roofs
   const alm = !big && (/alm|hütte|huette|goasn|alpenhaus|berghaus/i.test(bld.name ?? '') || bld.kind === 'hut' || bld.kind === 'cabin');
+  const homes = villageHouses && !med && !barn && !alm && !church && !['industrial', 'container', 'service', 'garage', 'garages', 'roof'].includes(bld.kind);
+  // on sloping ground the storeys start part way down, not at the highest corner over a blank base
+  const floor = homes ? gmin + Math.min(0.5, (gmax - gmin) / 2) : gmax;
   const wood = WOODS[Math.floor(rnd(seed + 5) * WOODS.length)];
   const wallSet = style.walls;
-  const wall = parseColour(bld.wallColour, barn && !med ? wood : wallSet[Math.floor(rnd(seed) * wallSet.length)]).clone();
+  const wall = parseColour(bld.wallColour, barn && !med ? wood : homes ? VILLAGE_WALLS[Math.floor(rnd(seed) * VILLAGE_WALLS.length)] : wallSet[Math.floor(rnd(seed) * wallSet.length)]).clone();
   const roofSet = style.roofs;
   const roofCol = parseColour(
     bld.roofColour,
     church ? srgb(0.33, 0.34, 0.36) : alm && !med ? srgb(0.33, 0.29, 0.25) : roofSet[Math.floor(rnd(seed + 7) * roofSet.length)],
   );
   // farmhouse look: wooden upper storey on many rural houses
-  const woodTop = bld.woodTop ?? (!med && !barn && !big && !alm && !church && pitched && levels >= 2 && rnd(seed + 3) > 1 - style.woodTop);
+  const woodTop = bld.woodTop ?? (homes ? pitched && levels >= 2 && rnd(seed + 3) > 0.4 : !med && !barn && !big && !alm && !church && pitched && levels >= 2 && rnd(seed + 3) > 1 - style.woodTop);
   const split = woodTop ? wallTop - 2.7 : wallTop;
   // rural Mallorcan houses are often bare marès / limestone masonry
   const mares = med && (barn || (pitched && rnd(seed + 9) > 0.55));
@@ -327,7 +382,11 @@ function addBuilding(
   if (mares) wall.copy(srgb(0.8, 0.7, 0.55));
   if (alm && !med && !bld.wallColour) wall.copy(srgb(0.46, 0.36, 0.27));
 
-  for (let i = 0; i < local.length; i++) {
+  if (homes) {
+    b.setBase(floor, wallTop);
+    villageWalls(b, local, base, floor, wallTop, levels, wall, wood, woodTop, seed, centre, (x, z) => floor - heightAt(ox + x, oz + z));
+  }
+  for (let i = 0; i < local.length && !homes; i++) {
     const p = local[i];
     const q = local[(i + 1) % local.length];
     // The foundation follows the highest corner. Only draw an entrance on a side near grade.
@@ -455,7 +514,7 @@ function addBuilding(
       }
     }
     // balcony (with geraniums in the Flachgau) along one gable front of houses with an upper floor
-    if (style.balcony !== 'none' && !church && !barn && !big && (levels >= 2 || alm) && (alm || rnd(seed + 17) > 0.25)) {
+    if (style.balcony !== 'none' && !homes && !church && !barn && !big && (levels >= 2 || alm) && (alm || rnd(seed + 17) > 0.25)) {
       const u = rnd(seed + 19) > 0.5 ? u1 : u0;
       const out = u === u1 ? 1 : -1;
       const by = gmax + 2.9;
@@ -1783,11 +1842,12 @@ const SYDNEY_GLSL = /* glsl */ `
 `;
 
 /** Windows, shutters, planks and roof tiles drawn from the surface id and world position. */
-function facadeMaterial(style: Style) {
+function facadeMaterial(style: Style, homes = false) {
   // double-sided: from the street you look up at the underside of the eaves; with one-sided roofs it
   // vanished and left the gable edge of tall blocks hanging in the sky
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHomes = { value: homes ? 1 : 0 };
     shader.uniforms.uShutA = { value: style.shutters[0] };
     shader.uniforms.uShutB = { value: style.shutters[1] };
     shader.vertexShader = shader.vertexShader
@@ -1800,7 +1860,7 @@ function facadeMaterial(style: Style) {
         '#include <beginnormal_vertex>\nvFNormal = normalize(mat3(modelMatrix) * objectNormal);\nvSurf = surf;\nvBaseY = baseY;\nvTopY = topY;\nvAux = aux;\nvSpan = wallSpan;',
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uShutA;\nuniform vec3 uShutB;\nvarying float vSurf;\nvarying float vBaseY;\nvarying float vTopY;\nvarying float vAux;\nvarying vec2 vSpan;\nvarying vec3 vFNormal;\nfloat fHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvec3 awnCol(float h) { return h < 0.2 ? vec3(0.1, 0.22, 0.15) : h < 0.4 ? vec3(0.36, 0.1, 0.11) : h < 0.6 ? vec3(0.09, 0.14, 0.27) : h < 0.8 ? vec3(0.5, 0.37, 0.14) : vec3(0.14, 0.14, 0.15); }')
+      .replace('#include <common>', '#include <common>\nuniform float uHomes;\nuniform vec3 uShutA;\nuniform vec3 uShutB;\nvarying float vSurf;\nvarying float vBaseY;\nvarying float vTopY;\nvarying float vAux;\nvarying vec2 vSpan;\nvarying vec3 vFNormal;\nfloat fHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvec3 awnCol(float h) { return h < 0.2 ? vec3(0.1, 0.22, 0.15) : h < 0.4 ? vec3(0.36, 0.1, 0.11) : h < 0.6 ? vec3(0.09, 0.14, 0.27) : h < 0.8 ? vec3(0.5, 0.37, 0.14) : vec3(0.14, 0.14, 0.15); }')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -1813,6 +1873,8 @@ function facadeMaterial(style: Style) {
   float u = abs(n.x) > abs(n.z) ? wp.z : wp.x;
   float hy = wp.y - vBaseY;
   int sid = int(vSurf + 0.5);
+  // the shade of the deep roof overhang on the top of the wall
+  if (uHomes > 0.5 && sid <= 1) diffuseColor.rgb *= 1.0 - 0.38 * wallF * smoothstep(vTopY - 1.2, vTopY - 0.1, wp.y) * step(wp.y, vTopY + 0.05);
   if (sid == 1) {
     // vertical larch boards, weathered darker towards the bottom and in the joints
     float board = fract(u / 0.22);
@@ -1832,13 +1894,16 @@ function facadeMaterial(style: Style) {
     float socle = 1.0 - step(0.55, hy);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.7, 0.66), socle * wallF);
     float bay = sid == 5 ? 2.2 : 3.1;
+    // village houses: window size and spacing belong to the house
+    float own = fHash(vec2(floor(vBaseY * 7.0), 5.0));
+    if (uHomes > 0.5) bay = 2.35 + 1.2 * own;
     if (vSpan.y > 0.0) {
       u = vSpan.x;
       bay = vSpan.y / max(1.0, floor(vSpan.y / bay + 0.5));
     }
     float fx = fract(u / bay);
     float fy = fract((hy - 0.45) / 2.9);
-    float ww = sid == 5 ? 0.42 : 0.2;
+    float ww = sid == 5 ? 0.42 : uHomes > 0.5 ? 0.15 + 0.08 * fHash(vec2(floor(vTopY * 5.0), 9.0)) : 0.2;
     float win = step(0.5 - ww, fx) * step(fx, 0.5 + ww) * step(0.3, fy) * step(fy, 0.78) * step(0.4, hy);
     float frame = win * (1.0 - step(0.5 - ww + 0.025, fx) * step(fx, 0.5 + ww - 0.025) * step(0.32, fy) * step(fy, 0.76));
     float mullion = win * step(abs(fx - 0.5), 0.008) * (sid == 0 ? 1.0 : 0.0);
@@ -2424,9 +2489,10 @@ export class Buildings extends WorldGroup {
     setRioStreet(style.rio ? index : null, style.rio ? osm : undefined);
     if (style.london) setLondonRoute(index);
     timberService = !!biome.heroTrees && biome.buildings === 'flachgau';
+    villageHouses = !!biome.villageHouses && biome.buildings === 'flachgau';
     parkIndex = biome.carFree ? index : null;
     banffStreet = style.banff ? (x, z) => { const h = index.nearest(x, z, 160); return h.index >= 0 ? h.dist : 1e9; } : null;
-    const mat = facadeMaterial(style);
+    const mat = facadeMaterial(style, villageHouses);
     const overlapped = style.london ? londonOverlaps(osm.buildings) : null;
     osm.buildings.forEach((bld, i) => {
       if (overlapped?.has(i)) return;
