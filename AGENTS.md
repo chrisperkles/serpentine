@@ -1,7 +1,8 @@
 # Working on Serpentine
 
 See [Development](README.md#development) for commands and the project layout.
-Run `npm run check` before committing. CI also runs `npx vite build`.
+Read [Contributing](CONTRIBUTING.md) before opening a PR. Run `npm run check` before committing.
+CI also runs `npx vite build`.
 
 ## Local instructions in Git worktrees
 
@@ -35,6 +36,9 @@ an existing file or link. Read the local instructions before starting work.
   street-level frames or reference boards.
 
 ## Route visuals
+
+For a new data-only route, follow [Adding a route](docs/adding-a-route.md). Its two-round
+limit and acceptance criteria take precedence over the full review process below.
 
 1. Read [the art direction](docs/art/README.md) and `docs/art/<route>.md` before building.
    If the brief is missing, create it from [the template](docs/art/_template.md).

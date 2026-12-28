@@ -84,6 +84,10 @@ Life: paragliders thermal over the real take-off sites, cattle graze on OSM mead
 
 Note: textures are painted on software 2D canvases (`willReadFrequently`) — GPU-accelerated 2D canvas work corrupted WebGL output on Chrome/ANGLE/Metal.
 
+## Contributing
+
+Everyone is welcome, with or without an AI agent: start with [CONTRIBUTING.md](CONTRIBUTING.md). To add a route, follow [docs/adding-a-route.md](docs/adding-a-route.md); most routes need no engine code.
+
 ## Licence
 
 Code: MIT (see `LICENSE`). Bundled data keeps its own licence, see the table below: OpenStreetMap extracts in `public/osm` are © OpenStreetMap contributors under the ODbL; `public/trees` is derived from the Meta/WRI Global Canopy Height map (CC BY 4.0) and Copernicus HRL data; textures and scanned models derived from Poly Haven and ambientCG are CC0. Map imagery and elevation are fetched at runtime from their providers and are not part of this repository.
@@ -148,7 +152,7 @@ Visual work follows a brief-first, separate-reviewer loop: see [AGENTS.md](AGENT
 
 Edit [AGENTS.md](AGENTS.md) to change the shared instructions. `CLAUDE.md` is a symlink to the same file.
 
-For personal preferences, create `AGENTS.override.md` in the project root. Codex loads it instead of the shared file, so keep the first line in this example:
+For personal preferences, create `AGENTS.override.md` in the project root. Codex loads it instead of the shared file, so start it with:
 
 ```md
 Read and follow AGENTS.md before starting work.
@@ -157,4 +161,4 @@ Read and follow AGENTS.md before starting work.
 - Claude Code reads `CLAUDE.local.md` alongside the shared instructions. To reuse the example, run `ln -s AGENTS.override.md CLAUDE.local.md` in the project root.
 - For [OpenCode](https://opencode.ai/docs/instructions/), add `"instructions": ["AGENTS.override.md"]` to your local `opencode.jsonc`. If the config is personal, add `/opencode.jsonc` to `.git/info/exclude` in the main checkout.
 
-Git ignores both personal Markdown files and leaves them out of new worktrees. [Agents should copy them](AGENTS.md#local-instructions-in-git-worktrees) from the original checkout. If you do this yourself, include any personal OpenCode config, preserve symlinks and skip files that already exist. Only copy files Git ignores in both worktrees.
+Git ignores both personal Markdown files. When creating a worktree, follow the [worktree instructions](AGENTS.md#local-instructions-in-git-worktrees) to copy your overrides and preserve symlinks. Git won't copy them for you.
