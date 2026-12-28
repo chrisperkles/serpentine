@@ -318,7 +318,7 @@ export class Vegetation extends WorldGroup {
       }
       : { spruceF: coniferGeometry(1), spruceO: coniferGeometry(1), beechF: broadGeometry(1), beechO: broadGeometry(1), extraA: broadGeometry(1), extraB: broadGeometry(1) };
     const atlas = treeAtlas(biome.atlas);
-    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid', true, !!biome.parkTrees) : preserveCoverage(
+    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid', true, !!biome.parkTrees && !biome.londonTrees) : preserveCoverage(
       patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
         key: `treecard2:${biome.id}${park ? ':ny' : biome.parkTrees ? ':park' : ''}`,
         wind: true,
@@ -326,7 +326,7 @@ export class Vegetation extends WorldGroup {
       2048,
       biome.conifer === 'pine' ? 0.15 : 0.3,
     );
-    if (!show) lightFoliage(nearMat, !!biome.parkTrees);
+    if (!show) lightFoliage(nearMat, !!biome.parkTrees && !biome.londonTrees);
     // the full trees near the camera; the simpler ones make room for them (heroTrees.ts)
     const full = rioHero ? rioHero.full : show
       ? biome.banffTrees ? heroBanffFull() : biome.parkTrees ? Object.values(biome.londonTrees ? londonHeroModels(true) : parkModels(true)).map((g) => [g]) : [
@@ -336,7 +336,7 @@ export class Vegetation extends WorldGroup {
       : null;
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : undefined);
+      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees && !biome.londonTrees, biome.banffTrees ? 44 : undefined);
       this.add(...this.hero.meshes);
       if (rioHero) {
         swayFronds(this.hero.meshes[0].material as THREE.Material);
@@ -367,7 +367,7 @@ export class Vegetation extends WorldGroup {
         blank.dispose();
       });
     }
-    const depthMat = show ? leafDepthMaterial(atlas, 'outside', !!biome.parkTrees) : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
+    const depthMat = show ? leafDepthMaterial(atlas, 'outside', !!biome.parkTrees && !biome.londonTrees) : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
