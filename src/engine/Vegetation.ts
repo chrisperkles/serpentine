@@ -10,7 +10,7 @@ import { broadleafGeometry, figGeometry, gumGeometry, lightFoliage, norfolkPineG
 import { ALPINE, type Biome } from './biome.ts';
 import { impostorGeometry, renderImpostorAtlas } from './impostors.ts';
 import { londonExtraTrees, londonGeometries, londonKind, londonOnWater, londonTint } from './londonTrees.ts';
-import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, parkTint, pineTint, sydneyTint } from './season.ts';
+import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, nyPeakTint, parkTint, pineTint, sydneyTint } from './season.ts';
 import { almondGeometry, beachPalmSpots, lagoonPalmSpots, coconutPalmGeometry, forestGeometry, imperialPalmGeometry, rioSpecies, rioTint, sandMask } from './rioTrees.ts';
 import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
@@ -316,7 +316,7 @@ export class Vegetation extends WorldGroup {
       }
       : { spruceF: coniferGeometry(1), spruceO: coniferGeometry(1), beechF: broadGeometry(1), beechO: broadGeometry(1), extraA: broadGeometry(1), extraB: broadGeometry(1) };
     const atlas = treeAtlas(biome.atlas);
-    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid') : preserveCoverage(
+    const nearMat = show ? leafMaterial(atlas, 'outside', 'mid', true, !!biome.parkTrees) : preserveCoverage(
       patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
         key: `treecard2:${biome.id}${park ? ':ny' : biome.parkTrees ? ':park' : ''}`,
         wind: true,
@@ -334,7 +334,7 @@ export class Vegetation extends WorldGroup {
       : null;
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas);
+      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees);
       this.add(...this.hero.meshes);
       if (rioHero) {
         swayFronds(this.hero.meshes[0].material as THREE.Material);
@@ -362,7 +362,7 @@ export class Vegetation extends WorldGroup {
         blank.dispose();
       });
     }
-    const depthMat = show ? leafDepthMaterial(atlas, 'outside') : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
+    const depthMat = show ? leafDepthMaterial(atlas, 'outside', !!biome.parkTrees) : new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5 });
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -577,7 +577,13 @@ export class Vegetation extends WorldGroup {
           this.leafEdge(route, o, near.index, x, y, z, h);
           if (park && !o.biome?.londonTrees) tint.multiplyScalar(1.19);
         }
-        if (ny) {
+        if (ny && o.biome?.heroTrees) {
+          // peak foliage, one tint for the near tree and its impostor
+          nyPeakTint(sp!, hash2(i, 133), hash2(i, 41), tint);
+          if (near.dist < 17 && h > 6 && hash2(i, 157) < 0.65) falling.push(x, y, z, Math.min(11, h * 0.55));
+          // the elms along the drive reach out until their crowns meet
+          if (sp === 'elm' && near.dist < hw + 12) w *= 1.14;
+        } else if (ny) {
           // A mix of still-green trees and earlier scarlet maples among the amber canopy.
           if (day >= 280 && near.dist < 17 && h > 6 && hash2(i, 157) < 0.65) {
             falling.push(x, y, z, Math.min(11, h * 0.55));

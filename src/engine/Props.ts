@@ -17,6 +17,7 @@ import { tramLines, tramTrack } from './Tram.ts';
 import { RioProps } from './rioProps.ts';
 import { londonFurniture } from './londonProps.ts';
 import { londonOnWater } from './londonTrees.ts';
+import { limestoneMaterial } from './heroGround.ts';
 
 const POI_MODEL: Record<string, string> = {
   bench: 'prop-bench.glb',
@@ -117,7 +118,7 @@ export class Props extends WorldGroup {
     if (biome?.streets && osm.trams.length) this.add(tramTrack(tramLines(osm, index, halfWidth + 0.4), groundAt));
     if (biome?.carFree) {
       this.add(parkFurniture(route, index, osm, groundAt, halfWidth));
-      await this.outcrops(osm, index, groundAt, halfWidth);
+      await this.outcrops(osm, index, groundAt, halfWidth, !!biome.heroGround);
     }
   }
 
@@ -125,7 +126,7 @@ export class Props extends WorldGroup {
    * Manhattan schist: the park's lawns are broken by dark grey, low, wide outcrops. OSM maps them as bare_rock
    * polygons; the scanned boulder is squashed flat and tinted dark and dropped in a few times per polygon.
    */
-  private async outcrops(osm: OsmWorld, index: RouteIndex, groundAt: (x: number, z: number) => number, halfWidth: number) {
+  private async outcrops(osm: OsmWorld, index: RouteIndex, groundAt: (x: number, z: number) => number, halfWidth: number, lit: boolean) {
     const src = await loadModel('rock_07.glb');
     src.updateMatrixWorld(true);
     let scan: THREE.Mesh | null = null;
@@ -141,6 +142,9 @@ export class Props extends WorldGroup {
     geo.computeVertexNormals();
     const mat = (sm.material as THREE.MeshStandardMaterial).clone();
     mat.color.setRGB(0.8, 0.8, 0.84);
+    // beside the showpiece's lawn the dark scan read as black tarpaulin: there the outcrops take the grained, mossy
+    // stone of heroGround.ts
+    const stone = lit ? limestoneMaterial() : patchMaterial(mat, { key: 'outcrop' });
     const spots: THREE.Matrix4[] = [];
     const q = new THREE.Quaternion(), e = new THREE.Euler();
     let seed = 1;
@@ -167,7 +171,7 @@ export class Props extends WorldGroup {
       }
     }
     if (!spots.length) return;
-    const mesh = new THREE.InstancedMesh(geo, patchMaterial(mat, { key: 'outcrop' }), spots.length);
+    const mesh = new THREE.InstancedMesh(geo, stone, spots.length);
     spots.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.castShadow = true;
     mesh.receiveShadow = true;
