@@ -23,9 +23,13 @@ export interface HeroGroundOptions {
   atlas: THREE.Texture;
   /** Park lawn: mown short and even everywhere, no saplings. */
   lawn?: boolean;
+  /** biome.heroGrass; absent, the Alpine meadow. */
+  grass?: { green: [number, number, number]; straw: [number, number, number]; dry: number; tall: number; saplings: boolean; density?: number };
 }
 
 interface Tile { ground: object | null; meshes: { mesh: THREE.InstancedMesh; n: number; reach: number }[]; cx: number; cz: number }
+
+const ALPINE_GRASS: NonNullable<HeroGroundOptions['grass']> = { green: [0.15, 0.235, 0.05], straw: [0.32, 0.27, 0.085], dry: 0, tall: 1, saplings: true };
 
 const hash = (x: number, z: number) => {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -247,7 +251,7 @@ export class HeroGround extends THREE.Group {
   }
 
   private build(ti: number, tj: number) {
-    const { drawn, roadEdge, roadHeight, coverAt, canopyAt, screeAt, blocked, lawn } = this.o;
+    const { drawn, roadEdge, roadHeight, coverAt, canopyAt, screeAt, blocked, lawn, grass: tone = ALPINE_GRASS } = this.o;
     const ground = drawn.drawnTile((ti + 0.5) * TILE, (tj + 0.5) * TILE);
     if (!ground) return;
     const tile: Tile = { ground, meshes: [], cx: (ti + 0.5) * TILE, cz: (tj + 0.5) * TILE };
@@ -312,7 +316,7 @@ export class HeroGround extends THREE.Group {
         }
         continue;
       }
-      if (!lawn && wood > 0.45 && k < 40 && edge > 2 && r() < 0.35) {
+      if (!lawn && tone.saplings && wood > 0.45 && k < 40 && edge > 2 && r() < 0.35) {
         const hh = 0.5 + r() * r() * 1.5;
         put(sap, x, y - 0.03, z, 0, 0, rot, hh, hh);
         const y1 = r();
@@ -324,10 +328,12 @@ export class HeroGround extends THREE.Group {
       const verge = edge < 1.4;
       // mown in autumn: low and even, a little rougher in patches and along the foot of the guard rail
       const h = lawn ? (0.045 + 0.03 * r()) * (0.85 + 0.35 * patch) : (verge ? 0.05 + 0.04 * r() : cover === 1 ? 0.06 + 0.05 * r() : 0.08 + 0.07 * r()) * (0.7 + 0.75 * patch) * (1 + 0.25 * wood);
-      put(grass, x, y - 0.012, z, dx, dz, rot, 0.85 + r() * 0.5, h);
-      const dry = Math.min(1, Math.max(0, noise(x * 0.09 + 31, z * 0.09) * 1.5 - (lawn ? 0.8 : 0.45) + 0.45 * Math.min(1, Math.max(0, (y - 1350) / 450)) + (r() - 0.5) * 0.45)) * (1 - 0.5 * wood);
+      // bunch grass stands taller away from the mown verge
+      put(grass, x, y - 0.012, z, dx, dz, rot, 0.85 + r() * 0.5, verge ? h : h * (1 + (tone.tall - 1) * Math.min(1, patch * 1.6)));
+      const dry = Math.min(1, Math.max(0, noise(x * 0.09 + 31, z * 0.09) * 1.5 - (lawn ? 0.8 : 0.45) + tone.dry + 0.45 * Math.min(1, Math.max(0, (y - 1350) / 450)) + (r() - 0.5) * 0.45)) * (1 - 0.5 * wood);
       const t = 0.8 + r() * 0.4;
-      gc.push((0.15 + 0.17 * dry) * t, (0.235 + 0.035 * dry) * t, (0.05 + 0.035 * dry) * t);
+      const [g, s2] = [tone.green, tone.straw];
+      gc.push((g[0] + (s2[0] - g[0]) * dry) * t, (g[1] + (s2[1] - g[1]) * dry) * t, (g[2] + (s2[2] - g[2]) * dry) * t);
     }
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, m: number[], c: number[], reach: number, shadow: boolean) => {
       const n = m.length / 16;

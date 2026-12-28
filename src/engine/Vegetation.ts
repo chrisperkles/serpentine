@@ -13,6 +13,7 @@ import { londonExtraTrees, londonGeometries, londonKind, londonOnWater, londonTi
 import { broadleafTint, coniferTint, dayOfYear, evergreenBroadTint, nyPeakTint, parkTint, pineTint, sydneyTint } from './season.ts';
 import { almondGeometry, beachPalmSpots, lagoonPalmSpots, coconutPalmGeometry, forestGeometry, imperialPalmGeometry, rioSpecies, rioTint, sandMask } from './rioTrees.ts';
 import { banffGeometries, banffGround, placeBanffTree } from './banffTrees.ts';
+import { heroBanffFull, heroBanffMid } from './heroBanff.ts';
 import { sydneyGround, sydneySpecies, type SydneyGround } from './sydneyTrees.ts';
 import { pointAt } from '../geo/route.ts';
 import type { BakedTrees } from '../geo/trees.ts';
@@ -256,7 +257,7 @@ export class Vegetation extends WorldGroup {
         extraB: figGeometry(5),
       }
       : biome.banffTrees
-      ? banffGeometries()
+      ? show ? heroBanffMid() : banffGeometries()
       : biome.sydneyTrees
       ? {
         spruceF: norfolkPineGeometry(3),
@@ -327,14 +328,14 @@ export class Vegetation extends WorldGroup {
     if (!show) lightFoliage(nearMat, !!biome.parkTrees);
     // the full trees near the camera; the simpler ones make room for them (heroTrees.ts)
     const full = rioHero ? rioHero.full : show
-      ? biome.parkTrees ? Object.values(parkModels(true)).map((g) => [g]) : [
+      ? biome.banffTrees ? heroBanffFull() : biome.parkTrees ? Object.values(parkModels(true)).map((g) => [g]) : [
         [heroSpruce(1, 0.36, true), heroSpruce(21, 0.42, true)], [heroSpruce(5, 0.07, true), heroSpruce(25, 0.12, true)],
         [heroBeech(2, 0.42, 0.95, true), heroBeech(22, 0.36, 1, true)], [heroBeech(9, 0.2, 1.1, true), heroBeech(29, 0.26, 1, true)],
       ]
       : null;
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees);
+      this.hero = new HeroTrees(full, KINDS.slice(0, full.length).map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : undefined);
       this.add(...this.hero.meshes);
       if (rioHero) {
         swayFronds(this.hero.meshes[0].material as THREE.Material);

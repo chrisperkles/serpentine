@@ -42,6 +42,9 @@ export function rockRelief(x: number, z: number, h: number, slope: number, cell:
   return d * w;
 }
 
+/** How far the pillars stand from the mapped viewpoint towards the road (m). */
+export const HOODOO_IN = 58;
+
 /** The hoodoos below the viewpoint on Tunnel Mountain Road: pale buff earth pillars with a dark cap rock. */
 export function buildHoodoos(cx: number, cz: number, dirX: number, dirZ: number, groundAt: (x: number, z: number) => number): THREE.Group {
   const g = new THREE.Group();
@@ -50,57 +53,54 @@ export function buildHoodoos(cx: number, cz: number, dirX: number, dirZ: number,
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const along = [-dirZ, dirX];
   const SIDES = 9, RINGS = 9;
-  const buff = new THREE.Color(0.33, 0.25, 0.145), cap = new THREE.Color(0.14, 0.115, 0.09);
-  const n = 70;
-  for (let k = 0; k < n; k++) {
-    // a loose row along the bluff edge, a few deeper in
-    const a = (rnd() - 0.5) * 90, b = (rnd() - 0.3) * 26 + (rnd() < 0.3 ? 10 : 0);
-    const x = cx + along[0] * a + dirX * b, z = cz + along[1] * a + dirZ * b;
-    const y = groundAt(x, z);
-    if (!Number.isFinite(y)) continue;
-    const hgt = 2.5 + rnd() * rnd() * 11;
-    const r0 = 0.7 + hgt * (0.08 + rnd() * 0.05);
-    const base = pos.length / 3;
-    const tone = 0.85 + rnd() * 0.3;
-    const lean = (rnd() - 0.5) * 0.12;
-    for (let i = 0; i <= RINGS; i++) {
-      const t = i / RINGS;
-      // wide skirt of talus, thin neck, a cap that overhangs
-      let r = r0 * (0.32 + 0.9 * Math.pow(1 - t, 3.2));
-      if (t > 0.84) r = r0 * (0.5 - (t - 0.84) * 0.4);
-      const cy = y - 0.6 + t * hgt;
-      for (let s = 0; s < SIDES; s++) {
-        const ang = (s / SIDES) * Math.PI * 2 + k;
-        const rr = r * (0.7 + 0.6 * hash(s * 31 + k * 7, i * 13 + k)) * (1 + 0.12 * Math.sin(s * 2.3 + k));
-        pos.push(x + Math.cos(ang) * rr + lean * t * hgt, cy, z + Math.sin(ang) * rr);
-        const isCap = t > 0.84;
-        const band = 0.82 + 0.3 * hash(i * 3 + k, 5);
-        const c = isCap ? cap : buff;
-        col.push(c.r * tone * (isCap ? 1 : band), c.g * tone * (isCap ? 1 : band), c.b * tone * (isCap ? 1 : band));
+  const buff = new THREE.Color(0.78, 0.55, 0.3), cap = new THREE.Color(0.24, 0.18, 0.12);
+  // clusters of joined earth spires: conical, fluted, streaked, some still under their cap stone
+  for (let k = 0; k < 16; k++) {
+    const ca = (rnd() - 0.5) * 84, cb = (rnd() - 0.4) * 22;
+    const spires = 2 + Math.floor(rnd() * 4), big = 7 + rnd() * 12;
+    for (let j = 0; j < spires; j++) {
+      const a = ca + (rnd() - 0.5) * 7, b = cb + (rnd() - 0.5) * 5;
+      const x = cx + along[0] * a + dirX * b, z = cz + along[1] * a + dirZ * b;
+      const y = groundAt(x, z);
+      if (!Number.isFinite(y)) continue;
+      const hgt = big * (j === 0 ? 1 : 0.35 + rnd() * 0.5);
+      const r0 = 0.9 + hgt * (0.15 + rnd() * 0.06);
+      const base = pos.length / 3;
+      const tone = 0.85 + rnd() * 0.3;
+      const lean = (rnd() - 0.5) * 0.1;
+      const capped = rnd() < 0.3;
+      for (let i = 0; i <= RINGS; i++) {
+        const t = i / RINGS;
+        const isCap = capped && i === RINGS - 1;
+        const r = i === RINGS ? (capped ? r0 * 0.12 : 0.05) : isCap ? r0 * 0.24 : r0 * (0.1 + 0.9 * Math.pow(1 - t, 1.5));
+        for (let s = 0; s < SIDES; s++) {
+          const ang = (s / SIDES) * Math.PI * 2 + k;
+          // flutes run the whole height: the same side of each ring stands out
+          const rr = r * (0.66 + 0.55 * hash(s * 31 + k * 7 + j, 13) + 0.18 * hash(s + j * 5, i + k));
+          pos.push(x + Math.cos(ang) * rr + lean * t * hgt, y - 0.8 + t * hgt, z + Math.sin(ang) * rr);
+          const c = isCap ? cap : buff;
+          const k2 = tone * (isCap ? 1 : (0.82 + 0.3 * hash(i * 3 + k, 5)) * (0.78 + 0.34 * hash(s * 7 + j, k)));
+          col.push(c.r * k2, c.g * k2, c.b * k2);
+        }
+      }
+      for (let i = 0; i < RINGS; i++) {
+        for (let s = 0; s < SIDES; s++) {
+          const a0 = base + i * SIDES + s, a1 = base + i * SIDES + ((s + 1) % SIDES);
+          idx.push(a0, a0 + SIDES, a1, a1, a0 + SIDES, a1 + SIDES);
+        }
       }
     }
-    for (let i = 0; i < RINGS; i++) {
-      for (let s = 0; s < SIDES; s++) {
-        const a0 = base + i * SIDES + s, a1 = base + i * SIDES + ((s + 1) % SIDES);
-        idx.push(a0, a0 + SIDES, a1, a1, a0 + SIDES, a1 + SIDES);
-      }
-    }
-    // flat top
-    const topC = pos.length / 3;
-    pos.push(x + lean * hgt, y - 0.6 + hgt + 0.1, z);
-    col.push(cap.r * tone, cap.g * tone, cap.b * tone);
-    for (let s = 0; s < SIDES; s++) idx.push(topC, base + RINGS * SIDES + ((s + 1) % SIDES), base + RINGS * SIDES + s);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'hoodoo' }));
+  const mesh = new THREE.Mesh(geo, patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { key: 'hoodoo' }));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   g.add(mesh);
   // the bare buff till around them
-  terrainUniforms.uTill.value.set(cx, cz, 85, 1);
+  terrainUniforms.uTill.value.set(cx, cz, 58, 1);
   return g;
 }

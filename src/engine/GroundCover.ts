@@ -429,6 +429,8 @@ export class GroundCover extends THREE.Group {
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
         if (o.isWater?.(x, z) || onPath?.(x, z)) return true;
+        // the townsite's pavements carry no blades (banffTown.ts)
+        if (this.biome.townGround && o.coverAt?.(x, z) === 2) return true;
         if (!this.onOtherRoad(x, z)) return false;
         // OSM's line of our own road is wider than the asphalt and a little off: along the edge only a side road counts,
         // one that is still there 5 m further out
@@ -444,7 +446,8 @@ export class GroundCover extends THREE.Group {
       screeAt: (x, z) => o.screeAt?.(x, z) ?? 0,
       atlas: treeAtlas(this.biome.atlas),
       lawn: !!this.biome.lawn,
-    }, Math.min(1, o.density ?? 1));
+      grass: this.biome.heroGrass,
+    }, Math.min(1, o.density ?? 1) * (this.biome.heroGrass?.density ?? 1));
     this.add(this.hero);
   }
 
