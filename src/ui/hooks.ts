@@ -62,6 +62,18 @@ export function useCanvas(draw: (c: HTMLCanvasElement) => void, deps: unknown[])
   return ref;
 }
 
+/** True when the main pointer is a finger: a tablet or phone, where the HUD needs buttons. */
+export function useTouch(): boolean {
+  const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse)').matches);
+  useEffect(() => {
+    const q = matchMedia('(pointer: coarse)');
+    const update = () => setTouch(q.matches);
+    q.addEventListener('change', update);
+    return () => q.removeEventListener('change', update);
+  }, []);
+  return touch;
+}
+
 // Battery Status API (Chrome only, not in TypeScript's DOM types)
 interface BatteryManager extends EventTarget {
   charging: boolean;

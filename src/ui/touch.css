@@ -1,0 +1,442 @@
+/*
+ * Fingers instead of a mouse and keyboard: iPad and iPhone. Everything here sits behind
+ * (pointer: coarse), so a Mac sees none of it.
+ */
+@media (pointer: coarse) {
+  /* no double-tap zoom, no rubber-banding, no text selection or callout from a long press */
+  html,
+  body {
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .app {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* a sweaty hand on the screen mid-ride: nothing pans or zooms */
+  .app.screen-ride {
+    touch-action: none;
+  }
+
+  /* ---------- home, summary, settings ---------- */
+
+  .btn,
+  .segmented button,
+  .tabs button,
+  .chip,
+  .toggle,
+  .color-field,
+  .rider-chip {
+    min-height: 44px;
+  }
+
+  .btn {
+    justify-content: center;
+  }
+
+  .toggle {
+    align-items: center;
+  }
+
+  .link {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* text under 16 px makes iOS zoom into a field, and leaves it zoomed */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+
+  /* clear of the notch, the rounded corners and the home indicator */
+  .home,
+  .summary {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .drawer,
+  .modal {
+    padding-top: env(safe-area-inset-top);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* a phone on its side is shorter than most dialogs: they scroll, so their buttons stay in reach */
+  .modal > * {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* ---------- HUD ---------- */
+
+  .hud {
+    /* by the narrower side too, so an iPad held upright keeps the two top panels apart */
+    --u: clamp(0.62px, min(0.09vh, 0.082vw), 1.8px);
+  }
+
+  .hud-left {
+    top: calc(18 * var(--u) + env(safe-area-inset-top));
+    left: calc(24 * var(--u) + env(safe-area-inset-left));
+  }
+
+  .hud-map {
+    top: calc(18 * var(--u) + env(safe-area-inset-top));
+    right: calc(24 * var(--u) + env(safe-area-inset-right));
+  }
+
+  .hud-bottom {
+    padding-left: calc(34 * var(--u) + env(safe-area-inset-left));
+    padding-right: calc(34 * var(--u) + env(safe-area-inset-right));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .hud .un-actions kbd,
+  .hud .overlay kbd {
+    display: none;
+  }
+
+  /* the buttons above the dimmed screen of a pause, below the end-ride question */
+  .hud-bottom {
+    z-index: 1;
+  }
+
+  .overlay.end {
+    z-index: 2;
+  }
+
+  .touch-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    text-shadow: none;
+  }
+
+  .touch-btn {
+    pointer-events: auto;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 4px 14px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(13, 27, 36, 0.78);
+    box-shadow: inset 0 0 0 1px rgba(238, 243, 244, 0.28);
+    color: var(--snow);
+    font-family: var(--cond);
+    font-weight: 600;
+    font-size: 19px;
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+
+  .touch-btn:active {
+    background: var(--ink-3);
+    box-shadow: inset 0 0 0 2px var(--signal);
+  }
+
+  .touch-btn.main {
+    min-width: 112px;
+    background: var(--signal);
+    box-shadow: none;
+    color: var(--ink);
+  }
+
+  .touch-btn small {
+    font-size: 11px;
+    color: var(--mist);
+    font-weight: 500;
+  }
+
+  .touch-btn.camera {
+    min-width: 100px;
+  }
+
+  .touch-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .touch-pair .touch-btn {
+    font-size: 26px;
+  }
+
+  .touch-label {
+    min-width: 3.2em;
+    text-align: center;
+    font-size: 13px;
+    color: var(--mist);
+  }
+
+  .touch-btn.quiet {
+    font-size: 15px;
+    color: var(--mist);
+  }
+
+  /* the two that leave the ride as it is sit apart, at the end */
+  .touch-btn.quiet:nth-last-child(2) {
+    margin-left: auto;
+  }
+
+  .hud-off .show-hud {
+    position: absolute;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    opacity: 0.7;
+    font-size: 15px;
+  }
+}
+
+/* ---------- a phone on its side: little height, so smaller numbers and fewer of them ---------- */
+@media (pointer: coarse) and (max-height: 500px) {
+  /*
+   * Home: the stacked layout for narrow windows leaves the route list no height at all here.
+   * Two columns that scroll on their own instead.
+   */
+  .topbar {
+    height: 52px;
+  }
+
+  .topbar .wordmark {
+    font-size: 24px;
+  }
+
+  .tab-body {
+    top: calc(52px + env(safe-area-inset-top));
+  }
+
+  .ride-tab,
+  .train-tab {
+    grid-template-columns: minmax(270px, 38%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .routes-pane,
+  .train-plan {
+    border-right: 1px solid var(--line);
+    max-height: none;
+  }
+
+  /* the whole column scrolls, header and list together */
+  .routes-pane {
+    gap: 8px;
+    padding: 10px 14px;
+    overflow: auto;
+  }
+
+  .routes-pane > * {
+    flex: none;
+  }
+
+  .route-rows {
+    overflow: visible;
+  }
+
+  .routes-pane .hint {
+    display: none;
+  }
+
+  .train-plan,
+  .train-library {
+    padding: 12px 16px;
+    overflow: auto;
+  }
+
+  .ride-pane {
+    gap: 14px;
+    padding: 12px 18px 0;
+  }
+
+  .routes-pane .pane-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .routes-pane .segmented button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  /* solid: the stats scroll underneath */
+  .start-bar {
+    gap: 12px;
+    padding: 8px 0;
+    background: var(--ink);
+  }
+
+  .start-bar .together {
+    padding: 0 14px;
+    font-size: 17px;
+  }
+
+  .start-bar .start {
+    min-width: 180px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .hud {
+    --u: 0.5px;
+  }
+
+  .hud-panel {
+    padding: 6px 10px;
+  }
+
+  /* the segment timer beside the power, not under it: under it, it runs into the ride's numbers */
+  .hud-left {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .hud-left .segment {
+    margin-top: 0;
+  }
+
+  .hud-bottom {
+    padding-top: 12px;
+    gap: 6px;
+  }
+
+  .hud-profile {
+    height: 26px;
+  }
+
+  .hud .s-val {
+    font-size: 26px;
+  }
+
+  .hud .s-unit {
+    font-size: 11px;
+  }
+
+  .hud .hud-power .value {
+    font-size: 76px;
+  }
+
+  .hud .hud-power .unit {
+    font-size: 24px;
+  }
+
+  .zone-bar {
+    height: 5px;
+    width: 180px;
+    margin: 5px 0 6px;
+  }
+
+  .hud-group {
+    gap: 14px;
+  }
+
+  .gearbox {
+    margin-top: 4px;
+  }
+
+  .g-val {
+    font-size: 30px;
+  }
+
+  .g-label,
+  .hud .hud-power .sub {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
+  .minimap {
+    width: 110px;
+    height: 74px;
+  }
+
+  .hud-group.climb {
+    gap: 4px 14px;
+  }
+
+  .hud-workout .interval {
+    font-size: 14px;
+    gap: 12px;
+    margin-bottom: 2px;
+  }
+
+  .hud-workout .now,
+  .hud-workout .left {
+    font-size: 26px;
+  }
+
+  .hud-workout .workout-chart {
+    display: none;
+  }
+
+  .overlay {
+    justify-content: flex-start;
+    padding-top: 125px;
+  }
+
+  .overlay.end {
+    justify-content: center;
+    padding-top: 0;
+  }
+
+  .o-main {
+    font-size: 34px;
+  }
+
+  .hud .o-sub,
+  .hud .o-sub.small-sub,
+  .hud .warn {
+    font-size: 14px;
+    max-width: 44vw;
+    text-align: center;
+  }
+
+  .touch-controls {
+    gap: 6px;
+  }
+
+  .touch-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 2px 10px;
+    font-size: 16px;
+  }
+
+  .touch-btn.main {
+    min-width: 90px;
+  }
+
+  .touch-label {
+    min-width: 0;
+    font-size: 11px;
+  }
+
+  /* the row has no room for these on a phone */
+  .touch-controls .steer {
+    display: none;
+  }
+}
+
+/* the smallest phones: the buttons may take two rows, which pushes the numbers up into the map panel */
+@media (pointer: coarse) and (max-height: 500px) and (max-width: 700px) {
+  .minimap {
+    display: none;
+  }
+}

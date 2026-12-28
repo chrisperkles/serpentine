@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { registerTileCache } from './geo/tileCache.ts';
 import { App } from './ui/App.tsx';
 import './ui/styles.css';
+import './ui/touch.css';
 
 void registerTileCache();
 createRoot(document.getElementById('root')!).render(<App />);

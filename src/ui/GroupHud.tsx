@@ -1,6 +1,7 @@
 // Group ride on the HUD: the waiting room with the code and invite link, the countdown, the screen for riders
 // who come late, the riders (places in a race) while riding, ride-ons, and the results on the summary.
 
+import { useTouch } from './hooks.ts';
 import { useEffect, useState } from 'react';
 import type { GroupRide, PeerView } from '../net/group.ts';
 import type { MemberResult } from '../net/protocol.ts';
@@ -76,7 +77,8 @@ export function GroupStartOverlay({
   const startsIn = group.startsIn();
   const [copied, copy] = useCopy();
   const kind = group.race ? 'Race' : 'Group ride';
-  const trainerWarn = noTrainer && <p className="warn">No trainer connected. Go back and connect one, or turn on the keyboard simulator.</p>;
+  const touch = useTouch();
+  const trainerWarn = noTrainer && <p className="warn">No trainer connected. Go back and connect one, or turn on the {touch ? 'simulator' : 'keyboard simulator'}.</p>;
 
   if (late) {
     const a = group.anchor();

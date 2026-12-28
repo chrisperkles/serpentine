@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { hub } from '../devices/index.ts';
-import { CAMERA_MODES, type CameraMode } from '../engine/CameraRig.ts';
+import { CAMERA_MODES } from '../engine/CameraRig.ts';
 import type { RideAudio } from '../audio/RideAudio.ts';
 import type { Engine } from '../engine/Engine.ts';
 import type { Route } from '../geo/route.ts';
 import type { RideSession } from '../sim/session.ts';
 import type { AppSettings } from '../sim/storage.ts';
 import { fmtTime, gradeColor, int, km, zoneColor } from './format.ts';
-import { useCanvas, useHub, useSession } from './hooks.ts';
+import { useCanvas, useHub, useSession, useTouch } from './hooks.ts';
+import { createRideActions, type RideActions } from './rideActions.ts';
+import { TouchControls } from './TouchControls.tsx';
 import { drawProfile } from './profile.ts';
 import { WorkoutChart } from './WorkoutChart.tsx';
 import type { GroupRide } from '../net/group.ts';
@@ -69,6 +71,23 @@ export function Hud({
   };
   const next = useRef({ upNext, onNextNow, onStay, onBegin, rideOn });
   next.current = { upNext, onNextNow, onStay, onBegin, rideOn };
+  const touch = useTouch();
+  // the camera lives in the engine: count changes so its label follows while the ride stands still
+  const [, setCamChanges] = useState(0);
+  const actions: RideActions = useMemo(
+    () =>
+      createRideActions({
+        session,
+        engine,
+        audio,
+        begin: () => next.current.onBegin(),
+        rideOn: () => next.current.rideOn(),
+        toggleHud: () => setHidden((h) => !h),
+        toggleEnd: () => setConfirmEnd((c) => !c),
+        cameraChanged: () => setCamChanges((n) => n + 1),
+      }),
+    [session, engine, audio],
+  );
 
   const profile = useMemo(() => {
     const dist = new Float32Array(route.n);
@@ -77,15 +96,8 @@ export function Hud({
   }, [route]);
 
   useEffect(() => {
-    const setCam = (m: CameraMode) => engine.setCameraMode(m);
-    const feedback = (result: 'gear' | 'watts' | 'bias' | 'limit', dir: 1 | -1) => {
-      if (result === 'limit') audio.shiftLimit();
-      else audio.shift(dir);
-      hub.vibrateController();
-    };
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-      const s = session.state;
       if (next.current.upNext && (e.key === 'n' || e.key === 's')) {
         if (e.key === 'n') next.current.onNextNow();
         else next.current.onStay();
@@ -94,67 +106,60 @@ export function Hud({
       switch (e.key) {
         case ' ':
           e.preventDefault();
-          if (s.status === 'ready') next.current.onBegin();
-          else session.togglePause();
+          actions.startPause();
           break;
         case 'ArrowLeft':
           e.preventDefault();
-          engine.steer(-1.3);
+          actions.steer(-1);
           break;
         case 'ArrowRight':
           e.preventDefault();
-          engine.steer(1.3);
+          actions.steer(1);
           break;
         case 'ArrowUp':
         case 'ArrowDown':
           e.preventDefault();
-          hub.simulator.nudge((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 50 : 10));
+          actions.nudgeWatts((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 50 : 10));
           break;
         case 'e':
-          session.toggleErg();
+          actions.toggleErg();
           break;
         case '[':
-          feedback(session.shift(-1), -1);
+          actions.shift(-1);
           break;
         case ']':
-          feedback(session.shift(1), 1);
+          actions.shift(1);
           break;
         case '-':
-          session.setDifficulty(session.settings.difficulty - 0.1);
+          actions.difficulty(-1);
           break;
         case '=':
         case '+':
-          session.setDifficulty(session.settings.difficulty + 0.1);
+          actions.difficulty(1);
           break;
         case 'Tab':
           e.preventDefault();
-          session.skipInterval();
+          actions.skipInterval();
           break;
         case 'h':
-          setHidden((h) => !h);
+          actions.toggleHud();
           break;
         case 'r':
-          next.current.rideOn();
+          actions.rideOn();
           break;
-        case 'c': {
-          const i = CAMERA_MODES.findIndex((m) => m.id === engine.rig.mode);
-          setCam(CAMERA_MODES[(i + 1) % CAMERA_MODES.length].id);
+        case 'c':
+          actions.cycleCamera(1);
           break;
-        }
         case 'Escape':
-          setConfirmEnd((c) => !c);
+          actions.toggleEnd();
           break;
         default: {
           const m = CAMERA_MODES.find((x) => x.key === e.key);
-          if (m) setCam(m.id);
+          if (m) actions.setCamera(m.id);
         }
       }
     };
     window.addEventListener('keydown', onKey);
-    const cycleCam = (dir: 1 | -1) => {
-      const i = CAMERA_MODES.findIndex((m) => m.id === engine.rig.mode);
-      setCam(CAMERA_MODES[(i + dir + CAMERA_MODES.length) % CAMERA_MODES.length].id);
-    };
     // Zwift Ride: left hood shifts easier, right hood harder
     const offButton = hub.onButton((b) => {
       const s = session.state;
@@ -166,43 +171,43 @@ export function Hud({
       }
       switch (b) {
         case 'shiftUpR': case 'shiftDnR': case 'powerUpR':
-          feedback(session.shift(1), 1);
+          actions.shift(1);
           break;
         case 'shiftUpL': case 'shiftDnL': case 'powerUpL':
-          feedback(session.shift(-1), -1);
+          actions.shift(-1);
           break;
         case 'paddleL':
-          engine.steer(-1.3);
+          actions.steer(-1);
           break;
         case 'paddleR':
-          engine.steer(1.3);
+          actions.steer(1);
           break;
         case 'up':
-          session.setDifficulty(session.settings.difficulty + 0.1);
+          actions.difficulty(1);
           break;
         case 'down':
-          session.setDifficulty(session.settings.difficulty - 0.1);
+          actions.difficulty(-1);
           break;
         case 'left':
-          cycleCam(-1);
+          actions.cycleCamera(-1);
           break;
         case 'right':
-          cycleCam(1);
+          actions.cycleCamera(1);
           break;
         case 'a':
           if (s.status === 'ready') next.current.onBegin();
-          else session.toggleErg();
+          else actions.toggleErg();
           break;
         case 'b':
-          if (s.status !== 'ready') session.togglePause();
+          if (s.status !== 'ready') actions.startPause();
           break;
         case 'y':
-          setHidden((h) => !h);
+          actions.toggleHud();
           break;
         case 'z':
           // in a group, outside a workout, Z is a ride-on
-          if (group && !(session.workout && s.workout && !s.workout.done)) next.current.rideOn();
-          else session.skipInterval();
+          if (group && !(session.workout && s.workout && !s.workout.done)) actions.rideOn();
+          else actions.skipInterval();
           break;
       }
     });
@@ -210,7 +215,7 @@ export function Hud({
       window.removeEventListener('keydown', onKey);
       offButton();
     };
-  }, [engine, session, audio]);
+  }, [actions, session]);
 
   const profileRef = useCanvas(
     (c) => drawProfile(c, profile, { marker: clampS(st.s), ghost: st.ghostS === null ? null : clampS(st.ghostS), progress: st.dir === 1 ? clampS(st.s) : undefined, padTop: 10, minSpan: 200, bins: Math.round(Math.min(140, Math.max(36, route.length / 200))) }),
@@ -238,7 +243,17 @@ export function Hud({
   const lost = devices.filter((d) => d.state !== 'connected');
   const lostDevice = (lost.find((d) => d.capabilities.includes('control')) ?? lost.find((d) => d.capabilities.includes('power')))?.name ?? null;
 
-  if (hidden) return <div className="hud-hidden-hint">H shows the HUD</div>;
+  if (hidden) {
+    return touch ? (
+      <div className="hud hud-off">
+        <button className="touch-btn show-hud" onClick={actions.toggleHud}>
+          Show HUD
+        </button>
+      </div>
+    ) : (
+      <div className="hud-hidden-hint">H shows the HUD</div>
+    );
+  }
 
   return (
     <div className="hud">
@@ -410,22 +425,37 @@ export function Hud({
           </div>
         )}
         <canvas ref={profileRef} className="hud-profile" />
-        <div className="hud-keys">
-          <span className="cam">{CAMERA_MODES.find((m) => m.id === engine.rig.mode)?.label}</span>
-          <span>1–5 camera</span>
-          <span>Space pause</span>
-          {workout && <span>E erg</span>}
-          {workout && <span>Tab skip interval</span>}
-          <span>[ ] gears</span>
-          <span>− = difficulty</span>
-          <span>← → steer</span>
-          <span>↑ ↓ simulator watts</span>
-          <span>H hide</span>
-          {group && <span>R ride on</span>}
-          <button className="link" onClick={() => setConfirmEnd(true)}>
-            End ride
-          </button>
-        </div>
+        {touch ? (
+          <TouchControls
+            actions={actions}
+            status={st.status}
+            camera={CAMERA_MODES.find((m) => m.id === engine.rig.mode)?.label ?? ''}
+            gears={st.gear !== null && !st.erg}
+            holding={st.erg && st.holdWatts !== null && !workout}
+            slope={!st.erg}
+            workout={!!workout && !!ws && !ws.done}
+            erg={!!workout || st.holdWatts !== null ? st.erg : null}
+            simulator={devices.some((d) => d.protocol === 'simulator')}
+            group={!!group}
+          />
+        ) : (
+          <div className="hud-keys">
+            <span className="cam">{CAMERA_MODES.find((m) => m.id === engine.rig.mode)?.label}</span>
+            <span>1–5 camera</span>
+            <span>Space pause</span>
+            {workout && <span>E erg</span>}
+            {workout && <span>Tab skip interval</span>}
+            <span>[ ] gears</span>
+            <span>− = difficulty</span>
+            <span>← → steer</span>
+            <span>↑ ↓ simulator watts</span>
+            <span>H hide</span>
+            {group && <span>R ride on</span>}
+            <button className="link" onClick={() => setConfirmEnd(true)}>
+              End ride
+            </button>
+          </div>
+        )}
       </div>
 
       {message && <div className="coach">{message}</div>}
@@ -473,8 +503,8 @@ export function Hud({
       {st.status === 'ready' && !group && (
         <div className="overlay ready">
           <p className="o-main">{route.name}</p>
-          <p className="o-sub">Start pedalling or press Space</p>
-          {noTrainer && <p className="warn">No trainer connected. Go back and connect one, or turn on the keyboard simulator.</p>}
+          <p className="o-sub">Start pedalling or {touch ? 'tap Start' : 'press Space'}</p>
+          {noTrainer && <p className="warn">No trainer connected. Go back and connect one, or turn on the {touch ? 'simulator' : 'keyboard simulator'}.</p>}
         </div>
       )}
       {st.status === 'paused' && st.dropout !== null && (
@@ -484,13 +514,15 @@ export function Hud({
             {lostDevice ? 'Reconnecting' : 'Waiting for the trainer or power meter'} for {Math.round(st.dropout)} s. The ride is paused and
             carries on by itself when it is back; the gap won't count in your ride.
           </p>
-          <p className="o-sub small-sub">Keep pedalling gently to wake the trainer. Space rides on without it, Esc ends the ride.</p>
+          <p className="o-sub small-sub">
+            Keep pedalling gently to wake the trainer. {touch ? 'Continue rides on without it, End ride ends it.' : 'Space rides on without it, Esc ends the ride.'}
+          </p>
         </div>
       )}
       {st.status === 'paused' && st.dropout === null && (
         <div className="overlay">
           <p className="o-main">Paused</p>
-          <p className="o-sub">Space to continue</p>
+          <p className="o-sub">{touch ? 'Tap Continue' : 'Space to continue'}</p>
         </div>
       )}
       {confirmEnd && (
