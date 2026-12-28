@@ -1,5 +1,5 @@
 {
-  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 297, "spruceVariety": true, "outcrops": true, "softGrass": true},
+  "showpiece": {"film": true, "heroTrees": true, "heroGround": true, "atlas": "/textures/foliage-hero.png", "day": 297, "spruceVariety": true, "outcrops": true, "softGrass": true, "cleanTurf": true},
   "placements": [
   {
    "model": "sender-gaisberg.glb",

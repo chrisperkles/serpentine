@@ -511,6 +511,13 @@ export class GroundCover extends THREE.Group {
       return v;
     };
     const onPath = this.biome.londonTrees ? pathTest(this.pathLines) : this.biome.lawn ? this.onPath() : null;
+    // forecourts are paved only up to a gradient of about 1:3 (terrainMaterial); above it the bank carries blades
+    const yardFlat = (x: number, z: number) => {
+      const d = o.drawn!, t = d.drawnTile(x, z);
+      if (!t) return true;
+      const at = (px: number, pz: number) => d.drawnHeight(d.drawnTile(px, pz) ?? t, px, pz);
+      return Math.hypot(at(x + 0.5, z) - at(x - 0.5, z), at(x, z + 0.5) - at(x, z - 0.5)) < 0.33;
+    };
     this.hero = new HeroGround({
       drawn: o.drawn!,
       roadEdge: (x, z) => {
@@ -519,7 +526,7 @@ export class GroundCover extends THREE.Group {
       },
       roadHeight: (x, z) => o.index.nearest(x, z, o.halfWidth + 20).ele,
       blocked: (x, z) => {
-        if (o.isWater?.(x, z) || onPath?.(x, z) || onFoot(x, z) || (o.yardAt?.(x, z) ?? 0) > 0.5) return true;
+        if (o.isWater?.(x, z) || onPath?.(x, z) || onFoot(x, z) || ((o.yardAt?.(x, z) ?? 0) > 0.5 && yardFlat(x, z))) return true;
         const paved = this.biome.paved;
         if (paved) {
           const n = o.index.nearest(x, z, o.halfWidth + 25);

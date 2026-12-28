@@ -422,16 +422,21 @@ float tBump = 0.0;
     float darkW = smoothstep(0.12, 0.02, dl);
     base = mix(base * (lifted / max(dl, 1e-3)), vegHue * lifted, darkW * 0.8);
   }
+  float paved = 0.0;
   if (uYards > 0.5) {
     // one hard border: the same 0.5 contour of the mask that stops the blades (Engine.yardAt), with a kerb inside it
     float aa = fwidth(sfc.b) * 0.7 + 0.01;
-    float flatW = 1.0 - steep;
+    // only near-level ground is paved: on a bank the paint smears down the face, and half repainted by the cut's turf
+    // it read as bald blotches. Same limit as the blades' (GroundCover yardFlat)
+    float flatW = 1.0 - smoothstep(0.045, 0.055, slope);
     float yard = smoothstep(0.5 - aa, 0.5 + aa, sfc.b) * flatW;
+    paved = yard;
     if (yard > 0.0) {
       // each forecourt of a neighbourhood its own surface: asphalt, gravel or setts
       float kind = tNoise(p * 0.045 + 17.0);
       float grain = texture2D(uGravelTex, p * 0.9).r * 2.0;
-      vec3 asphalt = vec3(0.17, 0.17, 0.168) * (0.9 + 0.2 * tNoise(p * 2.3)) * (1.0 + (tNoise(p * 17.0) - 0.5) * 0.7 * (1.0 - smoothstep(7.0, 24.0, camD)));
+      // (grain from the texture: a hashed noise that fine breaks into stripes this far from the world origin)
+      vec3 asphalt = vec3(0.17, 0.17, 0.168) * (0.9 + 0.2 * tNoise(p * 2.3)) * (1.0 + (texture2D(uGravelTex, p * 2.3).r * 2.0 - 1.0) * 0.3 * near);
       vec3 gravel = vec3(0.36, 0.325, 0.265) * (1.0 + (grain - 1.0) * 0.5 * near);
       // small granite setts in uneven courses, joints worn wider here and packed with sand or dirt there
       vec2 pw = p + (vec2(tNoise(p * 3.1), tNoise(p * 3.1 + 9.0)) - 0.5) * 0.05;
@@ -458,7 +463,7 @@ float tBump = 0.0;
   }
   // vegetated cut banks: grass, moss, crumbling soil and roots that follow the face (tri-planar, no streaks);
   // under the crowns the bank is forest floor, litter and roots
-  float bankW = lowland * smoothstep(0.1, 0.18, slope) * (1.0 - steep) * (1.0 - wSnow) * (1.0 - scree) * (1.0 - smoothstep(90.0, 320.0, camD));
+  float bankW = (1.0 - paved) * lowland * smoothstep(0.1, 0.18, slope) * (1.0 - steep) * (1.0 - wSnow) * (1.0 - scree) * (1.0 - smoothstep(90.0, 320.0, camD));
   if (bankW > 0.001) {
     vec3 bq = pow(abs(wn), vec3(3.0));
     bq /= (bq.x + bq.y + bq.z);
@@ -866,7 +871,7 @@ float tBump = 0.0;
   }
   // biome.cleanTurf: the photo is stretched down every cut near the road and draws slanted pale streaks. There the
   // colour comes from the face itself, as closed turf
-  float cutW = uTurf * smoothstep(0.07, 0.15, slope) * (1.0 - canopy) * (1.0 - wSnow) * (1.0 - smoothstep(60.0, 180.0, camD));
+  float cutW = (1.0 - paved) * uTurf * smoothstep(0.07, 0.15, slope) * (1.0 - canopy) * (1.0 - wSnow) * (1.0 - smoothstep(60.0, 180.0, camD));
   if (cutW > 0.0) {
     float tone = tNoise(q.xz * 0.21 + q.y * 0.17), fine = tNoise(q.xz * 1.9 + q.y * 1.4);
     vec3 turfC = mix(vec3(0.075, 0.13, 0.035), vec3(0.19, 0.19, 0.07), smoothstep(0.3, 0.75, tone)) * (0.75 + 0.5 * fine);
