@@ -59,7 +59,9 @@ is needed before any score counts as final. Nothing was scraped.
 ## Showpiece (scenes/sydney.json)
 
 `film`, `sydneyHero` (Norfolk pine, Moreton Bay fig, spotted or scribbly gum, angophora, coast shrubs), `coastLawn`
-(couch blades and clover, sandstone slabs on the headland slopes of km 1.5 to 5.2), own atlas
+(couch blades and clover), `sydneyStreet.ts` (sandstone shelves and heath on the slopes of km 1.5 to 5.5, hedges, street trees,
+jacarandas, which fit the date: `day` 320), `sydneyFacade.ts` (house fronts, coursed sandstone walls), a low warm
+golden sun (`lightTweaks`), own atlas
 `foliage-sydney.png`, `filmMist` 0.25, `filmClouds` 0.82. `?showpiece=0` shows the look before.
 
 ## Open issues
@@ -77,7 +79,7 @@ is needed before any score counts as final. Nothing was scraped.
 - Not checked: whether the sun path is right for the southern hemisphere.
 - Ground photo (Esri) has pastel patches over built-up land; they are muted, not removed (ground is another pass).
 - Beach surf is the terrain water shader, no breaking waves. Nobody swims.
-- Power poles and overhead wires are not drawn.
+- Power poles and wires are placed by rule along the built-up stretches, not from a survey.
 - People are one scanned figure in 40 clothing looks: pairs of identical outfits show up.
 
 ## Feedback log

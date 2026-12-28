@@ -375,7 +375,7 @@ export class Vegetation extends WorldGroup {
     const heroKinds = pines ? PINE_KINDS : syd ? SYD_KINDS : full ? KINDS.slice(0, full.length) : [];
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, heroKinds.map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : undefined);
+      this.hero = new HeroTrees(full, heroKinds.map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : pines ? 56 : undefined);
       this.add(...this.hero.meshes);
       if (rioHero) {
         swayFronds(this.hero.meshes[0].material as THREE.Material);

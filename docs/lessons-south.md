@@ -22,3 +22,17 @@
   impostor (`sydneyHero.ts`, sprigs and bark from `scripts/bake-sydney-atlas.py`), couch lawn, leafy coast shrubs.
 - **Instance colour is the leaf green and also tints the trunk.** Bark vertex colours have to undo it, per species.
 - **Shrubs as black balls.** A dome of self-shading cards under a dark palette needs vertex colours of about 2.
+- **Coast lawns read as empty and the houses as flat boxes.** A few shrubs on open grass is no place. Fix:
+  `sydneyStreet.ts` (heath, hedges, beds, street and shade trees, jacarandas, power lines) and `sydneyFacade.ts`
+  (framed windows, balconies, awnings, tiled roofs) on the fronts that face the route.
+- **New crowns looked like paper cut-outs.** Large sprigs in a bright tint. Fix: smaller sprigs, many more of them,
+  crown wider than tall, dark olive tint, grey bark.
+- **Garden walls of loose blocks read as road barriers.** Fix: one low wall per front on the boundary, three courses
+  with staggered joints and a capping (`sydneyFacade.ts`), only where a house is.
+- **Golden hour still looked cool.** Fix: `lightTweaks` in the route's `showpiece` block (lower, redder, stronger sun)
+  so other routes keep their light.
+- **Ledges missing in some captures.** A chunk built before its terrain mesh was fine set them by data or a coarse
+  mesh, so they sat inside the bank. Fix: each chunk watches the drawn tile under it and sets its ledges again
+  (`GroundCover.ts`).
+- **Triangle count ran to 16 million.** Full ledge blocks (3000 triangles) as headland slabs, and full shrubs at
+  250 m. Fix: coarser blocks, a light shrub from 120 m (`sydneyStreet.ts`), fewer tussocks, shorter pine near radius.

@@ -188,7 +188,8 @@ export class Ledges {
           if (groundHeight(...at(face + 1.3, a)) - y < 0.4) break;
           const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-ox, -oz) + (r() - 0.5) * 0.3)
             .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.14, 0, (r() - 0.5) * 0.22)));
-          const [x, z] = at(face + deep * 0.75, a);
+          // proud of the bank: set flush, a steep wall left only pale panes of each block showing
+          const [x, z] = at(face + deep * 0.45, a);
           out[Math.floor(r() * 3)].push(new THREE.Matrix4().compose(V(x, y + thick * 0.4, z), q, V(len, thick, deep)));
         }
       }
@@ -342,7 +343,7 @@ export class SouthGround extends THREE.Group {
       add(this.clover, this.flatMat, clover.m, clover.c, 14);
     } else {
       const grass = list(), needles = list(), chips = list();
-      scatter(9, 1.1, (x, z, edge, m) => {
+      scatter(6, 1.1, (x, z, edge, m) => {
         // tufts in patches with bare earth between
         if (noise(x * 0.27, z * 0.27) * 0.7 + noise(x * 0.9 + 3, z * 0.9) * 0.3 < 0.5 || edge < 0.45) return;
         const t = 0.8 + r() * 0.45, shade = canopyAt(x, z);
