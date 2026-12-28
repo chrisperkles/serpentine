@@ -162,13 +162,14 @@ export function sydneyStreet(
   const leafShadow = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.4 });
   const shrubMat = preserveCoverage(patchMaterial(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), { key: 'shrub', wind: true }));
   shrubMat.alphaToCoverage = true;
-  const kinds = {
+  // `lo`: a lighter shrub from 120 m on, where single leaves are under a pixel (heath by the thousand)
+  const kinds: Record<'jacaranda' | 'canopy' | 'rock' | 'shrub' | 'bloom' | 'tussock' | 'pole', { geo: THREE.BufferGeometry; mat: THREE.Material; far: number; shadow: boolean; lo?: THREE.BufferGeometry }> = {
     jacaranda: { geo: spreading(3, true), mat: leafMat as THREE.Material, far: 550, shadow: true },
     canopy: { geo: spreading(8, false), mat: leafMat as THREE.Material, far: 450, shadow: true },
     rock: { geo: beds(7, 12, 8, 3), mat: stoneLayerMaterial('lawn'), far: 450, shadow: true },
-    shrub: { geo: leafShrubGeometry(9), mat: shrubMat as THREE.Material, far: 280, shadow: true },
-    bloom: { geo: blossom(), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'blossom', wind: true }) as THREE.Material, far: 220, shadow: false },
-    tussock: { geo: clumpGeometry(22), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'tussock' }) as THREE.Material, far: 200, shadow: false },
+    shrub: { geo: leafShrubGeometry(9), mat: shrubMat, far: 280, shadow: true, lo: leafShrubGeometry(9, 11, 1.8) },
+    bloom: { geo: blossom(), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'blossom', wind: true }) as THREE.Material, far: 130, shadow: false },
+    tussock: { geo: clumpGeometry(16), mat: patchMaterial(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { key: 'tussock' }) as THREE.Material, far: 150, shadow: false },
     pole: { geo: pole(), mat: patchMaterial(new THREE.MeshLambertMaterial({ color: 0x6e5a47 }), { key: 'powerpole' }) as THREE.Material, far: 600, shadow: true },
   };
   const buckets = new Map<string, { x: number; z: number; items: Partial<Record<keyof typeof kinds, Item[]>> }>();
@@ -210,11 +211,11 @@ export function sydneyStreet(
           const d = halfWidth + 1.6 + r() ** 1.2 * 55, [x, z] = at(d, side);
           const clump = Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) + Math.cos(z * 0.09 - x * 0.04);
           if (clump < -0.25) continue;
-          if (r() < 0.55) {
+          if (r() < 0.75) {
             const size = 0.7 + r() * r() * 2.1;
             if (free(x, z, size * 0.6)) shrub(x, z, size, r() < 0.45 ? 0 : 1 + Math.floor(r() * 3), r() < 0.18 ? (r() < 0.6 ? 2 : 4) : -1, r() * 6.28);
           }
-          for (let t = 0; t < 5; t++) {
+          for (let t = 0; t < 3; t++) {
             const [tx, tz] = [x + (r() - 0.5) * 3.4, z + (r() - 0.5) * 3.4];
             const y = groundAt(tx, tz);
             if (!Number.isFinite(y) || y < 1.5 || !free(tx, tz, 0.3)) continue;
@@ -229,9 +230,9 @@ export function sydneyStreet(
       const side = r() < 0.5 ? -1 : 1, d = halfWidth + 4 + r() ** 1.5 * 40, n = 2 + Math.floor(r() * 4);
       for (let t = 0; t < n; t++) {
         const [x, z] = at(d + (r() - 0.5) * 1.5, side, (t - n / 2) * 1.8), y = groundAt(x, z);
-        const size = 1.2 + r() * 1.5, thick = 0.35 + r() * 0.55;
+        const size = 1 + r() * 1.3, thick = 0.5 + r() * 0.7;
         if (!Number.isFinite(y) || y < 1.5 || !free(x, z, size)) continue;
-        put('rock', x, y - thick * 0.15, z, size, thick, -h + Math.PI / 2 + (r() - 0.5) * 0.4);
+        put('rock', x, y + thick * 0.1, z, size, thick, -h + Math.PI / 2 + (r() - 0.5) * 0.4);
       }
     }
     // shade trees close to the road, everywhere there is room: their crowns reach over the lane
@@ -299,19 +300,23 @@ export function sydneyStreet(
   for (const bk of buckets.values()) {
     for (const [name, items] of Object.entries(bk.items)) {
       const kind = kinds[name as keyof typeof kinds];
-      const mesh = new THREE.InstancedMesh(kind.geo, kind.mat, items.length);
-      items.forEach((it, n) => {
-        mesh.setMatrixAt(n, it.m);
-        if (it.c) mesh.setColorAt(n, it.c);
-      });
-      mesh.computeBoundingSphere();
-      mesh.castShadow = kind.shadow;
-      mesh.receiveShadow = true;
-      if (name === 'jacaranda' || name === 'canopy') mesh.customDepthMaterial = leafShadow;
+      const instanced = (geo: THREE.BufferGeometry, shadow: boolean) => {
+        const mesh = new THREE.InstancedMesh(geo, kind.mat, items.length);
+        items.forEach((it, n) => {
+          mesh.setMatrixAt(n, it.m);
+          if (it.c) mesh.setColorAt(n, it.c);
+        });
+        mesh.computeBoundingSphere();
+        mesh.castShadow = shadow;
+        mesh.receiveShadow = true;
+        if (name === 'jacaranda' || name === 'canopy') mesh.customDepthMaterial = leafShadow;
+        return mesh;
+      };
       // a LOD per kind and bucket: each kind leaves the scene at its own distance
       const lod = new THREE.LOD();
       lod.position.set(bk.x, 0, bk.z);
-      lod.addLevel(mesh, 0);
+      lod.addLevel(instanced(kind.geo, kind.shadow), 0);
+      if (kind.lo) lod.addLevel(instanced(kind.lo, false), 120);
       lod.addLevel(new THREE.Object3D(), kind.far);
       group.add(lod);
     }

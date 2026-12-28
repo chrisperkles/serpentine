@@ -195,7 +195,11 @@ interface Chunk {
   meshes: THREE.InstancedMesh[];
   /** Footpath ribbons of the chunk (city biomes). */
   paths?: THREE.Mesh;
+  /** The showpiece's ledges, with the terrain mesh they were set on. */
+  ledges?: LedgeSet;
 }
+
+interface LedgeSet { i0: number; i1: number; at: [number, number]; tile: object | null; meshes: THREE.InstancedMesh[] }
 
 export interface GroundCoverOptions {
   route: Route;
@@ -605,6 +609,18 @@ export class GroundCover extends THREE.Group {
       }
     }
     if (best >= 0) this.build(best);
+    else for (const chunk of this.chunks.values()) {
+      // a finer terrain mesh has arrived under the ledges, which would now sit inside the bank: set them again
+      const set = chunk.ledges;
+      if (!set || (this.o.drawn?.drawnTile(...set.at) ?? null) === set.tile) continue;
+      for (const m of set.meshes) {
+        this.remove(m);
+        m.dispose();
+        chunk.meshes.splice(chunk.meshes.indexOf(m), 1);
+      }
+      chunk.ledges = this.addLedges(set.i0, set.i1, chunk.meshes);
+      break;
+    }
     for (const [c, chunk] of this.chunks) {
       if (!keep.has(c)) {
         for (const m of chunk.meshes) {
@@ -619,6 +635,39 @@ export class GroundCover extends THREE.Group {
         this.chunks.delete(c);
       }
     }
+  }
+
+  private drawnAt(x: number, z: number): number {
+    const t = this.o.drawn?.drawnTile(x, z);
+    return t ? this.o.drawn!.drawnHeight(t, x, z) : NaN;
+  }
+
+  /** Bedded ledges in the steep banks beside the road, and what to watch to set them again. */
+  private addLedges(i0: number, i1: number, meshes: THREE.InstancedMesh[]): LedgeSet {
+    const { route, index, halfWidth, groundHeight, isWater } = this.o;
+    const added = this.ledges!.build(i0, i1, {
+      route, halfWidth,
+      // the drawn mesh is coarser than the ground data: a ledge set by the data can end up inside the bank
+      groundHeight: (x, z) => {
+        const y = this.drawnAt(x, z);
+        return Number.isFinite(y) ? y : groundHeight(x, z);
+      },
+      blocked: (x, z) => {
+        const n = index.nearest(x, z, halfWidth + 4);
+        // OSM's line of our own road lies a little off the ribbon and would bar the banks right beside it
+        const own = (k: number) => [0, 0.5, 1].every((t) => {
+          const q = this.roadSegs;
+          return index.nearest(q[k] + (q[k + 2] - q[k]) * t, q[k + 1] + (q[k + 3] - q[k + 1]) * t, halfWidth + 6).index >= 0;
+        });
+        return (n.index >= 0 && n.dist < halfWidth + 0.45) || this.onOtherRoad(x, z, own) || (this.pathHit ??= this.onPath())(x, z) || !!isWater?.(x, z) || this.o.coverAt?.(x, z) === 2;
+      },
+    });
+    for (const mesh of added) {
+      this.add(mesh);
+      meshes.push(mesh);
+    }
+    const mid = (i0 + i1) >> 1, at: [number, number] = [route.x[mid], route.z[mid]];
+    return { i0, i1, at, tile: this.o.drawn?.drawnTile(...at) ?? null, meshes: added };
   }
 
   private build(ci: number) {
@@ -910,31 +959,7 @@ export class GroundCover extends THREE.Group {
       meshes.push(mesh);
       this.add(mesh);
     };
-    // bedded ledges in the steep banks beside the road
-    if (this.ledges) {
-      for (const mesh of this.ledges.build(i0, i1, {
-        route, halfWidth,
-        // the drawn mesh is coarser than the ground data: a ledge set by the data can end up inside the bank
-        groundHeight: (x, z) => {
-          const t = this.o.drawn?.drawnTile(x, z);
-          // a tile still without its mesh answers NaN: the data then
-          const y = t ? this.o.drawn!.drawnHeight(t, x, z) : NaN;
-          return Number.isFinite(y) ? y : groundHeight(x, z);
-        },
-        blocked: (x, z) => {
-          const n = index.nearest(x, z, halfWidth + 4);
-          // OSM's line of our own road lies a little off the ribbon and would bar the banks right beside it
-          const own = (k: number) => [0, 0.5, 1].every((t) => {
-            const q = this.roadSegs;
-            return index.nearest(q[k] + (q[k + 2] - q[k]) * t, q[k + 1] + (q[k + 3] - q[k + 1]) * t, halfWidth + 6).index >= 0;
-          });
-          return (n.index >= 0 && n.dist < halfWidth + 0.45) || this.onOtherRoad(x, z, own) || (this.pathHit ??= this.onPath())(x, z) || !!isWater?.(x, z) || this.o.coverAt?.(x, z) === 2;
-        },
-      })) {
-        this.add(mesh);
-        meshes.push(mesh);
-      }
-    }
+    const ledges = this.ledges ? this.addLedges(i0, i1, meshes) : undefined;
     // Alpine tufts are wider than tall (tall cards read as spiky blades); carritx tussocks stand up
     if (slabs.length) add((this.slab ??= limestoneGeometry(5)), (this.slabMat ??= limestoneMaterial()), slabs, 0.72, true, false);
     add(this.tuft, this.grassMat, grass, this.biome.tussocks ? 1.25 : 0.82, false, true, true);
@@ -951,7 +976,7 @@ export class GroundCover extends THREE.Group {
         meshes.push(mesh);
       }
     }
-    this.chunks.set(ci, { index: ci, meshes, paths: this.buildPaths(ci) });
+    this.chunks.set(ci, { index: ci, meshes, paths: this.buildPaths(ci), ledges });
   }
 
   /** Footpath ribbons within reach of a chunk, draped on the terrain, cut where they would run over the carriageway. */

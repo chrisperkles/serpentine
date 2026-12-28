@@ -583,18 +583,18 @@ float tBump = 0.0;
     float flat_ = (1.0 - smoothstep(0.18, 0.3, slope)) * (1.0 - smoothstep(350.0, 800.0, camD));
     base = mix(base, floorC, flat_ * mix(0.6, 0.93, close));
     // the banks: beds of 30 to 60 cm, joints across them, shade under every lip, earth and scrub on the ledges
-    float bank = smoothstep(0.18, 0.3, slope) * (1.0 - smoothstep(250.0, 700.0, camD));
+    float bank = smoothstep(0.34, 0.5, slope) * (1.0 - smoothstep(250.0, 700.0, camD));
     if (bank > 0.001) {
       vec2 rq = vec2(q.x + q.z, q.y);
       float grain = texture2D(uRockTex, rq * 0.37).r * 2.0, grain2 = texture2D(uRockTex, rq * 0.09 + 0.3).r * 2.0;
       // every block a metre or two long sits a little higher or lower than its neighbour
-      float bedY = q.y * 2.1 + 0.6 * tNoise(q.xz * 0.11) + 0.7 * fract(sin(floor(rq.x * 0.6 + 0.4 * grain2) * 37.1) * 4375.5) + 0.35 * (grain - 1.0);
+      float bedY = q.y * 2.1 + 0.6 * tNoise(q.xz * 0.11) + 0.3 * fract(sin(floor(rq.x * 0.6 + 0.4 * grain2) * 37.1) * 4375.5) + 0.35 * (grain - 1.0);
       float f = fract(bedY);
       float tone = fract(sin(floor(bedY) * 91.7) * 4375.5);
       float thinW = 1.0 - smoothstep(0.05, 0.3, fwidth(bedY));
-      float lip = mix(0.82, smoothstep(0.0, 0.22, f) * (0.8 + 0.28 * f), thinW);
+      float lip = mix(0.86, smoothstep(0.0, 0.3, f) * (0.9 + 0.12 * f), thinW);
       float joint = smoothstep(0.04, 0.0, abs(tNoise(vec2((q.x + q.z) * 0.9, floor(bedY) * 3.7)) - 0.5)) * thinW;
-      vec3 rk = mix(vec3(0.27, 0.215, 0.14), vec3(0.5, 0.46, 0.36), tone * 0.6 + 0.4 * tNoise(q.xz * 0.4 + q.y * 0.6));
+      vec3 rk = mix(vec3(0.27, 0.215, 0.14), vec3(0.5, 0.46, 0.36), tone * 0.25 + 0.75 * tNoise(q.xz * 0.4 + q.y * 0.6));
       rk = mix(rk, vec3(0.19, 0.18, 0.16), smoothstep(0.55, 0.8, tNoise(vec2((q.x + q.z) * 0.33, q.y * 0.09))) * 0.6);
       rk *= (0.6 + 0.45 * lip) * (1.0 - 0.45 * joint) * clamp(grain * grain2, 0.45, 1.5);
       float soil = smoothstep(0.62, 0.75, tNoise(q.xz * 0.19 + q.y * 0.13 + 7.0)) * (1.0 - smoothstep(0.3, 0.5, slope));
