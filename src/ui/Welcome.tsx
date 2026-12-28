@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KITS } from '../sim/profiles.ts';
 import type { AppSettings } from '../sim/storage.ts';
+import { useTouch } from './hooks.ts';
 import { NumberField } from './home/shared.tsx';
 import { Avatar } from './RiderPicker.tsx';
 
@@ -10,6 +11,8 @@ const estimateFtp = (kg: number) => Math.round((kg * 2.5) / 5) * 5;
 /** First start: who's riding, what they weigh and what they can push, so speeds on the climbs and workout
  * targets fit from the first ride. The rest has sensible defaults under Settings. */
 export function Welcome({ settings, onDone }: { settings: AppSettings; onDone: (s: AppSettings) => void }) {
+  // on a phone the keyboard would cover half of the first thing a new rider sees
+  const touch = useTouch();
   const [name, setName] = useState('');
   const [weight, setWeight] = useState(75);
   // the FTP follows the weight until the rider types their own
@@ -37,7 +40,7 @@ export function Welcome({ settings, onDone }: { settings: AppSettings; onDone: (
         </div>
         <label className="text-field">
           <span>Name</span>
-          <input autoFocus placeholder="Your name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
+          <input autoFocus={!touch} placeholder="Your name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="fields">
           <NumberField label="Weight" unit="kg" value={weight} min={35} max={150} onChange={setWeight} />

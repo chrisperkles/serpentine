@@ -66,7 +66,36 @@
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
 
-  .drawer,
+  /* placed absolutely, so it does not see .home's padding: without this its top lies under the tab bar */
+  .tab-body {
+    top: calc(66px + env(safe-area-inset-top));
+    left: env(safe-area-inset-left);
+    right: env(safe-area-inset-right);
+  }
+
+  .start-bar {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .rr-queue {
+    width: 44px;
+  }
+
+  .route-row .r-stats > * {
+    white-space: nowrap;
+  }
+
+  /* there is nothing to drop a file with */
+  .routes-pane .hint {
+    display: none;
+  }
+
+  .drawer {
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-right: max(22px, env(safe-area-inset-right));
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+
   .modal {
     padding-top: env(safe-area-inset-top);
     padding-right: env(safe-area-inset-right);
@@ -83,8 +112,11 @@
   /* ---------- HUD ---------- */
 
   .hud {
+    /* what the notch, the home indicator and the folded iPhone Duo's camera strip (84 pt at the side) leave free */
+    --free-w: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+    --free-h: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     /* by the narrower side too, so an iPad held upright keeps the two top panels apart */
-    --u: clamp(0.62px, min(0.09vh, 0.082vw), 1.8px);
+    --u: clamp(0.4px, min(0.09vh, 0.00082 * var(--free-w)), 1.8px);
   }
 
   .hud-left {
@@ -115,6 +147,17 @@
 
   .overlay.end {
     z-index: 2;
+  }
+
+  /* the middle of what is free, not of the screen: the folded Duo's camera strip is on one side only */
+  .overlay,
+  .banner {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .coach {
+    left: calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
   }
 
   .touch-controls {
@@ -190,9 +233,14 @@
     color: var(--mist);
   }
 
-  /* the two that leave the ride as it is sit apart, at the end */
-  .touch-btn.quiet:nth-last-child(2) {
+  /* the two that leave the ride as it is sit apart, at the end, and wrap together */
+  .touch-pair.leave {
     margin-left: auto;
+    gap: 8px;
+  }
+
+  .touch-pair.leave .touch-btn {
+    font-size: 15px;
   }
 
   .hud-off .show-hud {
@@ -201,6 +249,171 @@
     bottom: max(12px, env(safe-area-inset-bottom));
     opacity: 0.7;
     font-size: 15px;
+  }
+}
+
+/*
+ * ---------- upright and narrow: every iPhone (375 to 440 pt) and the iPhone Duo, folded (466) and open (669) ----------
+ */
+@media (pointer: coarse) and (max-width: 700px) and (min-height: 501px) {
+  .topbar {
+    gap: 16px;
+    padding: 0 16px;
+  }
+
+  .topbar .wordmark {
+    font-size: 26px;
+  }
+
+  .tabs {
+    gap: 18px;
+  }
+
+  .rider-chip {
+    margin-left: auto;
+  }
+
+  /* the start bar and Settings say what is connected */
+  .dev-chips {
+    display: none;
+  }
+
+  .routes-pane {
+    max-height: 50dvh;
+    padding: 16px 16px 10px;
+  }
+
+  .routes-pane .pane-head,
+  .train-library .pane-head {
+    flex-wrap: wrap;
+  }
+
+  .routes-pane .segmented button {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+
+  .ride-pane {
+    padding: 20px 16px 0;
+  }
+
+  .train-plan,
+  .train-library {
+    padding: 20px 16px;
+  }
+
+  /* one column that scrolls as a whole; only the long workout list scrolls on its own, above its details */
+  .ride-tab,
+  .train-tab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .train-tab {
+    grid-template-rows: max-content max-content;
+  }
+
+  .train-plan {
+    max-height: none;
+  }
+
+  .library-body {
+    display: block;
+    overflow: visible;
+  }
+
+  .train-library .wl-groups {
+    flex: none;
+    max-height: 42dvh;
+    margin-bottom: 20px;
+  }
+
+  .settings-tab {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 20px 16px max(32px, env(safe-area-inset-bottom));
+  }
+
+  .history-inner {
+    padding: 20px 16px 48px;
+  }
+
+  /* what is connected on its own line, the two buttons under it */
+  .start-bar {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding-top: 14px;
+  }
+
+  .start-bar .ready {
+    flex-basis: 100%;
+  }
+
+  .start-bar .together {
+    padding: 0 16px;
+    font-size: 18px;
+  }
+
+  .start-bar .start {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .hud {
+    /* the two top panels are about 800 units wide together */
+    --u: clamp(0.4px, min(0.00115 * var(--free-w), 0.00073 * var(--free-h)), 0.8px);
+  }
+
+  /* the panels leave no gap at the top: what the coach says goes below them */
+  .coach {
+    top: calc(450 * var(--u) + env(safe-area-inset-top));
+    width: max-content;
+    max-width: 80vw;
+    font-size: max(15px, calc(28 * var(--u)));
+  }
+
+  /* two rows of three instead of one row of six that runs off the screen */
+  .hud-row {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: calc(16 * var(--u)) calc(24 * var(--u));
+  }
+
+  .hud-row .hud-stats {
+    display: contents;
+  }
+
+  .hud .s-unit {
+    white-space: nowrap;
+  }
+}
+
+/* no room for the name beside four tabs */
+@media (pointer: coarse) and (max-width: 500px) and (min-height: 501px) {
+  .topbar .wordmark {
+    display: none;
+  }
+
+  .rr-tag {
+    display: none;
+  }
+
+  .route-row .r-stats {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .route-row .r-stats b {
+    font-size: 16px;
+  }
+
+  /* the numbers under the road profile have the width to be larger than the panels' */
+  .hud-row .s-val {
+    font-size: 34px;
+  }
+
+  .hud-row .s-unit {
+    font-size: 13px;
   }
 }
 
@@ -260,6 +473,19 @@
     overflow: auto;
   }
 
+  /* the filters alone fill the height: the column scrolls, list and details together */
+  .library-body {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
+
+  .train-library .wl-groups {
+    flex: none;
+    max-height: 55dvh;
+    margin-bottom: 16px;
+  }
+
   .ride-pane {
     gap: 14px;
     padding: 12px 18px 0;
@@ -271,8 +497,26 @@
   }
 
   .routes-pane .segmented button {
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-left: 7px;
+    padding-right: 7px;
+    font-size: 13px;
+  }
+
+  .rr-tag {
+    display: none;
+  }
+
+  .rr-name {
+    font-size: 17px;
+  }
+
+  .route-row .r-stats {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .route-row .r-stats b {
+    font-size: 15px;
   }
 
   /* solid: the stats scroll underneath */
@@ -367,7 +611,9 @@
     height: 74px;
   }
 
+  /* three across: two rows of buttons push the ride's numbers up to where a third row would be */
   .hud-group.climb {
+    grid-template-columns: repeat(3, auto);
     gap: 4px 14px;
   }
 
@@ -423,6 +669,10 @@
     min-width: 90px;
   }
 
+  .touch-btn.camera {
+    min-width: 76px;
+  }
+
   .touch-label {
     min-width: 0;
     font-size: 11px;
@@ -431,6 +681,65 @@
   /* the row has no room for these on a phone */
   .touch-controls .steer {
     display: none;
+  }
+}
+
+/* phones and the Duo: an interval's numbers need the room of the map; the profile still shows where you are */
+@media (pointer: coarse) and (max-width: 700px), (pointer: coarse) and (max-height: 700px) {
+  .hud:has(.hud-workout) .minimap {
+    display: none;
+  }
+}
+
+/* the lowest phones (iPhone 17e, SE): two rows of buttons leave the power panel a little less height */
+@media (pointer: coarse) and (max-height: 395px) {
+  .hud .hud-power .value {
+    font-size: 58px;
+  }
+}
+
+/* the iPhone Duo, folded and on its side (678 x 466), and an SE: the numbers of a route go under its name, and the
+   start bar gives way */
+@media (pointer: coarse) and (max-height: 500px) and (max-width: 700px) {
+  .route-row {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'name'
+      'stats'
+      'profile';
+  }
+
+  .rr-region {
+    display: none;
+  }
+
+  /* below the two panels, which nearly meet */
+  .coach {
+    top: 120px;
+    width: max-content;
+    max-width: 50vw;
+    font-size: 15px;
+  }
+
+  .start-bar .ready {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .start-bar .link {
+    min-height: 0;
+  }
+
+  .start-bar .together {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+
+  .start-bar .start {
+    flex: 1 1 130px;
+    min-width: 0;
+    padding-left: 14px;
+    padding-right: 14px;
   }
 }
 

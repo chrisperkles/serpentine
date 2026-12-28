@@ -1,7 +1,7 @@
 # iPhone and iPad
 
-A first version. The web side is tested on Linux. **The app has never been compiled in Xcode or run on an iPad or
-iPhone, and it has never talked to a real trainer.** Treat every Bluetooth, file and screen-behaviour claim below as
+A first version. It compiles in Xcode 27.3 and rides in the simulators (28 December 2026). **It has never run on a real
+iPad or iPhone, and it has never talked to a real trainer.** Treat every Bluetooth and performance claim below as
 untested until the checklist at the end has been ridden.
 
 ## How it fits together
@@ -73,13 +73,19 @@ Tested on Linux:
   Pairing over FTMS, power arriving, ERG and gradient writes, drop and reconnect, Bluetooth off and on, saved devices
   found again, missing services, the Zwift Ride filter, ride copies and the share call.
 - Touch controls and layout in headless Chromium with emulated iPad and iPhone screens and a simulated rider.
-- `cap add ios` generated the project. Nothing in it was compiled.
+
+Tested in the iOS 27.2 simulators (iPhone 18 Pro, iPad Pro 13-inch, iPhone Duo folded), with the simulated rider:
+
+- Compiling, launching, a ride on Gaisberg, pause and continue, saving, the ride copies in Documents.
+- The ride pauses when the app goes to the background and waits for Continue.
+- The layout, free ride and workout. The Duo's inner screen and its sideways layouts only in Chromium at the same sizes.
+  Folded, the Duo keeps an 84 pt strip at the side for its camera and clock; use the safe-area insets, not the width.
 
 Not tested:
 
-- Compiling, signing, launching.
+- Signing, and running on a real device. The simulator has no Bluetooth.
 - The Capacitor plugins themselves, and how CoreBluetooth behaves with real trainers, straps and the Zwift Ride.
-- WebKit. Rendering, WebGL performance, memory, sound, the video previews, safe areas, the share sheet, the Files app,
+- On a device: WebGL performance, memory, heat, sound, the video previews, the share sheet, the Files app,
   importing `.gpx` and `.zwo`, the route builder, group rides.
 
 Known gaps:

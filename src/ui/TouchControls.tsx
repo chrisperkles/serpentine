@@ -5,6 +5,10 @@ import type { ReactNode } from 'react';
 import type { LiveState } from '../sim/session.ts';
 import type { RideActions } from './rideActions.ts';
 
+// U+FE0E asks for the plain glyph: iOS draws these two as blue emoji otherwise
+const STEER_LEFT = '◀\uFE0E';
+const STEER_RIGHT = '▶\uFE0E';
+
 export function TouchControls({
   actions,
   status,
@@ -47,10 +51,10 @@ export function TouchControls({
       {simulator && <Pair label="Sim watts" down={() => actions.nudgeWatts(-10)} up={() => actions.nudgeWatts(10)} />}
       <span className="touch-pair steer">
         <Button label="Steer left" onClick={() => actions.steer(-1)}>
-          ◀
+          {STEER_LEFT}
         </Button>
         <Button label="Steer right" onClick={() => actions.steer(1)}>
-          ▶
+          {STEER_RIGHT}
         </Button>
       </span>
       <Button className="camera" label="Change camera" onClick={() => actions.cycleCamera(1)}>
@@ -58,12 +62,14 @@ export function TouchControls({
         {camera}
       </Button>
       {group && <Button onClick={actions.rideOn}>Ride on</Button>}
-      <Button className="quiet" onClick={actions.toggleHud}>
-        Hide HUD
-      </Button>
-      <Button className="quiet" onClick={actions.toggleEnd}>
-        End ride
-      </Button>
+      <span className="touch-pair leave">
+        <Button className="quiet" onClick={actions.toggleHud}>
+          Hide HUD
+        </Button>
+        <Button className="quiet" onClick={actions.toggleEnd}>
+          End ride
+        </Button>
+      </span>
     </div>
   );
 }
