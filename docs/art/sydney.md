@@ -56,6 +56,12 @@ needle puffs as Norfolk pine tiers, and the evergreen tints. The four species sl
 No photo board. This brief is written from general knowledge of Sydney's eastern suburbs, not from photographs; a board
 is needed before any score counts as final. Nothing was scraped.
 
+## Showpiece (scenes/sydney.json)
+
+`film`, `sydneyHero` (Norfolk pine, Moreton Bay fig, spotted or scribbly gum, angophora, coast shrubs), `coastLawn`
+(couch blades and clover, sandstone slabs on the headland slopes of km 1.5 to 5.2), own atlas
+`foliage-sydney.png`, `filmMist` 0.25, `filmClouds` 0.82. `?showpiece=0` shows the look before.
+
 ## Open issues
 
 - Trees come from a canopy model that cannot tell species apart; species are guessed from distance to the sea, from OSM

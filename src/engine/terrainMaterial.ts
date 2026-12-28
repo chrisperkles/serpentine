@@ -60,6 +60,10 @@ export const terrainUniforms = {
   uVillage: { value: 0 },
   /** The showpiece (biome.heroGround): blades of grass carry the relief, so the ground's own grain is calmer. */
   uCalm: { value: 0 },
+  /** biome.garrigue: reddish earth, needle litter, rubble and bedded limestone banks. */
+  uGarrigue: { value: 0 },
+  /** biome.coastLawn: OSM roads are not painted onto banks. */
+  uCoast: { value: 0 },
   /** biome.cleanTurf: the showpiece ground up close is turf of one tone, without the photo's smears. */
   uTurf: { value: 0 },
   /** biome.villageStreets: forecourts of asphalt, gravel and paving where the surface mask's blue channel is set. */
@@ -125,6 +129,8 @@ export function setTerrainBiome(b: Biome) {
   terrainUniforms.uTill.value.w = 0;
   terrainUniforms.uVillage.value = b.buildings === 'danube' || b.buildings === 'seewinkel' ? 1 : 0;
   terrainUniforms.uCalm.value = b.heroGround ? 1 : 0;
+  terrainUniforms.uGarrigue.value = b.garrigue ? 1 : 0;
+  terrainUniforms.uCoast.value = b.coastLawn ? 1 : 0;
   terrainUniforms.uTurf.value = b.cleanTurf ? 1 : 0;
   terrainUniforms.uYards.value = b.villageStreets && !city ? 1 : 0;
   terrainUniforms.uBanks.value = b.banks && !city && b.karst === 0 ? 1 : 0;
@@ -216,6 +222,8 @@ uniform vec3 uSandTint;
 uniform float uSandOn;
 uniform float uRioSea;
 uniform float uGranite;
+uniform float uGarrigue;
+uniform float uCoast;
 uniform vec3 uMeadowTint;
 uniform float uCity;
 uniform float uCityKind;
@@ -559,6 +567,50 @@ float tBump = 0.0;
   float rubble = smoothstep(0.72, 0.8, tNoise(p * 2.3)) * 0.5 + smoothstep(0.78, 0.86, tNoise(p * 6.1 + 3.0)) * 0.5;
   vec3 dirt = mix(vec3(0.34, 0.29, 0.24), vec3(0.46, 0.44, 0.39), rubble * 0.6) * (0.82 + 0.3 * tNoise(p * 0.9));
   base = mix(base, dirt, uKarst * verge * (1.0 - steep * 0.6) * 0.85);
+  // Mallorca's forest floor and banks (biome.garrigue): the orthophoto gives one pale sand, the real ground is
+  // reddish earth, rust needle litter under the pines, pale rubble, dry grass; cuts are limestone in beds
+  if (uGarrigue > 0.5 && q.y > 1.5) {
+    float close = 1.0 - smoothstep(60.0, 260.0, camD);
+    float fine = 1.0 - smoothstep(25.0, 90.0, camD);
+    float n1 = tNoise(p * 0.21), n2 = tNoise(p * 0.83 + 3.0), n3 = tNoise(p * 3.3 + 9.0);
+    float gv = texture2D(uGravelTex, p * 0.9).r * 2.0;
+    vec3 earth = mix(vec3(0.17, 0.082, 0.04), vec3(0.27, 0.155, 0.078), n1) * (0.82 + 0.36 * n2) * mix(1.0, gv, 0.6 * fine);
+    vec3 needle = mix(vec3(0.15, 0.062, 0.022), vec3(0.3, 0.14, 0.045), n3 * fine + 0.5 * (1.0 - fine)) * (0.8 + 0.4 * n2);
+    float under = smoothstep(0.32, 0.62, canopy + (n2 - 0.5) * 0.5);
+    vec3 floorC = mix(earth, needle, under * 0.85);
+    float straw = smoothstep(0.56, 0.72, tNoise(p * 0.13 + 21.0) * 0.7 + n2 * 0.3) * (1.0 - under);
+    floorC = mix(floorC, vec3(0.3, 0.235, 0.1) * (0.75 + 0.5 * n3), straw * 0.75);
+    // half-buried limestone: plates with a dark rim
+    float plate = tNoise(p * 0.9 + 31.0) * 0.6 + tNoise(p * 2.7) * 0.3 + n3 * 0.1;
+    float level = 1.0 - smoothstep(0.05, 0.11, slope);
+    float stone = smoothstep(0.69, 0.71, plate) * level;
+    floorC *= 1.0 - 0.45 * smoothstep(0.65, 0.69, plate) * (1.0 - stone) * level * close;
+    floorC = mix(floorC, vec3(0.4, 0.36, 0.27) * (0.6 + 0.5 * n3) * mix(1.0, gv, 0.8), stone);
+    float pebble = smoothstep(0.74, 0.8, tNoise(p * 7.0)) * fine;
+    floorC = mix(floorC, vec3(0.45, 0.42, 0.34), pebble * 0.7);
+    float flat_ = (1.0 - smoothstep(0.18, 0.3, slope)) * (1.0 - smoothstep(350.0, 800.0, camD));
+    base = mix(base, floorC, flat_ * mix(0.6, 0.93, close));
+    // the banks: beds of 30 to 60 cm, joints across them, shade under every lip, earth and scrub on the ledges
+    float bank = smoothstep(0.18, 0.3, slope) * (1.0 - smoothstep(250.0, 700.0, camD));
+    if (bank > 0.001) {
+      vec2 rq = vec2(q.x + q.z, q.y);
+      float grain = texture2D(uRockTex, rq * 0.37).r * 2.0, grain2 = texture2D(uRockTex, rq * 0.09 + 0.3).r * 2.0;
+      // every block a metre or two long sits a little higher or lower than its neighbour
+      float bedY = q.y * 2.1 + 0.6 * tNoise(q.xz * 0.11) + 0.7 * fract(sin(floor(rq.x * 0.6 + 0.4 * grain2) * 37.1) * 4375.5) + 0.35 * (grain - 1.0);
+      float f = fract(bedY);
+      float tone = fract(sin(floor(bedY) * 91.7) * 4375.5);
+      float thinW = 1.0 - smoothstep(0.05, 0.3, fwidth(bedY));
+      float lip = mix(0.82, smoothstep(0.0, 0.22, f) * (0.8 + 0.28 * f), thinW);
+      float joint = smoothstep(0.04, 0.0, abs(tNoise(vec2((q.x + q.z) * 0.9, floor(bedY) * 3.7)) - 0.5)) * thinW;
+      vec3 rk = mix(vec3(0.27, 0.215, 0.14), vec3(0.5, 0.46, 0.36), tone * 0.6 + 0.4 * tNoise(q.xz * 0.4 + q.y * 0.6));
+      rk = mix(rk, vec3(0.19, 0.18, 0.16), smoothstep(0.55, 0.8, tNoise(vec2((q.x + q.z) * 0.33, q.y * 0.09))) * 0.6);
+      rk *= (0.6 + 0.45 * lip) * (1.0 - 0.45 * joint) * clamp(grain * grain2, 0.45, 1.5);
+      float soil = smoothstep(0.62, 0.75, tNoise(q.xz * 0.19 + q.y * 0.13 + 7.0)) * (1.0 - smoothstep(0.3, 0.5, slope));
+      base = mix(base, mix(rk, floorC * 0.9, soil), bank);
+      tDetail = mix(tDetail, 1.0, bank);
+      tBump = mix(tBump, (lip - 0.6) * 1.6 * (1.0 - smoothstep(60.0, 200.0, camD)), bank);
+    }
+  }
   // scree is pale grey stone, never snow-white or smooth: cap its value, mottle it with stones and
   // the odd plant (Mont Ventoux's top)
   {
@@ -614,6 +666,8 @@ float tBump = 0.0;
     float wlaw = vienna ? max(smoothstep(0.5 - fwg, 0.5 + fwg, land.g), greenPh * 0.8 * (1.0 - smoothstep(0.1, 0.3, land.b))) : (suburbK ? 1.0 : 1.0 - greyish * (1.0 - greenPh * 0.5));
     // the photo's road wider than our ribbon: grass beside the kerb in parks and suburbs
     if (!vienna) wlaw = max(wlaw, verge * (1.0 - steep));
+    // an OSM road beside ours lands on our cut bank: no real road lies on a slope like that
+    roadM *= 1.0 - uCoast * smoothstep(0.012, 0.035, slope);
     wlaw *= 1.0 - roadM;
     // sandstone (Sydney): OSM outcrops and cliffs, and slopes steeper than ~40 degrees
     float fwsg = fwidth(sfc.g) * 0.7 + 0.02;

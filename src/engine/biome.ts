@@ -99,10 +99,22 @@ export interface Biome {
   paved?: [number, number][];
   /** Share of the sunbeams' mist strength (open sea and bright stone wash out at 1). */
   filmMist?: number;
+  /** Share of the volumetric clouds' cover (CloudDome.ts): few fair-weather clouds over southern coasts. */
+  filmClouds?: number;
   /** Strength of the film look's sunbeam mist (default 1): open city streets and rivers whited out towards the sun. */
   beams?: number;
   /** Trees built twig by twig near the camera (heroTrees.ts): spruce and beech, or with parkTrees elm, plane and oak. */
   heroTrees?: boolean;
+  /** Aleppo pines built pad by pad with single needles, umbrella crowns on crooked trunks (heroPine.ts). */
+  heroPines?: boolean;
+  /** Mallorca's forest floor and bedded limestone banks (southGround.ts, terrainMaterial uGarrigue). */
+  garrigue?: boolean;
+  /** Sydney's couch lawn with clover, sandstone ledges, leafy coast shrubs (southGround.ts). */
+  coastLawn?: boolean;
+  /** Norfolk pines, gums and figs built twig by twig near the camera (sydneyHero.ts). */
+  sydneyHero?: boolean;
+  /** A route's own light per time of day, over rideLight (atmosphere.ts). */
+  lightTweaks?: Record<string, Record<string, number | number[]>>;
   /** Blades of grass up to the asphalt, fallen leaves, limestone in the banks (heroGround.ts). */
   heroGround?: boolean;
   /** Day of the year the foliage shows, instead of today's. */

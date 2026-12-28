@@ -9,6 +9,7 @@ import { patchMaterial } from './atmosphere.ts';
 import { broadleafGeometry, preserveCoverage, REGIONS, treeAtlas } from './treeModels.ts';
 import { loadModel } from './Landmarks.ts';
 import { ALPINE, type Biome } from './biome.ts';
+import { leafShrubGeometry, Ledges, SouthGround, type SouthKind } from './southGround.ts';
 import { HeroGround, limestoneGeometry, limestoneMaterial, type HeroGroundOptions } from './heroGround.ts';
 import { Outcrops } from './outcrops.ts';
 import { Plantings, type Fields } from './Plantings.ts';
@@ -128,6 +129,10 @@ function tuftGeometry(reg: { u0: number; v0: number; u1: number; v1: number }): 
   g.setIndex(idx);
   return g;
 }
+
+const SHRUB_GREY = new THREE.Color(1.7, 1.55, 2.0);
+const SHRUB_FRESH = new THREE.Color(1.6, 1.55, 0.9);
+const SHRUB_DEEP = new THREE.Color(1.15, 1.2, 1.1);
 
 /** Low rounded shrub (rosemary, mastic): crossed half-dome cards plus a tilted ring. */
 function cushionGeometry(): THREE.BufferGeometry {
@@ -279,6 +284,11 @@ export class GroundCover extends THREE.Group {
   private pathLines: { pts: Float32Array; half: number }[] = [];
   private pathGrid = new Map<number, number[]>();
   private hero: HeroGround | null = null;
+  /** biome.garrigue or coastLawn */
+  private south: SouthKind | null = null;
+  private southGround: SouthGround | null = null;
+  private ledges: Ledges | null = null;
+  private pathHit: ((x: number, z: number) => boolean) | null = null;
   private slab: THREE.BufferGeometry | null = null;
   private outcrops: Outcrops | null = null;
   private slabMat: THREE.Material | null = null;
@@ -289,6 +299,8 @@ export class GroundCover extends THREE.Group {
     if (o.fields) this.plantings = new Plantings(o.fields, o.route, o.index, CHUNK, o.halfWidth);
     this.biome = o.biome ?? ALPINE;
     const B0 = this.biome;
+    this.south = B0.garrigue ? 'garrigue' : B0.coastLawn ? 'lawn' : null;
+    if (this.south) this.ledges = new Ledges(this.south);
     this.bankLife = !!B0.banks && !B0.lawn && !B0.streets && !B0.suburb && !B0.karst;
     // weathered grey-brown field stones for the banks (the scanned boulders are faceted and pale)
     this.stoneMat = patchMaterial(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.3, 0.29, 0.255), roughness: 1 }), { key: 'bankstone' });
@@ -314,7 +326,7 @@ export class GroundCover extends THREE.Group {
     this.flowerMat = this.grassMat;
     if (this.biome.shrubs > 0 || this.bankLife) {
       // mastic / lentisk / young holm oak: a round leafy bush (tree model, leaf clusters to the ground)
-      this.shrub = broadleafGeometry(11, 0.0, 1.35);
+      this.shrub = this.south ? leafShrubGeometry() : broadleafGeometry(11, 0.0, 1.35);
       const sm = preserveCoverage(
         patchMaterial(new THREE.MeshLambertMaterial({ map: treeAtlas(this.biome.atlas), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), {
           key: 'shrub',
@@ -473,7 +485,7 @@ export class GroundCover extends THREE.Group {
     };
   }
 
-  private addHero() {
+  private heroOptions(): HeroGroundOptions {
     const o = this.o;
     const feet = new Map<number, number[]>();
     for (const p of this.footLines) {
@@ -520,7 +532,7 @@ export class GroundCover extends THREE.Group {
       const at = (px: number, pz: number) => d.drawnHeight(d.drawnTile(px, pz) ?? t, px, pz);
       return Math.hypot(at(x + 0.5, z) - at(x - 0.5, z), at(x, z + 0.5) - at(x, z - 0.5)) < 0.33;
     };
-    this.hero = new HeroGround({
+    return {
       drawn: o.drawn!,
       roadEdge: (x, z) => {
         const n = o.index.nearest(x, z, o.halfWidth + 20);
@@ -557,8 +569,14 @@ export class GroundCover extends THREE.Group {
       soft: !!this.biome.softGrass,
       builtLawn: !!this.biome.villageStreets,
       grass: this.biome.heroGrass,
-    }, Math.min(1, o.density ?? 1) * (this.biome.heroGrass?.density ?? 1));
-    this.add(this.hero);
+    };
+  }
+
+  private addSouth() {
+    const o = this.heroOptions();
+    const blocked = o.blocked, onPath = (this.pathHit ??= this.onPath());
+    this.southGround = new SouthGround(this.south!, { ...o, blocked: (x, z) => blocked(x, z) || onPath(x, z) }, Math.min(1, this.o.density ?? 1));
+    this.add(this.southGround);
   }
 
   private onOtherRoad(x: number, z: number, skip?: (seg: number) => boolean): boolean {
@@ -575,8 +593,15 @@ export class GroundCover extends THREE.Group {
 
   update(s: number, cam?: THREE.Vector3) {
     if (this.biome.heroGround && cam && this.o.drawn) {
-      if (!this.hero) this.addHero();
-      this.hero!.update(cam);
+      if (!this.hero) {
+        this.hero = new HeroGround(this.heroOptions(), Math.min(1, this.o.density ?? 1) * (this.biome.heroGrass?.density ?? 1));
+        this.add(this.hero);
+      }
+      this.hero.update(cam);
+    }
+    if (this.south && cam && this.o.drawn) {
+      if (!this.southGround) this.addSouth();
+      this.southGround!.update(cam);
     }
     const { route } = this.o;
     const count = Math.floor(route.length / CHUNK) + 1;
@@ -790,7 +815,7 @@ export class GroundCover extends THREE.Group {
             }
             // under pines the understory is open: fewer shrubs, more palms
             if (pick < B.palms + B.shrubs * (canopy > 0.4 ? 0.35 : 1) && d > halfWidth + 1.2) {
-              cushions.push(x, y - 0.2, z, 1.1 + r() * 1.5, r() * 6.28, 1);
+              cushions.push(x, y - 0.2, z, this.south ? 0.6 + r() * r() * 1.6 : 1.1 + r() * 1.5, r() * 6.28, 1);
               continue;
             }
             // carritx grows in clumps with bare ground between; under pines the floor is open
@@ -902,7 +927,13 @@ export class GroundCover extends THREE.Group {
         mesh.setMatrixAt(k, m);
         if (tint && alpine === 1 && this.biome.shrubTint) {
           // shrub cushions (flag 1): their own green
-          mesh.setColorAt(k, col.copy(this.biome.shrubTint).multiplyScalar(0.8 + 0.3 * ((rot * 7.3) % 1)));
+          col.copy(this.biome.shrubTint).multiplyScalar(0.8 + 0.3 * ((rot * 7.3) % 1));
+          // no hedge of one green: grey rosemary and westringia among fresh lentisk and banksia
+          if (this.south) {
+            const kind = (rot * 3.77) % 1;
+            col.multiply(kind < 0.34 ? SHRUB_GREY : kind < 0.62 ? SHRUB_FRESH : SHRUB_DEEP);
+          }
+          mesh.setColorAt(k, col);
         } else if (tint) {
           const v = (Math.sin(x * 0.21 + z * 0.13) + Math.sin(z * 0.17 - x * 0.05)) * 0.25 + 0.5;
           col.copy(lush).lerp(dry, v * 0.6).lerp(pale, alpine * 0.7).multiplyScalar((0.82 + 0.18 * ((rot * 13.7) % 1)) * (flag < 0 ? 0.74 : 1));
@@ -917,6 +948,31 @@ export class GroundCover extends THREE.Group {
       meshes.push(mesh);
       this.add(mesh);
     };
+    // bedded ledges in the steep banks beside the road
+    if (this.ledges) {
+      for (const mesh of this.ledges.build(i0, i1, {
+        route, halfWidth,
+        // the drawn mesh is coarser than the ground data: a ledge set by the data can end up inside the bank
+        groundHeight: (x, z) => {
+          const t = this.o.drawn?.drawnTile(x, z);
+          // a tile still without its mesh answers NaN: the data then
+          const y = t ? this.o.drawn!.drawnHeight(t, x, z) : NaN;
+          return Number.isFinite(y) ? y : groundHeight(x, z);
+        },
+        blocked: (x, z) => {
+          const n = index.nearest(x, z, halfWidth + 4);
+          // OSM's line of our own road lies a little off the ribbon and would bar the banks right beside it
+          const own = (k: number) => [0, 0.5, 1].every((t) => {
+            const q = this.roadSegs;
+            return index.nearest(q[k] + (q[k + 2] - q[k]) * t, q[k + 1] + (q[k + 3] - q[k + 1]) * t, halfWidth + 6).index >= 0;
+          });
+          return (n.index >= 0 && n.dist < halfWidth + 0.45) || this.onOtherRoad(x, z, own) || (this.pathHit ??= this.onPath())(x, z) || !!isWater?.(x, z) || this.o.coverAt?.(x, z) === 2;
+        },
+      })) {
+        this.add(mesh);
+        meshes.push(mesh);
+      }
+    }
     // Alpine tufts are wider than tall (tall cards read as spiky blades); carritx tussocks stand up
     if (slabs.length) add((this.slab ??= limestoneGeometry(5)), (this.slabMat ??= limestoneMaterial()), slabs, 0.72, true, false);
     add(this.tuft, this.grassMat, grass, this.biome.tussocks ? 1.25 : 0.82, false, true, true);
@@ -1068,6 +1124,8 @@ export class GroundCover extends THREE.Group {
     this.tuft.dispose();
     this.flowerTuft.dispose();
     this.cushion.dispose();
+    this.southGround?.dispose();
+    this.ledges?.dispose();
     this.shrub?.dispose();
     this.shrubMat?.dispose();
     this.rock.dispose();

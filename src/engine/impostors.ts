@@ -13,7 +13,7 @@ const Y1 = 1.05;
 const TOP_Y = 0.62;
 
 /** Crossed cards + top card for impostor cell k of n. */
-export function impostorGeometry(k: number, n: number): THREE.BufferGeometry {
+export function impostorGeometry(k: number, n: number, topY = TOP_Y): THREE.BufferGeometry {
   const u0 = k / n, u1 = (k + 1) / n;
   const pos: number[] = [];
   const uv: number[] = [];
@@ -32,7 +32,7 @@ export function impostorGeometry(k: number, n: number): THREE.BufferGeometry {
   const side = [[u0, 0], [u1, 0], [u1, 0.5], [u0, 0.5]];
   quad([[-HALF_W, Y0, 0], [HALF_W, Y0, 0], [HALF_W, Y1, 0], [-HALF_W, Y1, 0]], side);
   quad([[0, Y0, HALF_W], [0, Y0, -HALF_W], [0, Y1, -HALF_W], [0, Y1, HALF_W]], side);
-  quad([[-HALF_W, TOP_Y, HALF_W], [HALF_W, TOP_Y, HALF_W], [HALF_W, TOP_Y, -HALF_W], [-HALF_W, TOP_Y, -HALF_W]], [[u0, 0.5], [u1, 0.5], [u1, 1], [u0, 1]]);
+  quad([[-HALF_W, topY, HALF_W], [HALF_W, topY, HALF_W], [HALF_W, topY, -HALF_W], [-HALF_W, topY, -HALF_W]], [[u0, 0.5], [u1, 0.5], [u1, 1], [u0, 1]]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));

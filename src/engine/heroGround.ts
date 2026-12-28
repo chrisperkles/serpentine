@@ -167,7 +167,7 @@ export function limestoneMaterial(weathered = false): THREE.Material {
 }
 
 /** Lit with the ground's normal (from the instance's sheared axes) on both faces, so a slope of grass shades as a slope. */
-function groundLit(mat: THREE.MeshLambertMaterial, blades: boolean) {
+export function groundLit(mat: THREE.MeshLambertMaterial, blades: boolean) {
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying float vUp;\n${blades ? 'attribute vec2 side;' : ''}`)

@@ -2,6 +2,7 @@
 // public/models: benches, bus stops, guideposts, wayside crosses, info boards, the summit cross,
 // power poles with sagging wires, fences and walls, and firewood stacks beside farmhouses.
 
+import { sydneyStreet } from './sydneyStreet.ts';
 import { banffProps } from './banffProps.ts';
 import * as THREE from 'three';
 import { banffStreet } from './banffStreet.ts';
@@ -115,6 +116,7 @@ export class Props extends WorldGroup {
     if (biome?.viennaLamps) this.add(viennaLamps(route, index, osm, groundAt, halfWidth));
     if (biome?.id === 'london') this.add(londonFurniture(route, index, osm, groundAt, halfWidth), londonForecourts(route, index, osm, groundAt, halfWidth));
     if (biome?.id === 'sydney') this.add(sydneyLandmarks(route, index, osm, groundAt));
+    if (biome?.sydneyHero) this.add(sydneyStreet(route, index, osm, groundAt, halfWidth, biome.atlas, coverAt ?? (() => 0)));
     if (biome?.id === 'rio') {
       const rio = new RioProps();
       await rio.build(route, index, osm, groundAt, halfWidth);
