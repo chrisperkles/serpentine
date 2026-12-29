@@ -3303,7 +3303,7 @@ button.plan-cal-day:hover {
   align-items: center;
   gap: 24px;
   padding: 18px 0 24px;
-  background: linear-gradient(to top, var(--ink) 72%, rgba(13, 27, 36, 0));
+  background: linear-gradient(to top, var(--ink) calc(100% - 18px), rgba(13, 27, 36, 0));
 }
 
 .start-bar .ready {
@@ -4500,5 +4500,84 @@ a.btn {
 @media (max-width: 560px) {
   .welcome-ways {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- first guide, what's new ---------- */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+
+.tour-hole {
+  position: absolute;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 2px var(--signal),
+    0 0 0 200vmax rgba(5, 12, 16, 0.74);
+  transition:
+    left 0.25s,
+    top 0.25s,
+    width 0.25s,
+    height 0.25s;
+}
+
+.tour-shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 12, 16, 0.74);
+}
+
+.tour-card {
+  position: absolute;
+  width: min(360px, calc(100vw - 24px));
+  padding: 18px 20px;
+  border-radius: 10px;
+  background: var(--ink-2);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.tour-card p {
+  margin: 0;
+}
+
+.tour-card h2 {
+  margin: 2px 0 6px;
+}
+
+.tour-card .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.tour-gap {
+  flex: 1;
+}
+
+.news-list {
+  max-height: 52vh;
+  overflow: auto;
+}
+
+.news-list ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.news-list li {
+  margin: 8px 0;
+}
+
+.news-list h3 {
+  margin: 18px 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-hole {
+    transition: none;
   }
 }

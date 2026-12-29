@@ -140,15 +140,18 @@ const STYLE = `
   .tag { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #ffb15c; }
   .hint { margin: 0; font-size: 13px; line-height: 1.4; color: rgba(244, 239, 230, 0.5); }
   .actions { display: flex; justify-content: flex-end; }
-  .button { all: unset; cursor: pointer; padding: 9px 16px; border-radius: 10px; font-size: 14px; font-weight: 600;
+  .button { all: unset; cursor: pointer; padding: 9px 16px; border-radius: 10px; font-size: 14px; white-space: nowrap; font-weight: 600;
     color: #f4efe6; background: rgba(255, 255, 255, 0.08); }
   .button:hover, .button:focus-visible { background: rgba(255, 255, 255, 0.14); }
   .button.primary { background: #e8442e; }
   .button.primary:hover, .button.primary:focus-visible { background: #f05a40; }
+  .notes { margin: 0; padding: 0 0 0 18px; overflow-y: auto; font-size: 14px; line-height: 1.45; color: rgba(244, 239, 230, 0.75); }
+  .notes li { margin: 0 0 6px; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483646;
     display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 14px;
     color: #f4efe6; font-size: 15px; background: rgba(16, 21, 30, 0.94); border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+  .toast .notes { margin-top: 8px; max-width: 420px; max-height: 30vh; }
   .toast small { color: rgba(244, 239, 230, 0.6); font-size: 13px; }
   .lead { margin: 0; font-size: 15px; line-height: 1.45; color: rgba(244, 239, 230, 0.75); }
   .progress { height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
@@ -173,6 +176,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
+}
+
+/** What the new version brings. */
+function noteList(notes: string[]): HTMLElement[] {
+  if (!notes.length) return [];
+  const list = el('ul', 'notes');
+  list.append(...notes.map((n) => el('li', '', n)));
+  return [list];
 }
 
 let chooser: { scrim: HTMLElement; list: HTMLElement; status: HTMLElement } | null = null;
@@ -237,7 +248,7 @@ ipcRenderer.on('bt:close', closeChooser);
 
 // A new version found at start installs before the first ride; the main process restarts the app when it's in.
 let installer: { scrim: HTMLElement; bar: HTMLElement; status: HTMLElement } | null = null;
-ipcRenderer.on('update:installing', (_e, state: { version: string; percent: number } | null) => {
+ipcRenderer.on('update:installing', (_e, state: { version: string; percent: number; notes: string[] } | null) => {
   if (!state) {
     installer?.scrim.remove();
     installer = null;
@@ -258,7 +269,7 @@ ipcRenderer.on('update:installing', (_e, state: { version: string; percent: numb
       const skip = el('button', 'button', 'Skip, update later');
       skip.addEventListener('click', () => ipcRenderer.send('update:skip'));
       actions.append(skip);
-      panel.append(el('h2', '', 'Updating Serpentine'), lead, progress, status, actions);
+      panel.append(el('h2', '', 'Updating Serpentine'), lead, ...noteList(state.notes), progress, status, actions);
       scrim.append(panel);
       overlayRoot().append(scrim);
       installer = { scrim, bar, status };
@@ -271,14 +282,14 @@ ipcRenderer.on('update:installing', (_e, state: { version: string; percent: numb
 });
 
 let toast: HTMLElement | null = null;
-ipcRenderer.on('update:ready', (_e, version: string) => {
+ipcRenderer.on('update:ready', (_e, { version, notes }: { version: string; notes: string[] }) => {
   const show = () => {
     // not over the ride's HUD: the notice waits until the ride is over
     if (document.querySelector('.hud')) return void setTimeout(show, 5000);
     toast?.remove();
     toast = el('div', 'toast');
     const text = el('div', '');
-    text.append(document.createTextNode(`Serpentine ${version} is ready. `), el('small', '', 'It installs when you quit.'));
+    text.append(document.createTextNode(`Serpentine ${version} is ready. `), el('small', '', 'It installs when you quit.'), ...noteList(notes));
     const restart = el('button', 'button primary', 'Restart now');
     restart.addEventListener('click', () => ipcRenderer.send('update:install'));
     const later = el('button', 'button', 'Later');

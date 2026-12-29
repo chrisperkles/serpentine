@@ -9,13 +9,18 @@ import { StravaCard } from './StravaCard.tsx';
 import { sync } from '../../sync/service.ts';
 import { syncIsOn } from '../../sync/signal.ts';
 import { host } from '../../native/host.ts';
+import { version } from '../../../package.json';
 
 export function SettingsTab({
   settings,
   set,
+  onGuide,
+  onNews,
 }: {
   settings: AppSettings;
   set: <K extends keyof AppSettings>(k: K, v: AppSettings[K]) => void;
+  onGuide: () => void;
+  onNews: () => void;
 }) {
   const [tiles, setTiles] = useState<number | null>(null);
   useEffect(() => {
@@ -151,6 +156,31 @@ export function SettingsTab({
             </div>
           </>
         )}
+      </section>
+
+      <section>
+        <h2>Serpentine {version}</h2>
+        <div className="row">
+          <button className="btn ghost small" onClick={onGuide}>
+            Show the guide
+          </button>
+          <button className="btn ghost small" onClick={onNews}>
+            What's new
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Map data</h2>
+        <p className="muted small">
+          Roads, forests and buildings:{' '}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            © OpenStreetMap contributors
+          </a>{' '}
+          (ODbL). Aerial photos: basemap.at and Instituto Geográfico Nacional (CC BY 4.0); © Esri, Maxar, Earthstar Geographics. Heights: Terrain
+          Tiles on AWS, Bundesamt für Eich- und Vermessungswesen and Instituto Geográfico Nacional (CC BY 4.0), Copernicus. Trees: Meta and World
+          Resources Institute (CC BY 4.0), Copernicus.
+        </p>
       </section>
     </div>
   );

@@ -168,6 +168,26 @@
     text-shadow: none;
   }
 
+  /* where the buttons were: says once how to get them back, then leaves the road alone */
+  .touch-hint {
+    height: 0;
+    margin: 0;
+    text-align: center;
+    font-size: 13px;
+    line-height: 0;
+    color: var(--mist);
+    animation: touch-hint 4s ease-in forwards;
+  }
+
+  @keyframes touch-hint {
+    70% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
   .touch-btn {
     pointer-events: auto;
     min-width: 48px;

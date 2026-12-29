@@ -9,9 +9,13 @@ and installs when the app quits. The repository and its releases have to stay pu
 
 ```sh
 npm version 1.1.0 --no-git-tag-version
+# write "## 1.1.0" in CHANGELOG.md, and set MARKETING_VERSION in ios/App/App.xcodeproj to the same version
 git commit -am "Release 1.1.0"
-NOTES='What changed, in a line or two.' ./scripts/release-app.sh --publish
+./scripts/release-app.sh --publish
 ```
+
+The section in `CHANGELOG.md` becomes the release text. The Mac app shows it while it installs the update, and every app
+shows it once on the first start of the new version. Without a section the tests and the script stop.
 
 `release-app.sh` refuses a dirty tree or a version that is already released, and stops if `npm run check`
 (typecheck and tests, as on CI) fails. It builds the web app and the

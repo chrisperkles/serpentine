@@ -6,7 +6,7 @@
 #   ./scripts/release-app.sh             build and notarize into dist-app/
 #   ./scripts/release-app.sh --publish   then push and create the GitHub release
 #
-# NOTES='What changed, in a line or two.' becomes the release text.
+# The release text is the version's section in CHANGELOG.md; the update window shows it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -29,6 +29,8 @@ if gh release view "v${VERSION}" >/dev/null 2>&1; then
     echo "ERROR: v${VERSION} is already released — bump the version (npm version <x.y.z> --no-git-tag-version)." >&2
     exit 1
 fi
+# no section for this version: stop here, not after the notarization
+NOTES=$(node scripts/release-notes.ts "$VERSION")
 IDENTITY=$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')
 if [ -z "$IDENTITY" ]; then
     echo "ERROR: no Developer ID Application certificate in the keychain (Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates)." >&2
@@ -87,5 +89,5 @@ fi
 
 git push origin HEAD:main
 gh release create "v${VERSION}" "$DMG" "$ZIP" dist-app/*.blockmap dist-app/latest-mac.yml \
-    --target "$(git rev-parse HEAD)" --title "Serpentine ${VERSION}" --notes "${NOTES:-Serpentine ${VERSION}}"
+    --target "$(git rev-parse HEAD)" --title "Serpentine ${VERSION}" --notes "$NOTES"
 echo "Published ${VERSION}. Installed copies pick it up within a few hours, or at Serpentine ▸ Check for Updates…"

@@ -1,13 +1,45 @@
 // The ride's buttons for a rider with no keyboard: a row under the HUD, in the place of the key hints.
-// Only what can do something right now is shown.
+// Only what can do something right now is shown, and while riding the row leaves after a few seconds. A tap brings it back.
 
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { LiveState } from '../sim/session.ts';
 import type { RideActions } from './rideActions.ts';
 
 // U+FE0E asks for the plain glyph: iOS draws these two as blue emoji otherwise
 const STEER_LEFT = '◀\uFE0E';
 const STEER_RIGHT = '▶\uFE0E';
+
+/** Seconds without a touch until the buttons leave the picture. */
+const STAY = 5;
+
+function useShown(riding: boolean): boolean {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    setShown(true);
+    if (!riding) return;
+    let timer = 0, soon = 0;
+    const stay = () => {
+      setShown(true);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setShown(false), STAY * 1000);
+    };
+    // iOS sends the click after the finger is up: the buttons come later, so that the same tap can't press one
+    const touched = () => {
+      clearTimeout(soon);
+      soon = window.setTimeout(stay, 80);
+    };
+    stay();
+    window.addEventListener('pointerup', touched);
+    window.addEventListener('focusin', stay);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(soon);
+      window.removeEventListener('pointerup', touched);
+      window.removeEventListener('focusin', stay);
+    };
+  }, [riding]);
+  return shown;
+}
 
 export function TouchControls({
   actions,
@@ -37,6 +69,8 @@ export function TouchControls({
   simulator: boolean;
   group: boolean;
 }) {
+  const shown = useShown(status === 'riding');
+  if (!shown) return <p className="touch-hint">Tap for the buttons</p>;
   return (
     <div className="touch-controls">
       <Button className="main" onClick={actions.startPause}>

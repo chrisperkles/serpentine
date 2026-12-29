@@ -5,6 +5,7 @@
 
 import { app, dialog, ipcMain, type BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
+import { noteLines } from './notes.ts';
 
 const EVERY_MS = 4 * 3600_000;
 /** The start-up check only takes over the window if it finds something this quickly. */
@@ -12,9 +13,9 @@ const STARTUP_MS = 15_000;
 
 export function attachUpdates(win: BrowserWindow, log: (...a: unknown[]) => void) {
   const wc = win.webContents;
-  let ready: string | null = null;
+  let ready: { version: string; notes: string[] } | null = null;
   let startup = app.isPackaged;
-  let installing: { version: string; percent: number } | null = null;
+  let installing: { version: string; percent: number; notes: string[] } | null = null;
   const showInstalling = () => wc.send('update:installing', installing);
 
   // SERPENTINE_UPDATE_URL points a test copy at a local folder of builds instead of GitHub
@@ -28,7 +29,7 @@ export function attachUpdates(win: BrowserWindow, log: (...a: unknown[]) => void
 
   autoUpdater.on('update-available', (info) => {
     if (!startup) return;
-    installing = { version: info.version, percent: 0 };
+    installing = { version: info.version, percent: 0, notes: noteLines(info.releaseNotes) };
     showInstalling();
   });
   autoUpdater.on('download-progress', (p) => {
@@ -46,13 +47,13 @@ export function attachUpdates(win: BrowserWindow, log: (...a: unknown[]) => void
   });
   autoUpdater.on('update-downloaded', (info) => {
     log('update ready', info.version);
-    ready = info.version;
+    ready = { version: info.version, notes: noteLines(info.releaseNotes) };
     if (startup) {
       log('update: installing at start');
       autoUpdater.quitAndInstall(true, true);
       return;
     }
-    wc.send('update:ready', info.version);
+    wc.send('update:ready', ready);
   });
   // the notices survive a reload
   wc.on('did-finish-load', () => {
@@ -87,8 +88,8 @@ export function attachUpdates(win: BrowserWindow, log: (...a: unknown[]) => void
     }
     if (ready) {
       const { response } = await dialog.showMessageBox(win, {
-        message: `Serpentine ${ready} is ready.`,
-        detail: 'It installs when you quit Serpentine.',
+        message: `Serpentine ${ready.version} is ready.`,
+        detail: ['It installs when you quit Serpentine.', ...ready.notes.map((n) => `• ${n}`)].join('\n\n'),
         buttons: ['Restart Now', 'Later'],
         defaultId: 0,
         cancelId: 1,
@@ -102,7 +103,7 @@ export function attachUpdates(win: BrowserWindow, log: (...a: unknown[]) => void
       if (result?.isUpdateAvailable && latest) {
         await dialog.showMessageBox(win, {
           message: `Serpentine ${latest} is downloading.`,
-          detail: 'You can keep riding. It installs when you quit Serpentine.',
+          detail: ['You can keep riding. It installs when you quit Serpentine.', ...noteLines(result.updateInfo.releaseNotes).map((n) => `• ${n}`)].join('\n\n'),
         });
       } else {
         await dialog.showMessageBox(win, { message: 'Serpentine is up to date.', detail: `Version ${app.getVersion()}` });

@@ -17,7 +17,9 @@ import { History } from './History.tsx';
 import { useArrivals, useHub } from './hooks.ts';
 import { profileFromCoords } from './profile.ts';
 import { Avatar, RiderPicker } from './RiderPicker.tsx';
+import { Tour } from './Tour.tsx';
 import { Welcome } from './Welcome.tsx';
+import { latestNews, markNewsSeen, unseenNews, WhatsNew } from './WhatsNew.tsx';
 import { RideTab } from './home/RideTab.tsx';
 import { SettingsTab } from './home/SettingsTab.tsx';
 import { DevicesPanel, SHOWCASE, type RideMode, type RouteEntry } from './home/shared.tsx';
@@ -99,6 +101,13 @@ export function Home({
   const [picker, setPicker] = useState<'required' | 'open' | null>(() => (needsPick() ? 'required' : null));
   // a new install asks for name, weight and FTP before anything else
   const [welcome, setWelcome] = useState(needsWelcome);
+  // the guide follows the welcome; after an update, what it brought
+  const [tour, setTour] = useState(false);
+  const [news, setNews] = useState(() => (welcome ? [] : unseenNews()));
+  const startTour = () => {
+    onTab('ride');
+    setTour(true);
+  };
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -268,7 +277,7 @@ export function Home({
           />
         )}
         {tab === 'history' && <History embedded onBack={() => onTab('ride')} onOpen={onOpenRide} />}
-        {tab === 'settings' && <SettingsTab settings={settings} set={set} />}
+        {tab === 'settings' && <SettingsTab settings={settings} set={set} onGuide={startTour} onNews={() => setNews(latestNews())} />}
       </div>
 
       {devicesOpen && (
@@ -304,15 +313,33 @@ export function Home({
           settings={settings}
           onJoined={() => {
             markWelcomed();
+            markNewsSeen();
             // everything reads the riders that came in, and asks who's riding if there are several
             location.reload();
           }}
           onDone={(s) => {
             onSettings(s);
             markWelcomed();
+            markNewsSeen();
             setWelcome(false);
-            // next: pair the trainer (or switch on the keyboard simulator)
-            setDevicesOpen(true);
+            startTour();
+          }}
+        />
+      )}
+      {tour && (
+        <Tour
+          onDone={(connect) => {
+            setTour(false);
+            if (connect) setDevicesOpen(true);
+          }}
+        />
+      )}
+      {news.length > 0 && !picker && (
+        <WhatsNew
+          entries={news}
+          onClose={() => {
+            markNewsSeen();
+            setNews([]);
           }}
         />
       )}
