@@ -1,4 +1,4 @@
-# The Mac app (electron/). Built by scripts/release-app.sh; see docs/releasing.md.
+# Desktop builds. scripts/release-app.sh releases the Mac app. See docs/releasing.md.
 appId: at.skyline.serpentine
 productName: Serpentine
 copyright: MIT License, Chris Perkles
@@ -19,6 +19,12 @@ protocols:
     schemes:
       - serpentine
 afterPack: electron/after-pack.cjs
+linux:
+  # Keep the desktop shortcut from passing --no-sandbox on every launch.
+  executableArgs: []
+  category: Sports
+  icon: electron/icon/icon.icns
+  artifactName: Serpentine-${version}-linux-${arch}.${ext}
 mac:
   target:
     - target: dmg

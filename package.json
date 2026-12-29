@@ -21,6 +21,7 @@
     "app": "npm run build && node electron/build.mjs && electron .",
     "app:typecheck": "tsc -p electron",
     "app:dist": "npm run build && node electron/build.mjs && electron-builder --mac --publish never",
+    "app:dist:linux": "npm run build && node electron/build.mjs && electron-builder --linux AppImage --x64 --publish never",
     "app:release": "./scripts/release-app.sh",
     "ios:sync": "npm run build && cap sync ios",
     "ios:open": "cap open ios"
