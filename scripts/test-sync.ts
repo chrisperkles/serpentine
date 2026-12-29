@@ -432,6 +432,36 @@ await test('a device with its own riders joins: same person one history, nobody 
   assert.equal([...pc.ridden.values()].filter((r) => r.summary.profile === 'r1').length, 2);
 });
 
+await test('a new account waits for the name; a placeholder never takes a real one', async () => {
+  const server = new Server();
+  const mac = new Device(server, { name: 'Rider' });
+  mac.list[0]!.unnamed = true;
+  const early = mac.ride(clock - 7e6);
+  const code = await mac.turnOn();
+  const inside = async () => (await lookInside(await vaultKeys(code), server.post)).fetched.items.length;
+  assert.equal(await inside(), 0, 'nothing goes out before the welcome is done');
+  mac.list[0] = { ...mac.list[0]!, name: 'Chris', settings: { ftp: 212 }, unnamed: false };
+  await mac.sync();
+  assert.equal(await inside(), 2, 'then the rider and their ride do');
+
+  const ipad = new Device(server, { name: 'Rider' });
+  ipad.list[0]!.unnamed = true;
+  await ipad.join(code, () => ({ main: 0 }));
+  assert.equal(ipad.list[0]!.name, 'Chris', 'logging in on a new device brings the name along');
+  assert.ok(ipad.ridden.has(early));
+
+  // an account from before, with only the placeholder in it
+  const old = new Device(new Server(), { name: 'Rider' });
+  const oldCode = await old.turnOn();
+  const real = new Device(old.server, { name: 'Chris', settings: { ftp: 212 } }, { name: 'Veronika' });
+  real.list[0]!.kit = '#e8442e';
+  await real.join(oldCode, () => ({ main: 0, r1: null }));
+  assert.deepEqual(real.list.map((r) => r.name), ['Chris', 'Veronika']);
+  assert.equal(real.list[0]!.kit, '#e8442e');
+  await old.sync();
+  assert.deepEqual(old.list.map((r) => r.name), ['Chris', 'Veronika'], 'the name goes back to the other device');
+});
+
 await test('joining again keeps the recordings that are here', async () => {
   const { mac, code, first } = await pair();
   const before = mac.ridden.get(first)!.rec;

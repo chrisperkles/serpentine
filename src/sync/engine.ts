@@ -3,6 +3,7 @@
 // so scripts/test-sync.ts can run several devices against the real server code.
 
 import type { RouteData } from '../geo/route.ts';
+import { DEFAULT_NAME } from '../sim/profiles.ts';
 import type { RideSummary } from '../sim/storage.ts';
 import type { RideRecord } from '../sim/types.ts';
 import type { ActivePlan } from '../training/plans.ts';
@@ -21,6 +22,8 @@ export interface LocalRider {
   kit: string;
   /** Only the settings that sync. */
   settings: Fields;
+  /** Nobody has said yet who this is: not sent, and neither is what hangs on them. */
+  unnamed?: boolean;
 }
 
 /** This device's data. Lists throw when they can't be read: an empty list would look like everything was deleted. */
@@ -246,6 +249,8 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
       const base = state.values[key] as RiderValue | undefined;
       const flat = (r: { name: string; kit: string; settings: Fields }): Fields => ({ ...known(r.settings), name: r.name, kit: r.kit });
       const merged = mergeFields(base && flat(base), flat(mine), flat(value));
+      // joining: whoever has no name in the account yet takes the one from here
+      if (!base && value.name === DEFAULT_NAME && !mine.unnamed) Object.assign(merged, { name: mine.name, kit: mine.kit });
       if (!same(merged, flat(mine))) {
         local.saveRider({ id: mine.id, name: String(merged.name), kit: String(merged.kit), settings: merged });
         result.changed = true;
@@ -404,10 +409,15 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
       if (!state.base[key]) deleted.forget([key]);
       else out.push({ key, print: NOT_KEPT, value: async () => undefined, deletes: true });
     }
+    const unnamed = new Set<string>();
     for (const r of local.riders()) {
       const known = state.riders[r.id];
       if (known === '') continue;
       const id = (state.riders[r.id] = known ?? newRiderId());
+      if (r.unnamed) {
+        unnamed.add(r.id);
+        continue;
+      }
       const key = `rider:${id}`;
       await add(key, riderValue(key, r), true);
       const plan = await local.plan(r.id);
@@ -418,8 +428,8 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
     for (const w of await local.workouts()) await add(`workout:${w.id}`, w);
     for (const s of await local.rides()) {
       const rider = state.riders[s.profile!];
-      // someone who was removed, or stays on this device
-      if (!rider || gone.includes(`ride:${s.id}`)) continue;
+      // someone who was removed, stays on this device, or has no name yet
+      if (!rider || unnamed.has(s.profile!) || gone.includes(`ride:${s.id}`)) continue;
       const key = `ride:${s.id}`;
       const meta = rideMeta(rider, s);
       const print = await fingerprint(meta);

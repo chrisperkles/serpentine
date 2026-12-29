@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KITS } from '../sim/profiles.ts';
+import { DEFAULT_NAME, KITS } from '../sim/profiles.ts';
 import type { AppSettings } from '../sim/storage.ts';
 import { canSync } from '../sync/seal.ts';
 import { syncIsOn } from '../sync/signal.ts';
@@ -81,7 +81,7 @@ export function Welcome({ settings, onDone, onJoined }: { settings: AppSettings;
         aria-labelledby="welcome-title"
         onSubmit={(e) => {
           e.preventDefault();
-          onDone({ ...settings, name: name.trim() || 'Rider', weight, ftp: shownFtp, kit, difficulty: 0.5 });
+          onDone({ ...settings, name: name.trim() || DEFAULT_NAME, weight, ftp: shownFtp, kit, difficulty: 0.5 });
         }}
       >
         <div className="welcome-head">

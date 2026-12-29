@@ -11,6 +11,8 @@ export interface Profile {
 }
 
 export const MAIN = 'main';
+/** Stands in until someone types a name. */
+export const DEFAULT_NAME = 'Rider';
 const LIST_KEY = 'serpentine.profiles';
 const ACTIVE_KEY = 'serpentine.profile';
 const PICKED_KEY = 'serpentine.profilePicked';
@@ -58,7 +60,7 @@ export function listProfiles(): Profile[] {
   const list = read<Profile[]>(LIST_KEY, []);
   if (list.some((p) => p.id === MAIN)) return list;
   const legacy = read<{ name?: string; kit?: string }>('serpentine.settings', {});
-  return [{ id: MAIN, name: legacy.name || 'Rider', kit: legacy.kit || '#e8442e' }, ...list];
+  return [{ id: MAIN, name: legacy.name || DEFAULT_NAME, kit: legacy.kit || '#e8442e' }, ...list];
 }
 
 export function activeProfile(): string {
@@ -116,9 +118,9 @@ export function addProfile(name: string): string {
   let id = `r${n}`;
   while (taken.has(id)) id = `r${++n}`;
   const kit = KITS.find((k) => !list.some((p) => p.kit.toLowerCase() === k)) ?? KITS[list.length % KITS.length]!;
-  write(LIST_KEY, [...list, { id, name: name.trim() || 'Rider', kit }]);
+  write(LIST_KEY, [...list, { id, name: name.trim() || DEFAULT_NAME, kit }]);
   // a new rider starts at Zwift's 50 % gradient difficulty; 100 % is a choice
-  write(`serpentine.settings.${id}`, { name: name.trim() || 'Rider', kit, difficulty: 0.5 });
+  write(`serpentine.settings.${id}`, { name: name.trim() || DEFAULT_NAME, kit, difficulty: 0.5 });
   return id;
 }
 

@@ -4,7 +4,7 @@ import {
   allRides, dropRide, dropRoute, dropWorkout, getRide, readPlan, readRoutes, readWorkouts, storePlan, storeRide, storeRoute, storeWorkout,
   type AppSettings,
 } from '../sim/storage.ts';
-import { activeProfile, addProfile, listProfiles, MAIN, profileKey, removeProfile, touchProfile } from '../sim/profiles.ts';
+import { activeProfile, addProfile, listProfiles, MAIN, needsWelcome, profileKey, removeProfile, touchProfile } from '../sim/profiles.ts';
 import type { Fields, LocalData, LocalRider } from './engine.ts';
 import { arrived } from './signal.ts';
 
@@ -48,6 +48,8 @@ export const local: LocalData = {
         id: p.id,
         name: typeof s.name === 'string' ? s.name : p.name,
         kit: typeof s.kit === 'string' ? s.kit : p.kit,
+        // the account is made before the welcome asks who is riding
+        unnamed: p.id === MAIN && needsWelcome(),
         settings: Object.fromEntries(settingNames.filter((k) => s[k] !== undefined).map((k) => [k, s[k]])),
       };
     }),

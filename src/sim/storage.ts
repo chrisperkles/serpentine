@@ -8,7 +8,7 @@ import type { RiderSettings } from './session.ts';
 import { toBase64 } from '../sync/base64.ts';
 import { noteDeleted, noteSaved, localChange } from '../sync/signal.ts';
 import { encodeFit } from './fit.ts';
-import { activeProfile, activeProfileName, MAIN, profileKey, touchProfile } from './profiles.ts';
+import { activeProfile, activeProfileName, DEFAULT_NAME, MAIN, profileKey, touchProfile } from './profiles.ts';
 import type { RideRecord } from './types.ts';
 
 export interface AppSettings extends RiderSettings {
@@ -42,7 +42,7 @@ export interface AppSettings extends RiderSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  name: 'Rider',
+  name: DEFAULT_NAME,
   ftp: 250,
   weight: 75,
   bikeWeight: 8,
