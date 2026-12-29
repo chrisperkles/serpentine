@@ -14,7 +14,9 @@ const RIDER = [
   'holdWatts', 'bots', 'leadIn',
 ] as const satisfies readonly (keyof AppSettings)[];
 /** What belongs to the device: graphics, sound, and Strava, whose key never leaves the computer. */
-type DeviceOnly = 'quality' | 'frameRate' | 'batterySaver' | 'volume' | 'stravaKom' | 'stravaPr' | 'stravaPacerSegment';
+type DeviceOnly =
+  | 'quality' | 'frameRate' | 'batterySaver' | 'volume' | 'soundBike' | 'soundWorld' | 'soundSignals'
+  | 'stravaKom' | 'stravaPr' | 'stravaPacerSegment';
 
 // a new setting has to be put in one of the two, or this line stops compiling
 type Unsorted = Exclude<keyof AppSettings, (typeof RIDER)[number] | DeviceOnly | 'name' | 'kit'>;

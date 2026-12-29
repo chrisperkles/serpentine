@@ -9,24 +9,41 @@
 <button id="start">Start audio</button> <button id="mute">Mute</button>
 <div id="sliders"></div>
 <label><input type="checkbox" id="desc" /> descending</label>
-<label><input type="checkbox" id="med" /> mediterranean biome (surf, gulls, goat bells, pines; set sea&gt;0.3, forest 0.1 for goats, forest 0.8 for pines, speed ~3 to hear surf)</label>
+<label><input type="checkbox" id="tunnel" /> in a tunnel</label>
+<p>Region <select id="place"></select> (set sea or lake&gt;0.3 and speed ~3 to hear water, altitude 1500 and forest 0.1 for bells, forest 0.8 for pines)</p>
+<p>Passing now: <span id="pass"></span></p>
 <div id="shots"></div>
 <script type="module">
   import { RideAudio } from '/src/audio/RideAudio.ts';
   const a = new RideAudio();
-  const s = { speed: 8, power: 180, cadence: 85, grade: 3, altitude: 600, forest: 0.6, urban: 0, sea: 0, biome: 'alpine', descending: false };
-  const defs = { speed: [0, 25, 0.1], power: [0, 400, 1], cadence: [0, 120, 1], altitude: [0, 3000, 10], forest: [0, 1, 0.01], urban: [0, 1, 0.01], sea: [0, 1, 0.01], volume: [0, 1, 0.01] };
+  const s = { speed: 8, power: 180, cadence: 85, grade: 3, altitude: 600, forest: 0.6, urban: 0, sea: 0, lake: 0, water: { x: 1, z: 0 }, place: null, descending: false };
+  const none = { cowbells: false, goatBells: false, gulls: false, pines: false, river: false };
+  const places = { Alps: { ...none, cowbells: true }, Mallorca: { ...none, goatBells: true, gulls: true, pines: true }, Danube: { ...none, river: true }, elsewhere: none };
+  s.place = places.Alps;
+  const mix = { bike: 1, world: 1, signals: 1 };
+  const defs = { speed: [0, 25, 0.1], power: [0, 400, 1], cadence: [0, 120, 1], altitude: [0, 3000, 10], forest: [0, 1, 0.01], urban: [0, 1, 0.01], sea: [0, 1, 0.01], lake: [0, 1, 0.01], volume: [0, 1, 0.01], bike: [0, 1, 0.01], world: [0, 1, 0.01], signals: [0, 1, 0.01] };
   const box = document.getElementById('sliders');
   for (const [k, [lo, hi, step]] of Object.entries(defs)) {
     const l = document.createElement('label');
-    const v = k === 'volume' ? 0.6 : s[k];
+    const v = k === 'volume' ? 0.6 : mix[k] ?? s[k];
     l.innerHTML = `${k}<input type=range min=${lo} max=${hi} step=${step} value=${v}><span>${v}</span>`;
     const r = l.querySelector('input'), o = l.querySelector('span');
-    r.oninput = () => { const n = +r.value; o.textContent = n; if (k === 'volume') a.setVolume(n); else s[k] = n; };
+    r.oninput = () => { const n = +r.value; o.textContent = n; if (k === 'volume') a.setVolume(n); else if (k in mix) { mix[k] = n; a.setMix(mix); } else s[k] = n; };
     box.append(l);
   }
   document.getElementById('desc').onchange = (e) => (s.descending = e.target.checked);
-  document.getElementById('med').onchange = (e) => (s.biome = e.target.checked ? 'mediterranean' : 'alpine');
+  const sel = document.getElementById('place');
+  sel.append(...Object.keys(places).map((n) => new Option(n)));
+  sel.onchange = () => (s.place = places[sel.value]);
+  // looking north (-z): cars come from ahead on the left, and four cows stand on the right
+  const sources = [];
+  const herd = () => (s.altitude > 900 && s.forest < 0.4 ? [40, 60, 75, 90].map((x, id) => ({ kind: 'cow', id, x, y: s.altitude, z: -20 + id * 12 })) : []);
+  const hear = () => ({ listener: { x: 0, y: s.altitude, z: 0, fx: 0, fz: -1 }, sources, grazers: herd(), tunnel: document.getElementById('tunnel').checked });
+  for (const [kind, speed] of Object.entries({ car: 14, moto: 20, bus: 9, tram: 8, bike: 11 })) {
+    const b = document.createElement('button'); b.textContent = kind;
+    b.onclick = () => sources.push({ key: {}, kind, x: -3.4, y: s.altitude, z: -160, speed });
+    document.getElementById('pass').append(b);
+  }
   document.getElementById('start').onclick = () => a.resume();
   let m = false;
   document.getElementById('mute').onclick = () => a.setMuted((m = !m));
@@ -35,5 +52,12 @@
     const b = document.createElement('button'); b.textContent = n; b.onclick = f; document.getElementById('shots').append(b);
   }
   let t = performance.now();
-  (function loop(now) { a.update((now - t) / 1000, s); t = now; requestAnimationFrame(loop); })(t);
+  (function loop(now) {
+    const dt = (now - t) / 1000;
+    for (const c of sources) c.z += (c.speed + s.speed) * dt;
+    while (sources[0]?.z > 300) sources.shift();
+    a.update(dt, s, hear);
+    t = now;
+    requestAnimationFrame(loop);
+  })(t);
 </script>

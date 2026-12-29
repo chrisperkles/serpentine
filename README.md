@@ -87,6 +87,8 @@ Blender-built models (`public/models`, generated from scripts through the Blende
 
 Life: paragliders thermal over the real take-off sites, cattle graze on OSM meadows, jackdaws circle the summit, hikers stand at the viewpoints and walk the OSM footpaths, cars and motorbikes come down the road and the odd car overtakes. The summit car park is filled from its OSM polygon (cars kept clear of the road), with the bus at the turnaround.
 
+Sound: all of it is synthesized (`src/audio`), there are no recordings. Cars, trams, other riders and grazing cattle are heard from where they are on the picture, with the pitch bending as they pass; surf and lakes lie on their side of the road, tunnels echo. `places.ts` says what belongs in which region. `scripts/test-audio.html` (on the dev server) has a slider for everything, `node scripts/audio-levels.mjs` measures typical moments.
+
 Note: textures are painted on software 2D canvases (`willReadFrequently`) — GPU-accelerated 2D canvas work corrupted WebGL output on Chrome/ANGLE/Metal.
 
 ## Contributing

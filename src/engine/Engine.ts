@@ -38,6 +38,8 @@ import { CloudDome } from './CloudDome.ts';
 import { SunShaftsPass } from './sunShafts.ts';
 import { Landmarks, loadRouteScene, type Placement } from './Landmarks.ts';
 import { ALPINE, biomeFor, type Biome } from './biome.ts';
+import { NOWHERE, placeOf, type Place } from '../audio/places.ts';
+import type { Heard } from '../audio/space.ts';
 import { Roadside, type BarrierSpan } from './Roadside.ts';
 import { Tunnels } from './Tunnel.ts';
 import { Bridges } from './Bridges.ts';
@@ -59,6 +61,18 @@ export interface LoadProgress {
   stage: string;
   detail?: string;
   fraction: number;
+}
+
+/** The surroundings, as the sound needs them. */
+export interface Ambience {
+  forest: number;
+  urban: number;
+  /** 0..1 open sea within 400 m, and lake or river within 150 m. */
+  sea: number;
+  lake: number;
+  /** Mean direction of that water on the ground (x east, z south), length 0..1. */
+  water: { x: number; z: number };
+  place: Place;
 }
 
 interface World {
@@ -1104,23 +1118,78 @@ export class Engine {
     this.targetLateral = Math.min(half - 0.6, Math.max(-(half - 0.6), this.targetLateral + delta));
   }
 
-  /** How wooded / built-up the surroundings are, for ambience. */
-  environment(): { forest: number; urban: number; sea: number; biome: 'alpine' | 'mediterranean' | 'coastal' } {
+  /** How wooded / built-up the surroundings are and where the water lies, for ambience. */
+  environment(): Ambience {
     const w = this.world;
-    const biome = this.biome.id === 'mediterranean' ? 'mediterranean' : this.biome.id === 'sydney' ? 'coastal' : 'alpine';
-    if (!w) return { forest: 0, urban: 0, sea: 0, biome };
+    if (!w) return { forest: 0, urban: 0, sea: 0, lake: 0, water: { x: 0, z: 0 }, place: NOWHERE };
+    const { route } = w;
     const p = w.rider.position;
-    // open water within ~600 m: ring of 16 points at 150 m and 400 m (ground < 0.6 m or water cover)
-    let wet = 0;
-    for (const r of [150, 400]) {
+    // Rio's lagoon lies at sea level too: the surf breaks along the beach promenades only
+    const beach = this.biome.promenade?.spans;
+    const surf = !beach || beach.some(([a, b]) => this.riderS > a - 200 && this.riderS < b + 200);
+    // three rings of 16 points: the sea is heard from 400 m (ground < 0.6 m), a lake or river from 150 m (water cover)
+    let sea = 0, lake = 0, x = 0, z = 0;
+    for (const r of [50, 150, 400]) {
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
-        const x = p.x + Math.cos(a) * r;
-        const z = p.z + Math.sin(a) * r;
-        if (w.terrain.groundHeight(x, z) < 0.6 || this.coverAt(x, z) === 3) wet++;
+        const px = p.x + Math.cos(a) * r;
+        const pz = p.z + Math.sin(a) * r;
+        const salt = !this.biome.noSea && w.terrain.groundHeight(px, pz) < 0.6;
+        const open = salt || this.coverAt(px, pz) === 3;
+        if (!open) continue;
+        if (surf && salt) {
+          if (r > 50) sea++;
+        } else if (r < 400) lake++;
+        else continue;
+        x += Math.cos(a);
+        z += Math.sin(a);
       }
     }
-    return { forest: w.trees?.densityAt(p.x, p.z) ?? 0, urban: w.buildings?.densityAt(p.x, p.z) ?? 0, sea: wet / 32, biome };
+    // Copacabana's sand is up to 500 m deep here; the promenades run along the beach, on the right of the road
+    if (sea < 12 && beach?.some(([a, b]) => this.riderS > a && this.riderS < b)) {
+      const h = pointAt(route, this.riderS, tmp).heading;
+      sea = 12;
+      x = Math.cos(h) * 12;
+      z = Math.sin(h) * 12;
+    }
+    const wet = Math.max(1, sea + lake);
+    return {
+      forest: w.trees?.densityAt(p.x, p.z) ?? 0, urban: w.buildings?.densityAt(p.x, p.z) ?? 0,
+      sea: sea / 32, lake: lake / 32, water: { x: x / wet, z: z / wet },
+      place: placeOf(this.biome, route.lat[0], route.lon[0]),
+    };
+  }
+
+  private heardFrame: Heard = { listener: { x: 0, y: 0, z: 0, fx: 0, fz: -1 }, sources: [], grazers: [], tunnel: false };
+
+  /** What moves and what grazes around the rider, for the sound. The same object every time. */
+  heard(): Heard | null {
+    const w = this.world;
+    if (!w) return null;
+    const h = this.heardFrame, l = h.listener;
+    const p = w.rider.position;
+    const look = this.camera.getWorldDirection(this.tmpV);
+    const len = Math.hypot(look.x, look.z);
+    // looking straight down there is no left or right: keep the last
+    if (len > 0.05) {
+      l.fx = look.x / len;
+      l.fz = look.z / len;
+    }
+    l.x = p.x;
+    l.y = p.y;
+    l.z = p.z;
+    h.sources.length = 0;
+    h.grazers.length = 0;
+    w.life.sounds(h, p.x, p.z);
+    this.botRiders.forEach((r, i) => {
+      if (r.visible && this.bots[i]) h.sources.push({ key: r, kind: 'bike', x: r.position.x, y: r.position.y, z: r.position.z, speed: this.bots[i].speed });
+    });
+    for (const r of this.riders) {
+      const g = this.groupRiders.get(r.id);
+      if (g?.rider.visible) h.sources.push({ key: g.rider, kind: 'bike', x: g.rider.position.x, y: g.rider.position.y, z: g.rider.position.z, speed: r.speed });
+    }
+    h.tunnel = w.tunnels.contains(this.riderS);
+    return h;
   }
 
   private placeRider(r: Rider, s: number, dir: 1 | -1, route: Route, lateral = this.lateral) {

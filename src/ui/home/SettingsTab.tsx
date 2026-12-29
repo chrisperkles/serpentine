@@ -11,6 +11,13 @@ import { syncIsOn } from '../../sync/signal.ts';
 import { host } from '../../native/host.ts';
 import { version } from '../../../package.json';
 
+const SOUND = [
+  ['volume', 'Volume', ''],
+  ['soundBike', 'Bike', 'Chain, tyres, freewheel, gears and the wind of your own speed.'],
+  ['soundWorld', 'World', 'Birds, bells, water, weather and traffic.'],
+  ['soundSignals', 'Signals', 'Chimes for summits, segments and laps, and the battery warning.'],
+] as const satisfies readonly (readonly [keyof AppSettings, string, string])[];
+
 export function SettingsTab({
   settings,
   set,
@@ -122,12 +129,19 @@ export function SettingsTab({
             <span>Save battery when the laptop is unplugged (30 fps, Balanced graphics)</span>
           </label>
         )}
-        <label className="slider">
-          <span>
-            Sound <b>{Math.round(settings.volume * 100)} %</b>
-          </span>
-          <input type="range" min={0} max={100} value={Math.round(settings.volume * 100)} onChange={(e) => set('volume', Number(e.target.value) / 100)} />
-        </label>
+      </section>
+
+      <section>
+        <h2>Sound</h2>
+        {SOUND.map(([key, label, note]) => (
+          <label key={key} className="slider">
+            <span>
+              {label} <b>{Math.round(settings[key] * 100)} %</b>
+            </span>
+            <input type="range" min={0} max={100} value={Math.round(settings[key] * 100)} onChange={(e) => set(key, Number(e.target.value) / 100)} />
+            {note && <small>{note}</small>}
+          </label>
+        ))}
       </section>
 
       <section>

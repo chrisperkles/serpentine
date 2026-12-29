@@ -10,6 +10,7 @@ import { patchMaterial } from './atmosphere.ts';
 import { loadModel } from './Landmarks.ts';
 import { type CarKind, carModel, parkingBay } from './cars.ts';
 import type { Biome } from './biome.ts';
+import type { Heard, SourceKind } from '../audio/space.ts';
 import { type LookKind, accessoryMaterial, dogGeometry, leashGeometry, pedicabGeometry, Person, PersonKit, strollerGeometry, surfboardGeometry, taxiSignGeometry, towelGeometry } from './People.ts';
 import { parkBenches, type BenchSpot } from './Props.ts';
 import { ASPHALT_LIFT } from './Road.ts';
@@ -97,6 +98,8 @@ interface Glider {
 
 interface Cow {
   obj: THREE.Object3D;
+  /** What may wear a bell (audio/places.ts decides where they do); deer and elk have none. */
+  bell?: 'cow' | 'goat';
   yaw: number;
   turn: number;
   t: number;
@@ -268,6 +271,7 @@ export class Life extends WorldGroup {
   private tmpR: Partial<RoutePoint> = {};
   /** Coaches drive slower than cars. */
   private coaches = new Set<THREE.Object3D>();
+  private motos = new Set<THREE.Object3D>();
   private cyclistPool: Rider[] = [];
   private cyclists: { obj: Rider; s: number; dir: 1 | -1; speed: number; lateral: number; climbing: boolean }[] = [];
   private nextDescender = 6;
@@ -446,7 +450,7 @@ export class Life extends WorldGroup {
         o.scale.setScalar(0.92 + r() * 0.16);
         o.traverse((c) => ((c as THREE.Mesh).castShadow = true));
         this.add(o);
-        this.cows.push({ obj: o, yaw, turn: 0, t: r() * 20 });
+        this.cows.push({ obj: o, bell: 'cow', yaw, turn: 0, t: r() * 20 });
         placed++;
       }
       if (placed) herds++;
@@ -520,7 +524,7 @@ export class Life extends WorldGroup {
       const [hatch, van, moto] = await Promise.all([loadModel('car-hatchback.glb'), loadModel('car-van.glb'), loadModel('motorbike.glb')]);
       for (let i = 0; i < 4; i++) this.cars.push(tinted(hatch, ['car-hatchback_body'], CAR_COLOURS[i * 2 % CAR_COLOURS.length]));
       for (let i = 0; i < 2; i++) this.cars.push(tinted(van, ['car-van_body'], CAR_COLOURS[(i * 3 + 4) % CAR_COLOURS.length]));
-      for (let i = 0; i < 3; i++) this.cars.push(biome?.id === 'rio' ? rioMotorbike(CANOPIES[i + 1]) : tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
+      for (let i = 0; i < 3; i++) this.addMoto(biome?.id === 'rio' ? rioMotorbike(CANOPIES[i + 1]) : tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
       if (biome?.banffLife) {
         // pickups, SUVs and motorhomes, and the white tour coaches of the lake and the hot springs
         for (const v of banffTraffic()) this.cars.push(v);
@@ -589,7 +593,7 @@ export class Life extends WorldGroup {
       this.cars.push(vbus);
       this.coaches.add(vbus);
     }
-    for (let i = 0; i < 2; i++) this.cars.push(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
+    for (let i = 0; i < 2; i++) this.addMoto(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
     for (const c of this.cars) {
       c.visible = false;
       this.add(c);
@@ -1097,7 +1101,7 @@ export class Life extends WorldGroup {
     const acc = accessoryMaterial();
     for (let i = 0; i < 6; i++) this.cars.push(tinted(hatch, ['car-hatchback_body'], SYD_CARS[i % SYD_CARS.length]));
     for (let i = 0; i < 3; i++) this.cars.push(tinted(van, ['car-van_body'], SYD_CARS[(i * 3 + 1) % SYD_CARS.length]));
-    for (let i = 0; i < 2; i++) this.cars.push(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
+    for (let i = 0; i < 2; i++) this.addMoto(tinted(moto, ['moto_tank'], CANOPIES[i + 1]));
     // Sydney's buses are blue and white
     const sbus = tinted(tinted(bus, ['bus_body'], '#1f5aa6'), ['bus_stripe'], '#f4f4f2');
     this.cars.push(sbus);
@@ -1771,7 +1775,7 @@ export class Life extends WorldGroup {
         o.scale.setScalar(0.85 + r() * 0.3);
         o.traverse((c) => ((c as THREE.Mesh).castShadow = true));
         this.add(o);
-        this.cows.push({ obj: o, yaw: o.rotation.y, turn: 0, t: r() * 15 });
+        this.cows.push({ obj: o, bell: 'goat', yaw: o.rotation.y, turn: 0, t: r() * 15 });
       }
     }
     // sailboats: open water 150 m+ off the coast, within sight of the road
@@ -1926,6 +1930,27 @@ export class Life extends WorldGroup {
       if (this.trams.length) this.tram(dt, route, riderS, riderDir);
     }
     this.ride(dt, route, riderS, riderDir, riderSpeed);
+  }
+
+  private addMoto(o: THREE.Group) {
+    this.cars.push(o);
+    this.motos.add(o);
+  }
+
+  /** Adds what moves near the rider, and the animals within earshot, for the sound (src/audio). */
+  sounds(out: Pick<Heard, 'sources' | 'grazers'>, x: number, z: number) {
+    const add = (obj: THREE.Object3D, kind: SourceKind, speed: number) => {
+      const p = obj.position;
+      if (obj.visible) out.sources.push({ key: obj, kind, x: p.x, y: p.y, z: p.z, speed });
+    };
+    for (const v of this.vehicles) add(v.obj, this.motos.has(v.obj) ? 'moto' : this.coaches.has(v.obj) ? 'bus' : 'car', v.speed);
+    for (const t of this.trams) if (t.on) add(t.obj, 'tram', t.speed);
+    for (const c of this.cyclists) add(c.obj, 'bike', c.speed);
+    for (const c of this.pathRiders) if (c.on) add(c.obj, 'bike', c.speed);
+    this.cows.forEach((c, id) => {
+      const p = c.obj.position;
+      if (c.bell && Math.hypot(p.x - x, p.z - z) < (c.bell === 'cow' ? 320 : 160)) out.grazers.push({ kind: c.bell, id, x: p.x, y: p.y, z: p.z });
+    });
   }
 
   private ride(dt: number, route: Route, riderS: number, riderDir: 1 | -1, riderSpeed = 0) {

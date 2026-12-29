@@ -1154,3 +1154,16 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - **Two rides within one minute overwrote each other** on disk: the file is named after the minute, rider and road. Found
   only by running two browsers against the real servers; the tests with fake devices keep rides by id. Now the second file
   gets `_2` (`server/api.ts`).
+
+## Sound
+
+- **Every birdsong began with a beep, 16 dB louder than the bird.** The oscillator started 20 ms before the first value
+  of its gain, and a new `GainNode` lets everything through. Set `gain.value = 0` when the node is made, and start a tone
+  no earlier than its envelope. Where: `RideAudio.chirp`, `scripts/test-audio.ts` (a fake AudioContext checks every one-shot).
+- **Climbs were silent, 21 dB under a descent.** Every layer grew with speed. `scripts/audio-levels.mjs` renders typical
+  moments offline and prints their levels, `--wav=<folder>` keeps them to listen to.
+- **Cowbells in Banff and on Mont Ventoux, no surf at Copacabana.** The sound knew three regions and everything else was
+  "alpine". What belongs where is now in `src/audio/places.ts`, with every route in the test. Copacabana still had none:
+  its sand is up to 500 m deep in the terrain, further than the sea was looked for, so the promenades count as shore.
+- **A sound that follows an object needs an end of its own.** Updates stop with the picture (hidden tab, loading), and the
+  last car would stand beside the rider and hum. Each update also schedules the fade a second later. Where: `Movers.ts`.

@@ -272,7 +272,8 @@ export function App() {
   useEffect(() => {
     audio.setVolume(settings.volume);
     audio.setMuted(settings.volume <= 0.001);
-  }, [audio, settings.volume]);
+    audio.setMix({ bike: settings.soundBike, world: settings.soundWorld, signals: settings.soundSignals });
+  }, [audio, settings.volume, settings.soundBike, settings.soundWorld, settings.soundSignals]);
 
   // browsers only allow audio after a gesture
   useEffect(() => {
@@ -463,7 +464,7 @@ export function App() {
       (window as unknown as { __session: RideSession }).__session = session;
       let pedal = 0;
       let envT = 0;
-      let env: ReturnType<typeof engine.environment> = { forest: 0, urban: 0, sea: 0, biome: 'alpine' };
+      let env = engine.environment();
       session.onEvent((e) => {
         if (e === 'summit') audio.summit();
         else if (e === 'segment-start') audio.segmentStart();
@@ -542,9 +543,11 @@ export function App() {
           forest: env.forest,
           urban: env.urban,
           sea: env.sea,
-          biome: env.biome,
+          lake: env.lake,
+          water: env.water,
+          place: env.place,
           descending: st.grade < -2,
-        });
+        }, () => engine.heard());
       });
       if (opts?.go && !group) {
         session.begin();
@@ -632,6 +635,7 @@ export function App() {
     const rec = next.session.finish();
     const summitTime = next.session.summitTime;
     engine.setOnFrame(undefined);
+    audio.quiet();
     try {
       await storeRide(rec, summitTime);
     } catch (e) {
@@ -660,11 +664,11 @@ export function App() {
     const rec = ride.session.finish();
     const summitTime = ride.session.summitTime;
     engine.setOnFrame(undefined);
+    audio.quiet();
     const stored = await storeRide(rec, summitTime).catch((e: unknown) => unsavedSummary(rec, summitTime, e));
     setSummary(chainRef.current.length ? { ...stored, earlier: chainRef.current } : stored);
     chainRef.current = [];
     prefetchAbort.current?.abort();
-    audio.update(0.1, { speed: 0, power: 0, cadence: 0, grade: 0, altitude: 0, forest: 0, urban: 0, sea: 0, biome: 'alpine', descending: false });
     engine.unloadWorld();
     engine.paused = true;
     setRide(null);

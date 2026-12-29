@@ -28,6 +28,10 @@ export interface AppSettings extends RiderSettings {
   bots: number[];
   /** Master volume 0..1 for ride sounds. */
   volume: number;
+  /** Under it, 0..1: the bike with its own wind, everything around the road, and the chimes. */
+  soundBike: number;
+  soundWorld: number;
+  soundSignals: number;
   /** Ghost riders on a Strava segment: at the KOM time and at your PR. */
   stravaKom: boolean;
   stravaPr: boolean;
@@ -59,6 +63,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   holdWatts: 180,
   bots: [],
   volume: 0.6,
+  soundBike: 1,
+  soundWorld: 1,
+  soundSignals: 1,
   drivetrain: 'zwift',
   customDrivetrain: DEFAULT_CUSTOM_DRIVETRAIN,
   stravaKom: false,
