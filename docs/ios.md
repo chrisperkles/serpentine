@@ -76,8 +76,15 @@ the web page's own process:
 | Gaisberg | 3-14 fps, up to 1.7 GB, GPU process died | 55-60 fps with the 30 fps cap off, 1.2 GB, steady |
 | London | 4-9 fps, up to 2.5 GB, graphics lost | 23-30 fps, 1.64 GB, steady |
 
-On an iPhone 17 Pro Max: London 1.6 GB and Gaisberg 1.1 GB. Both start at 30 fps; after about 15 seconds iOS lowers the clock and
-they settle at 20 to 25, on a phone that was hot from hours of testing as low as 13. See `docs/lessons.md` for what did not help.
+40 minutes of London with the simulated rider, both without a crash (29 December 2026; the iPad on the build just before 1.3.0):
+
+| Device | Average | Slowest 10 s | Page memory, first to last |
+|---|---|---|---|
+| iPad 10th generation | 28.6 fps | 22.8 fps | 1.71 to 1.85 GB |
+| iPhone 17 Pro Max | 27.1 fps | 18.5 fps | 1.58 to 1.78 GB |
+
+Memory still creeps up at the end, by about 10 MB in seven minutes: ride two hours before promising that. The iPhone starts at 30 fps, drops
+after about 15 seconds when iOS lowers its clock, and climbs back to 27 or 28 within ten minutes. See `docs/lessons.md` for what did not help.
 
 The Gaisberg figures are from before the last round of changes. These are short runs: they show that memory stops
 growing. The other routes have not been measured.
