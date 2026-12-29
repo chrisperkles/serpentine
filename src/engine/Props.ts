@@ -24,6 +24,7 @@ import { londonOnWater } from './londonTrees.ts';
 import { limestoneMaterial } from './heroGround.ts';
 import { tinted } from './Life.ts';
 import { batchMeshes } from './batch.ts';
+import { lite, splitWide } from './lite.ts';
 
 const POI_MODEL: Record<string, string> = {
   bench: 'prop-bench.glb',
@@ -130,6 +131,7 @@ export class Props extends WorldGroup {
       await this.outcrops(osm, index, groundAt, halfWidth, !!biome.heroGround);
     }
     batchMeshes(this, true);
+    if (lite.on) splitWide(this);
   }
 
   /** Village start: a parked car or a bench on some of the forecourts, so the paving is lived on. */

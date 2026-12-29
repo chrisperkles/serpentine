@@ -95,7 +95,11 @@ export function SettingsTab({
             </button>
           ))}
         </div>
-        <p className="muted small">Resolution adapts on the fly to hold the frame rate either way.</p>
+        <p className="muted small">
+          {host.ios
+            ? 'Fast is made for iPad and iPhone. The other two need much more memory, and iOS may close the ride. A change counts from the next ride.'
+            : 'Resolution adapts on the fly to hold the frame rate either way.'}
+        </p>
         <div className="segmented" role="radiogroup" aria-label="Frame rate">
           {([30, 60, 120] as const).map((f) => (
             <button key={f} role="radio" aria-checked={settings.frameRate === f} className={settings.frameRate === f ? 'on' : ''} onClick={() => set('frameRate', f)}>

@@ -414,6 +414,13 @@ export class Road extends WorldGroup {
       this.columns = cols.length;
       this.first = extend ? 1 : 0;
     }
+    // one set for all the pieces: an attribute made per piece sent the whole route to the GPU again for each of them
+    const attrs = {
+      position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 3), vergeLeaves,
+      roadUv: new THREE.BufferAttribute(uv, 2), roadOver: new THREE.BufferAttribute(over, 3),
+      ...(this.yellow ? { roadFlag: new THREE.BufferAttribute(flag, 1) } : {}),
+      roadZ: new THREE.BufferAttribute(zed, 2), uv: uvTex,
+    };
     const CHUNK = 250;
     for (let start = 0; start < n - 1; start += CHUNK) {
       const end = Math.min(n - 1, start + CHUNK);
@@ -431,14 +438,7 @@ export class Road extends WorldGroup {
         }
       }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('vergeLeaves', vergeLeaves);
-      geo.setAttribute('roadUv', new THREE.BufferAttribute(uv, 2));
-      geo.setAttribute('roadOver', new THREE.BufferAttribute(over, 3));
-      if (this.yellow) geo.setAttribute('roadFlag', new THREE.BufferAttribute(flag, 1));
-      geo.setAttribute('roadZ', new THREE.BufferAttribute(zed, 2));
-      geo.setAttribute('uv', uvTex);
+      for (const [name, a] of Object.entries(attrs)) geo.setAttribute(name, a);
       geo.setIndex(idx);
       geo.boundingSphere = chunkSphere(pos, start * cols.length, (end + 1) * cols.length);
       const mesh = new THREE.Mesh(geo, mat);

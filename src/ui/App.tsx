@@ -210,11 +210,22 @@ export function App() {
       save();
     };
     document.addEventListener('visibilitychange', hidden);
+    // iOS takes the graphics away when memory runs short, and a world whose copies were let go (engine/lite.ts)
+    // can't be drawn again: start fresh, Home offers to carry on with the ride
+    const canvas = canvasRef.current;
+    const lost = () => {
+      if (!host.ios) return;
+      const { status } = ride.session.state;
+      const kept = status === 'riding' || status === 'paused' ? saveUnfinished(ride.unfinished()) : Promise.resolve();
+      void kept.finally(() => location.reload());
+    };
+    canvas?.addEventListener('webglcontextlost', lost);
     window.addEventListener('pagehide', save);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', save);
+      canvas?.removeEventListener('webglcontextlost', lost);
     };
   }, [ride]);
 

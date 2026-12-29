@@ -8,12 +8,12 @@ import { loadImageryTile, type ImagerySource } from '../geo/imagery.ts';
 import { tileBoundsMerc, type WorldFrame } from '../geo/mercator.ts';
 import { pointAt, type Route, type RouteIndex } from '../geo/route.ts';
 import { rockRelief } from './banffRock.ts';
+import { lite } from './lite.ts';
 import { terrainMaterial } from './terrainMaterial.ts';
 import { UNDERPASS_HALF, UNDERPASS_SIDE } from './Tunnel.ts';
 
-const SEG = 64;
-const VERTS = (SEG + 1) * (SEG + 1);
-const SKIRT = 4 * SEG;
+/** Cells along a tile's side. Lite: half of it, except for the tiles under and beside the road. */
+const segFor = (z: number) => (lite.on && z < 17 ? 32 : 64);
 const MAX_Z = 18;
 /** Where the ground has 0.8 m lidar tiles the mesh goes one level finer (0.8 m cells), but only close to the camera. */
 const FINE_Z = 19;
@@ -21,10 +21,10 @@ const FLATTEN_Z = 16;
 
 const EMPTY = 0, LOADING = 1, READY = 2, FAILED = 3;
 
-let sharedIndex: THREE.BufferAttribute | null = null;
-let sharedUv: THREE.BufferAttribute | null = null;
+interface Grid { index: THREE.BufferAttribute; uv: THREE.BufferAttribute; loop: number[] }
+const grids = new Map<number, Grid>();
 
-function borderLoop(): number[] {
+function borderLoop(SEG: number): number[] {
   const loop: number[] = [];
   for (let i = 0; i < SEG; i++) loop.push(i); // north edge, west→east
   for (let j = 0; j < SEG; j++) loop.push(j * (SEG + 1) + SEG); // east edge, north→south
@@ -32,10 +32,13 @@ function borderLoop(): number[] {
   for (let j = SEG; j > 0; j--) loop.push(j * (SEG + 1)); // west edge, south→north
   return loop;
 }
-const LOOP = borderLoop();
 
-function getShared() {
-  if (!sharedIndex) {
+function getShared(SEG: number): Grid {
+  let grid = grids.get(SEG);
+  if (!grid) {
+    const VERTS = (SEG + 1) * (SEG + 1);
+    const SKIRT = 4 * SEG;
+    const LOOP = borderLoop(SEG);
     const idx: number[] = [];
     for (let j = 0; j < SEG; j++) {
       for (let i = 0; i < SEG; i++) {
@@ -53,7 +56,6 @@ function getShared() {
       const s1 = VERTS + ((k + 1) % SKIRT);
       idx.push(p0, p1, s0, p1, s1, s0);
     }
-    sharedIndex = new THREE.BufferAttribute(new Uint16Array(idx), 1);
     const uv = new Float32Array((VERTS + SKIRT) * 2);
     for (let j = 0; j <= SEG; j++) {
       for (let i = 0; i <= SEG; i++) {
@@ -66,9 +68,10 @@ function getShared() {
       uv[(VERTS + k) * 2] = uv[LOOP[k] * 2];
       uv[(VERTS + k) * 2 + 1] = uv[LOOP[k] * 2 + 1];
     }
-    sharedUv = new THREE.BufferAttribute(uv, 2);
+    grid = { index: new THREE.BufferAttribute(new Uint16Array(idx), 1), uv: new THREE.BufferAttribute(uv, 2), loop: LOOP };
+    grids.set(SEG, grid);
   }
-  return { index: sharedIndex, uv: sharedUv! };
+  return grid;
 }
 
 class Node {
@@ -81,6 +84,8 @@ class Node {
   /** Its heights come from a zoom-17 local tile, so one more level of mesh shows something. */
   fine = false;
   mesh: THREE.Mesh | null = null;
+  /** Cells along the side of the mesh. */
+  seg = 64;
   abort: AbortController | null = null;
   // world bounds
   minX: number;
@@ -296,7 +301,7 @@ export class Terrain extends THREE.Group {
     let bmp: ImageBitmap | null = null;
     try {
       // imagery stops at zoom 19: a node at that level takes its own single tile
-      if (iz > 19) throw new Error('single tile');
+      if (iz > 19 || (lite.on && node.z < 17)) throw new Error('single tile');
       const tiles = await Promise.all(
         [0, 1, 2, 3].map((q) => loadImageryTile(src, iz, node.x * 2 + (q & 1), node.y * 2 + (q >> 1), signal)),
       );
@@ -324,12 +329,18 @@ export class Terrain extends THREE.Group {
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.needsUpdate = true;
+    // the GPU has it now; a second copy of every tile is what filled an iPad's memory
+    if (lite.on) tex.onUpdate = () => bmp?.close();
     return tex;
   }
 
   private buildMesh(node: Node, dz: number, tex: THREE.Texture | null) {
     const { frame } = this.opts;
     const [mx0, , mx1, my1] = node.mb;
+    const SEG = (node.seg = segFor(node.z));
+    const VERTS = (SEG + 1) * (SEG + 1);
+    const SKIRT = 4 * SEG;
+    const { index, uv, loop: LOOP } = getShared(SEG);
     const G = SEG + 3; // grid with a one-sample apron for normals
     const heights = new Float32Array(G * G);
     const stepM = (mx1 - mx0) / SEG;
@@ -413,7 +424,6 @@ export class Terrain extends THREE.Group {
       nor[s * 3 + 2] = nor[b * 3 + 2];
     }
 
-    const { index, uv } = getShared();
     const geo = new THREE.BufferGeometry();
     geo.setIndex(index);
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -570,6 +580,7 @@ export class Terrain extends THREE.Group {
   drawnHeight(tile: object, x: number, z: number): number {
     const n = tile as Node;
     if (!n.mesh) return NaN;
+    const SEG = n.seg;
     const cell = n.size / SEG;
     const u = Math.min(SEG - 1e-4, Math.max(0, (x - n.minX) / cell)), v = Math.min(SEG - 1e-4, Math.max(0, (z - n.minZ) / cell));
     const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;

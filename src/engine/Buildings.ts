@@ -6,6 +6,7 @@
 
 import { BLANK, sydneyFront } from './sydneyFacade.ts';
 import * as THREE from 'three';
+import { freeAfterUpload, lite, pack } from './lite.ts';
 import { addLakeBuilding } from './wolfgangChurch.ts';
 import type { Building, OsmWorld } from '../geo/osm.ts';
 import type { RouteIndex } from '../geo/route.ts';
@@ -162,6 +163,37 @@ export function parseColour(c: string | undefined, fallback: THREE.Color): THREE
 }
 
 export class Builder {
+  /**
+   * Leave out the small triangles added since vertex `from` (window sills, cornices, chimney pots): what remains is
+   * the house's walls and roof. A facade quad stays or goes as a whole, as its shader measures along it.
+   */
+  thin(from: number, minArea: number) {
+    let w = this.wallStarts.length;
+    while (w > 0 && this.wallStarts[w - 1] >= from) w--;
+    const walls = new Set(this.wallStarts.splice(w));
+    const p = this.pos;
+    let to = from;
+    for (let i = from; i < this.surf.length; ) {
+      const n = walls.has(i) ? 6 : 3;
+      const k = i * 3;
+      const ux = p[k + 3] - p[k], uy = p[k + 4] - p[k + 1], uz = p[k + 5] - p[k + 2];
+      const vx = p[k + 6] - p[k], vy = p[k + 7] - p[k + 1], vz = p[k + 8] - p[k + 2];
+      const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      if (area >= minArea) {
+        if (n === 6) this.wallStarts.push(to);
+        for (let j = 0; j < n; j++, to++) {
+          for (let c = 0; c < 3; c++) {
+            p[to * 3 + c] = p[(i + j) * 3 + c];
+            this.col[to * 3 + c] = this.col[(i + j) * 3 + c];
+          }
+          for (const a of [this.surf, this.base, this.top, this.aux]) a[to] = a[i + j];
+        }
+      }
+      i += n;
+    }
+    p.length = this.col.length = to * 3;
+    this.surf.length = this.base.length = this.top.length = this.aux.length = to;
+  }
   pos: number[] = [];
   col: number[] = [];
   surf: number[] = [];
@@ -2512,6 +2544,12 @@ export class Buildings extends WorldGroup {
   count = 0;
   centres: number[] = [];
 
+  /** Lite: blocks further than the haze lets you see clearly are not drawn. */
+  update(cam: THREE.Vector3) {
+    if (!lite.on) return;
+    for (const m of this.children) m.visible = Math.hypot(m.position.x + BUCKET / 2 - cam.x, m.position.z + BUCKET / 2 - cam.z) < BUCKET * 0.7 + 700;
+  }
+
   /** Buildings within r metres, normalised to 0..1 (1 ≈ town centre). */
   densityAt(x: number, z: number, r = 150): number {
     let n = 0;
@@ -2555,11 +2593,18 @@ export class Buildings extends WorldGroup {
         g = { builder: new Builder(), ox: Math.floor(x / BUCKET) * BUCKET, oz: Math.floor(z / BUCKET) * BUCKET };
         groups.set(key, g);
       }
+      const first = g.builder.surf.length;
       if (!(biome.lakeChurches && addLakeBuilding(bld, { b: g.builder, heightAt, ox: g.ox, oz: g.oz, index, paved: biome.paved ?? [] }, i))) addBuilding(bld, g.builder, heightAt, i + 1, g.ox, g.oz, style);
+      if (lite.on) {
+        // ornament only counts on the first row of houses
+        const d = index.nearest(x, z, 160);
+        g.builder.thin(first, d.index >= 0 && d.dist < 35 ? 0.25 : d.index >= 0 && d.dist < 90 ? 2 : 6);
+      }
       this.centres.push(x, z);
       this.count++;
     });
-    for (const { builder, ox, oz } of groups.values()) {
+    for (const [key, { builder, ox, oz }] of groups) {
+      groups.delete(key);
       if (!builder.pos.length) continue;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(builder.pos, 3));
@@ -2570,6 +2615,10 @@ export class Buildings extends WorldGroup {
       geo.setAttribute('aux', new THREE.Float32BufferAttribute(builder.aux, 1));
       geo.setAttribute('wallSpan', new THREE.BufferAttribute(builder.wallSpans(), 2));
       geo.computeVertexNormals();
+      if (lite.on) {
+        pack(geo);
+        freeAfterUpload(geo);
+      }
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(ox, 0, oz);
       mesh.castShadow = true;

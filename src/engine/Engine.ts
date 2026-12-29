@@ -8,6 +8,8 @@ import {
   ToneMappingMode,
   VignetteEffect,
 } from 'postprocessing';
+import { host } from '../native/host.ts';
+import { lite, NearOnly, splitWide } from './lite.ts';
 import { N8AOPostPass } from 'n8ao';
 import { preloadDemBest } from '../geo/elevation.ts';
 import { lonLatToWorld } from '../geo/mercator.ts';
@@ -83,6 +85,8 @@ interface World {
 }
 
 const QUALITY = {
+  /** Fast on iPad and iPhone (lite.ts). */
+  lite: { pixelRatio: 1, detail: 1.15, trees: 0.3, shadow: 1024 },
   low: { pixelRatio: 1, detail: 1.8, trees: 0.6, shadow: 1024 },
   medium: { pixelRatio: 1.25, detail: 2.4, trees: 0.85, shadow: 2048 },
   high: { pixelRatio: 1.6, detail: 3.0, trees: 1.15, shadow: 4096 },
@@ -116,6 +120,9 @@ export class Engine {
   private beamStrength = 0;
   private farAge = 0;
   private shafts: SunShaftsPass;
+  private nearOnly = new NearOnly();
+  private finish: EffectPass;
+  private plainFinish: EffectPass;
   private clouds: CloudDome | null = null;
   private sun = new THREE.DirectionalLight(0xffffff, 2.5);
   private hemi = new THREE.HemisphereLight(0xbcd0ff, 0x4a4030, 1.2);
@@ -220,14 +227,14 @@ export class Engine {
     this.shafts = new SunShaftsPass(this.camera, this.sunFar, this.renderer.capabilities.reversedDepthBuffer);
     this.shafts.enabled = false;
     this.composer.addPass(this.shafts);
-    this.composer.addPass(
-      new EffectPass(
-        this.camera,
-        new BloomEffect({ intensity: 0.55, luminanceThreshold: 0.92, luminanceSmoothing: 0.25, mipmapBlur: true }),
-        new VignetteEffect({ offset: 0.32, darkness: 0.42 }),
-        new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
-      ),
+    this.finish = new EffectPass(
+      this.camera,
+      new BloomEffect({ intensity: 0.55, luminanceThreshold: 0.92, luminanceSmoothing: 0.25, mipmapBlur: true }),
+      new VignetteEffect({ offset: 0.32, darkness: 0.42 }),
+      new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
     );
+    this.plainFinish = new EffectPass(this.camera, new VignetteEffect({ offset: 0.32, darkness: 0.42 }), new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }));
+    this.composer.addPass(this.finish);
 
     this.sun.castShadow = true;
     const sc = this.sun.shadow.camera;
@@ -275,12 +282,19 @@ export class Engine {
     this.setQuality(this.quality);
   }
 
+  /** iPad and iPhone on Fast. */
+  private get isLite() {
+    return host.ios && this.quality === 'low';
+  }
+
   private get maxFps() {
+    if (this.isLite) return Math.min(30, this.fpsCap);
     return this.saving ? Math.min(30, this.fpsCap) : this.fpsCap;
   }
 
   /** The quality preset in use: the chosen one, Beautiful dropping to Balanced while saving battery. */
   private get preset() {
+    if (this.isLite) return QUALITY.lite;
     return QUALITY[this.saving && this.quality === 'high' ? 'medium' : this.quality];
   }
 
@@ -291,6 +305,7 @@ export class Engine {
   setQuality(q: Quality) {
     this.quality = q;
     const cfg = this.preset;
+    this.applyPasses();
     this.scale = this.maxScale;
     this.renderer.setPixelRatio(this.scale);
     this.sun.shadow.mapSize.set(cfg.shadow, cfg.shadow);
@@ -376,6 +391,7 @@ export class Engine {
 
   async loadWorld(route: Route, style: RiderStyle, onProgress: (p: LoadProgress) => void, halfWidth = 3.1) {
     this.unloadWorld();
+    lite.on = this.isLite;
     const sceneDef = await loadRouteScene(route.id);
     // scenes/<id>.json "biomeTweaks" adjust the regional look for one route (Sa Calobra's grey rock)
     const biome = biomeFor(route, sceneDef?.biome as string | undefined, {
@@ -486,6 +502,7 @@ export class Engine {
       if (route.bridges.length || route.overpasses.length) {
         // decks, piers and parapets stand on the terrain the heights above were preloaded for
         world.bridges = new Bridges(route, halfWidth, (x, z) => terrain.groundHeight(x, z), (x, z) => terrain.heightAt(x, z), biome);
+        if (lite.on) splitWide(world.bridges);
         this.scene.add(world.bridges);
       }
       if (this.world !== world) return;
@@ -541,7 +558,7 @@ export class Engine {
       const osmB = route.clear.length
         ? { ...osm, buildings: osm.buildings.filter((b) => !route.clear.some((c) => { for (let k = 0; k + 1 < b.ring.length; k += 2) if (Math.hypot(b.ring[k] - c.x, b.ring[k + 1] - c.z) < c.r) return true; return false; })) }
         : osm;
-      const buildings = new Buildings(osmB, index, heightAt, 320, biome, halfWidth + 0.4);
+      const buildings = new Buildings(osmB, index, heightAt, lite.on ? 160 : 320, biome, halfWidth + 0.4);
       if (this.world !== world) return;
       world.buildings = buildings;
       this.scene.add(buildings);
@@ -1150,8 +1167,10 @@ export class Engine {
       w.terrain.update(this.camera);
       w.trees?.update(this.camera.position, this.preset.trees, this.camera.getWorldDirection(this.tmpV));
       w.cover?.update(this.riderS, this.camera.position);
+      w.buildings?.update(this.camera.position);
       w.square?.update();
       w.life.update(dt, this.riderS, this.riderDir, this.riderSpeed, atmo.uTime.value);
+      if (lite.on) this.nearOnly.update([w.props, w.life], this.camera.position, 130);
       w.shadow.update(this.renderer);
       // sun shadows follow the rider, or what a scripted camera looks at
       const focus = this.cameraOverride
@@ -1201,7 +1220,7 @@ export class Engine {
 
   /** The wide shadow map moves in steps ahead of the camera, so most frames reuse it. */
   private updateFarSun() {
-    const on = !!this.biome?.film && this.preset !== QUALITY.low;
+    const on = !!this.biome?.film && this.preset !== QUALITY.low && !this.isLite;
     this.sunFar.visible = this.shafts.enabled = on;
     this.shafts.strength.value = this.beamStrength * (this.biome?.beams ?? 1);
     if (!on) return;
@@ -1213,6 +1232,18 @@ export class Engine {
     this.sunFar.updateMatrixWorld();
     this.sunFar.target.updateMatrixWorld();
     this.sunFar.shadow.needsUpdate = true;
+  }
+
+  /** What runs over the finished picture. Lite: tone mapping only, without the depth and blur passes. */
+  private applyPasses() {
+    const on = this.isLite;
+    this.ao.enabled = !on;
+    this.composer.multisampling = on ? 0 : 4;
+    const want = on ? this.plainFinish : this.finish;
+    if (this.composer.passes.includes(want)) return;
+    // the composer sends its last pass to the screen, so the other one has to leave
+    this.composer.removePass(on ? this.finish : this.plainFinish);
+    this.composer.addPass(want);
   }
 
   private adaptScale() {
@@ -1227,7 +1258,7 @@ export class Engine {
       this.slowFor = 0;
     }
     let next = this.scale;
-    if (this.slowFor >= 3) next = Math.max(1, this.scale - 0.15);
+    if (this.slowFor >= 3) next = Math.max(this.isLite ? 0.7 : 1, this.scale - 0.15);
     if (this.fastFor >= 10) next = Math.min(cap, this.scale + 0.1);
     if (Math.abs(next - this.scale) > 0.01) {
       this.scale = next;

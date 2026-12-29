@@ -75,8 +75,8 @@ const SETTINGS_KEY = 'serpentine.settings';
 export function loadSettings(): AppSettings {
   // settings saved before the name was a setting take it from the rider's profile
   const defaults = { ...DEFAULT_SETTINGS, name: activeProfileName() ?? DEFAULT_SETTINGS.name };
-  // a tablet has less memory and cooling than a Mac: start one step down
-  if (host.ios) defaults.quality = 'medium';
+  // iOS closes the page when a world gets too big; Fast there is made for it (engine/lite.ts)
+  if (host.ios) defaults.quality = 'low';
   try {
     const raw = localStorage.getItem(profileKey(SETTINGS_KEY));
     if (raw) return { ...defaults, ...JSON.parse(raw) };

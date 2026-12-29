@@ -2,6 +2,7 @@
 // with two LODs, bucketed spatially for culling.
 
 import * as THREE from 'three';
+import { lite } from './lite.ts';
 import type { OsmWorld, Polygon } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
@@ -403,7 +404,7 @@ export class Vegetation extends WorldGroup {
     const heroKinds = pines ? PINE_KINDS : syd ? SYD_KINDS : full ? KINDS.slice(0, full.length) : [];
     if (full) {
       const all = [...lists.values()];
-      this.hero = new HeroTrees(full, heroKinds.map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, biome.banffTrees ? 44 : pines ? 56 : undefined, biome.banffTrees ? heroKinds.map((k) => near[k]) : undefined);
+      this.hero = new HeroTrees(full, heroKinds.map((k) => all.map((l) => l[k])), atlas, !!biome.parkTrees, lite.on ? 34 : biome.banffTrees ? 44 : pines ? 56 : undefined, biome.banffTrees ? heroKinds.map((k) => near[k]) : undefined);
       this.add(...this.hero.meshes);
       if (rioHero) {
         swayFronds(this.hero.meshes[0].material as THREE.Material);
@@ -1084,7 +1085,8 @@ export class Vegetation extends WorldGroup {
 
   update(cam: THREE.Vector3, range = 1, look?: THREE.Vector3) {
     this.hero?.update(cam, look);
-    const nearD = this.nearDistance * range;
+    // lite: the full models only in the blocks right around the rider
+    const nearD = lite.on ? 0 : this.nearDistance * range;
     const farD = FAR * range;
     const away = (b: Bucket) => Math.hypot(b.cx - cam.x, b.cz - cam.z) - BUCKET * 0.7;
     for (const b of this.buckets) {
