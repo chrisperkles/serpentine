@@ -1,7 +1,7 @@
 # iPhone and iPad
 
 A first version, not released. Since 29 December 2026 it runs on a real iPad (10th generation, iPadOS 27.0). **It has
-never run on a real iPhone. No trainer test and no full-length ride on a device are recorded yet.** Treat Bluetooth
+only been measured with the simulated rider on a real iPhone (17 Pro Max). No trainer test on a device is recorded yet.** Treat Bluetooth
 claims below as untested until the checklist at the end has been ridden.
 
 ## Requirements
@@ -10,7 +10,7 @@ claims below as untested until the checklist at the end has been ridden.
 |---|---|
 | System | iOS 27 or iPadOS 27 |
 | iPad | A14 with 4 GB: iPad 10th generation, iPad Air 4, iPad mini 6, any iPad Pro with an M chip, and everything newer |
-| iPhone | A14 with 6 GB: iPhone 12 Pro, 13 Pro, 14, and everything newer. No iPhone tested yet, see below |
+| iPhone | A14 with 6 GB: iPhone 12 Pro, 13 Pro, 14, and everything newer. Only the 17 Pro Max is tested, see below |
 
 **The iPad 10th generation is the floor.** It is our slowest supported iPad and the one we measure on. If a route holds
 there, a supported iPad with a faster chip or more memory should do at least as well. Anything below it is not
@@ -57,8 +57,12 @@ on any supported iPhone. If someone tests a 4 GB iPhone and that ride holds, low
 
 **Fast** is the default here and builds a smaller world than Fast on the Mac (`src/engine/lite.ts`): coarser ground and
 smaller aerial photos away from the road, plainer houses behind the first row, detailed trees, people, cars and street
-furniture only near the rider, no ambient shading, bloom or edge smoothing, and 30 fps at most. Copies of photos and
-buildings are let go once the GPU has them. If iOS takes the graphics away anyway, the app saves the ride and reloads,
+furniture only near the rider, no ambient shading or bloom, and 30 fps at most. Copies of photos and
+buildings are let go once the GPU has them.
+
+The sharpness goes by the frame rate (`LITE_LEVELS` in `Engine.ts`): from 0.7 pixels a point up to 2 with MSAA. A phone never goes
+below 1 pixel a point with 2x MSAA, because it shows so few points that its picture turns noisy.
+ If iOS takes the graphics away anyway, the app saves the ride and reloads,
 and Home offers to carry on.
 
 **Balanced** and **Beautiful** build the Mac's world. On the iPad 10th generation Balanced ran out of memory. Newer iPads
@@ -72,9 +76,11 @@ the web page's own process:
 | Gaisberg | 3-14 fps, up to 1.7 GB, GPU process died | 55-60 fps with the 30 fps cap off, 1.2 GB, steady |
 | London | 4-9 fps, up to 2.5 GB, graphics lost | 23-30 fps, 1.64 GB, steady |
 
+On an iPhone 17 Pro Max: London 1.6 GB and Gaisberg 1.1 GB. Both start at 30 fps; after about 15 seconds iOS lowers the clock and
+they settle at 20 to 25, on a phone that was hot from hours of testing as low as 13. See `docs/lessons.md` for what did not help.
+
 The Gaisberg figures are from before the last round of changes. These are short runs: they show that memory stops
-growing, not that a 40 minute ride holds. The other routes have not been measured. The look has not been reviewed on the
-device either.
+growing. The other routes have not been measured.
 
 ## How it fits together
 
@@ -130,12 +136,13 @@ paid developer programme.
 
 To debug the web side, use Safari on the Mac: Develop menu, your device, Serpentine.
 
-The version number in Xcode (`MARKETING_VERSION`) is separate from `package.json`.
+The version in Xcode (`MARKETING_VERSION`) is the one in `package.json`: "What's new" goes by it, and a test compares them.
+Every upload to App Store Connect needs a higher `CURRENT_PROJECT_VERSION`.
 
 The app is large: `public/` is about 290 MB (mostly map data and previews) and all of it ships inside.
 
-Before submitting to the App Store, add a privacy manifest (`PrivacyInfo.xcprivacy`) for the app target: the
-Filesystem plugin asks for `NSPrivacyAccessedAPICategoryFileTimestamp`, reason `C617.1`.
+The App Store listing, the privacy answers and the steps to submit are in [app-store.md](app-store.md). A new plugin may need
+an entry in the privacy manifest (`ios/App/App/PrivacyInfo.xcprivacy`).
 
 ## What is tested and what isn't
 
@@ -160,7 +167,7 @@ Tested on an iPad 10th generation:
 
 Not tested:
 
-- Anything on a real iPhone.
+- A trainer, a strap or the Zwift Ride with a real iPhone.
 - The Capacitor plugins themselves, and how CoreBluetooth behaves with real trainers, straps and the Zwift Ride.
 - On a device: a full-length ride, heat, sound, the video previews, the share sheet, the Files app,
   importing `.gpx` and `.zwo`, the route builder, group rides.
