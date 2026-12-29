@@ -136,9 +136,34 @@ Older findings, from November. Much was rebuilt since, so look before fixing:
 
 ## 7. Strava for everyone
 
-Planned for 1.2 and not started. Rides go to Strava by themselves at the end, and friends connect without creating
-their own Strava API app. Decide first: one Serpentine Strava app with a tiny token service holding its secret (Strava
-caps new apps at a single athlete until it approves more), or keep "bring your own app" and add the upload only.
+Saved for later (Chris, 2026-12-29); nothing is built. Connect once, then every saved ride goes to Strava by itself.
+
+**For the rider**
+
+- "Connect with Strava" in Settings, on Mac, iPhone and iPad. The login happens on Strava's own page.
+- A saved ride is uploaded as a Virtual Ride from the `.fit` we already write, with the road or workout as its title
+  and a short description. It can be switched off, and is tried again later when offline.
+- "View on Strava" in the ride summary.
+- A ride picture with the numbers on it, through the share button. Strava's public API has no photo upload (Zwift
+  seems to have partner access), so the rider adds it to the activity.
+
+**How**
+
+- One Serpentine Strava app instead of "bring your own app", with the scope `activity:write`.
+- A small Cloudflare Worker next to the sync server holds the client secret, only to connect and to renew logins. The
+  secret never goes into the app or the repo. The rider's tokens stay on the device.
+- Try first whether the app may upload to Strava directly. If not, the file passes through the Worker, unstored.
+- Build and test against a simulated Strava; the real login and upload need the registered app.
+
+**Limits** (researched in December 2026, partly from search results: check Strava's developer pages again first)
+
+- The developer account needs a paid Strava subscription.
+- A new app starts with 1 athlete and can go to 10; more needs Strava's approval, which is not certain. So keep it out
+  of the first App Store release.
+- The API moves to a new address on 2027-01-04, and segment search has been restricted since 2026-09-01. **Today's segments
+  feature may be affected, whether or not this gets built:** not tested yet.
+
+**Needed from Chris:** the subscription, registering the app at strava.com/settings/api, and entering the secret.
 
 ## 8. Riding
 
