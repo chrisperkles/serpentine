@@ -5,7 +5,8 @@
 
 import * as THREE from 'three';
 
-export const lite = { on: false };
+/** `eye`: where the camera is, for what is left out far from it. */
+export const lite = { on: false, eye: new THREE.Vector3() };
 
 function drop(this: THREE.BufferAttribute) {
   (this as { array: unknown }).array = null;

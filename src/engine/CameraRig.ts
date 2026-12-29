@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { pointAt, type Route, type RoutePoint } from '../geo/route.ts';
+import { lanePoint } from '../geo/lane.ts';
+import { type Route, type RoutePoint } from '../geo/route.ts';
 
 export type CameraMode = 'chase' | 'drone' | 'side' | 'first' | 'cinematic';
 export const CAMERA_MODES: { id: CameraMode; label: string; key: string }[] = [
@@ -55,13 +56,14 @@ export class CameraRig {
         this.heliA = Math.random() * Math.PI * 2;
       }
     }
-    const at = (ds: number, lat = lateral) => {
-      const p = pointAt(route, s + ds * dir, tmp);
-      const h = p.heading + (dir < 0 ? Math.PI : 0);
+    // `extra`: metres to the right of the bike
+    const at = (ds: number, extra = 0) => {
+      const p = lanePoint(route, s + ds * dir, dir, lateral, tmp);
+      const h = p.heading;
       return {
-        x: p.x + Math.cos(h) * lat,
+        x: p.x + Math.cos(h) * extra,
         y: p.ele,
-        z: p.z + Math.sin(h) * lat,
+        z: p.z + Math.sin(h) * extra,
         fx: Math.sin(h),
         fz: -Math.cos(h),
         rx: Math.cos(h),
@@ -78,7 +80,8 @@ export class CameraRig {
         // Keep the rider framed on a climb, and leave room to see through the next switchback.
         const climb = route.category === 'climb';
         const b = at(climb ? -5.55 : -5.15);
-        const ahead = at(4);
+        // an upright phone sees little to the sides: look closer to the bike, or a hairpin hides it
+        const ahead = at(cam.aspect < 1 ? 1 : 4);
         wantPos.set(b.x, b.y + (climb ? 2.04 : 1.92), b.z);
         if (route.id === 'central-park') wantLook.set(r.x + r.fx * 4, r.y + 1.05, r.z + r.fz * 4);
         else wantLook.set(ahead.x, ahead.y + 1.05, ahead.z);
@@ -87,7 +90,7 @@ export class CameraRig {
       case 'drone': {
         // Leave room above the canopy for Midtown while keeping the bike in the lower third.
         const skyline = route.category === 'city';
-        const b = at(skyline ? -56 : -42, lateral + (skyline ? 3 : 6));
+        const b = at(skyline ? -56 : -42, skyline ? 3 : 6);
         wantPos.set(b.x, b.y + (skyline ? 28 : 30), b.z);
         const f = at(22);
         wantLook.set(f.x, f.y + (skyline ? 13 : 0), f.z);

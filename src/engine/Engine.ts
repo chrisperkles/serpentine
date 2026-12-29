@@ -3,6 +3,7 @@ import {
   BloomEffect,
   EffectComposer,
   EffectPass,
+  FXAAEffect,
   RenderPass,
   ToneMappingEffect,
   ToneMappingMode,
@@ -15,6 +16,7 @@ import { preloadDemBest } from '../geo/elevation.ts';
 import { lonLatToWorld } from '../geo/mercator.ts';
 import { ESRI, sourcesFor } from '../geo/imagery.ts';
 import { loadOsmElements, parseOsm, type OsmWorld, type Polygon } from '../geo/osm.ts';
+import { lanePoint } from '../geo/lane.ts';
 import { pointAt, RouteIndex, type Route, type RoutePoint } from '../geo/route.ts';
 import { rideLight, applyTime, atmo, clearTunnels, TIMES } from './atmosphere.ts';
 import { Buildings } from './Buildings.ts';
@@ -83,6 +85,15 @@ interface World {
   signs: Signs | null;
   marks: SegmentMarks | null;
 }
+
+/**
+ * Sharpness on iOS: pixels per point and MSAA samples. An iPad 10 holds the first ones, a phone needs the middle ones to
+ * look right, and no list of models could say what lies between: the ride goes where the frame rate allows.
+ */
+const LITE_LEVELS = [[0.7, 0], [0.85, 0], [1, 0], [1, 2], [1, 4], [1.5, 4], [2, 4]] as const;
+const LITE_START = 2;
+/** More pixels than this only cost memory. */
+const LITE_PIXELS = 3e6;
 
 const QUALITY = {
   /** Fast on iPad and iPhone (lite.ts). */
@@ -233,7 +244,7 @@ export class Engine {
       new VignetteEffect({ offset: 0.32, darkness: 0.42 }),
       new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
     );
-    this.plainFinish = new EffectPass(this.camera, new VignetteEffect({ offset: 0.32, darkness: 0.42 }), new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }));
+    this.plainFinish = new EffectPass(this.camera, new FXAAEffect(), new VignetteEffect({ offset: 0.32, darkness: 0.42 }), new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }));
     this.composer.addPass(this.finish);
 
     this.sun.castShadow = true;
@@ -267,6 +278,11 @@ export class Engine {
   private scale = 1;
   private slowFor = 0;
   private fastFor = 0;
+  private level = LITE_START;
+  /** A level that was too slow, when it may be tried again, and how long to wait after the next failure (s). */
+  private tooSlow = { level: LITE_LEVELS.length as number, until: 0, wait: 60 };
+  /** The first seconds of a world compile and upload: they say nothing about the ride. */
+  private settled = 0;
 
   setFrameCap(fps: number) {
     this.fpsCap = fps;
@@ -306,7 +322,7 @@ export class Engine {
     this.quality = q;
     const cfg = this.preset;
     this.applyPasses();
-    this.scale = this.maxScale;
+    this.scale = this.isLite ? LITE_LEVELS[this.level][0] : this.maxScale;
     this.renderer.setPixelRatio(this.scale);
     this.sun.shadow.mapSize.set(cfg.shadow, cfg.shadow);
     this.sun.shadow.map?.dispose();
@@ -447,6 +463,7 @@ export class Engine {
     if (world.ocean) this.scene.add(world.ocean);
     this.scene.add(world.props, world.life);
     this.world = world;
+    this.settled = Infinity;
     if (this.pendingFog) this.setTime(this.timeId);
     shadow.build(frame, route.bounds).catch((e) => console.warn('terrain shadows unavailable', e));
     this.rig.snap();
@@ -588,6 +605,9 @@ export class Engine {
       setTimeout(check, 300);
     });
     // presets have baked OSM data and finish quickly; don't hold the start for slow Overpass servers
+    void decor.finally(() => {
+      if (this.world === world) this.settled = performance.now() / 1000 + 5;
+    });
     await Promise.race([decor, new Promise((r) => setTimeout(r, 5000))]);
     onProgress({ stage: 'Ready', fraction: 1 });
   }
@@ -1104,10 +1124,9 @@ export class Engine {
   }
 
   private placeRider(r: Rider, s: number, dir: 1 | -1, route: Route, lateral = this.lateral) {
-    const p = pointAt(route, s, tmp);
-    const h = p.heading + (dir < 0 ? Math.PI : 0);
-    r.position.set(p.x + Math.cos(h) * lateral, p.ele + ASPHALT_LIFT, p.z + Math.sin(h) * lateral);
-    r.rotation.set(-Math.atan((p.grade * dir) / 100), Math.PI - h, 0, 'YXZ');
+    const p = lanePoint(route, s, dir, lateral, tmp);
+    r.position.set(p.x, p.ele + ASPHALT_LIFT, p.z);
+    r.rotation.set(-Math.atan((p.grade * dir) / 100), Math.PI - p.heading, 0, 'YXZ');
   }
 
   private loop = (now = performance.now()) => {
@@ -1117,7 +1136,10 @@ export class Engine {
     this.lastFrame = now;
     this.clock.update();
     if (this.paused) return;
-    const dt = Math.min(this.clock.getDelta(), 0.1);
+    const took = this.clock.getDelta();
+    const dt = Math.min(took, 0.1);
+    // something was being built or compiled: no reason to draw less sharply
+    if (took > 0.4) this.settled = Math.max(this.settled, now / 1000 + 3);
     this.fpsAcc += dt;
     this.fpsFrames++;
     if (this.fpsAcc > 0.5) {
@@ -1170,6 +1192,7 @@ export class Engine {
       w.buildings?.update(this.camera.position);
       w.square?.update();
       w.life.update(dt, this.riderS, this.riderDir, this.riderSpeed, atmo.uTime.value);
+      if (lite.on) lite.eye.copy(this.camera.position);
       if (lite.on) this.nearOnly.update([w.props, w.life], this.camera.position, 130);
       w.shadow.update(this.renderer);
       // sun shadows follow the rider, or what a scripted camera looks at
@@ -1238,7 +1261,7 @@ export class Engine {
   private applyPasses() {
     const on = this.isLite;
     this.ao.enabled = !on;
-    this.composer.multisampling = on ? 0 : 4;
+    this.composer.multisampling = on ? LITE_LEVELS[this.level][1] : 4;
     const want = on ? this.plainFinish : this.finish;
     if (this.composer.passes.includes(want)) return;
     // the composer sends its last pass to the screen, so the other one has to leave
@@ -1253,12 +1276,13 @@ export class Engine {
     if (this.fps < target * 0.87) {
       this.slowFor++;
       this.fastFor = 0;
-    } else if (this.fps > target * 0.97) {
+    } else if (this.fps > target * (this.isLite ? 0.93 : 0.97)) {
       this.fastFor++;
       this.slowFor = 0;
     }
+    if (this.isLite) return this.adaptLevel();
     let next = this.scale;
-    if (this.slowFor >= 3) next = Math.max(this.isLite ? 0.7 : 1, this.scale - 0.15);
+    if (this.slowFor >= 3) next = Math.max(1, this.scale - 0.15);
     if (this.fastFor >= 10) next = Math.min(cap, this.scale + 0.1);
     if (Math.abs(next - this.scale) > 0.01) {
       this.scale = next;
@@ -1266,6 +1290,47 @@ export class Engine {
       this.renderer.setPixelRatio(next);
       this.resize();
     }
+  }
+
+  /** A phone shows few points on many pixels: below one pixel a point, or without MSAA, its picture falls apart. */
+  private get lowestLevel() {
+    return this.isPhone ? 3 : 0;
+  }
+
+  private get isPhone() {
+    return Math.min(this.canvas.clientWidth, this.canvas.clientHeight) < 500;
+  }
+
+  private adaptLevel() {
+    const now = performance.now() / 1000;
+    if (this.level < this.lowestLevel) this.setLevel(this.lowestLevel);
+    if (now < this.settled) {
+      this.slowFor = this.fastFor = 0;
+      return;
+    }
+    if (this.slowFor >= 4 && this.level > this.lowestLevel) {
+      this.tooSlow = { level: this.level, until: now + this.tooSlow.wait, wait: Math.min(600, this.tooSlow.wait * 2) };
+      this.setLevel(this.level - 1);
+    } else if (this.fastFor >= 8) {
+      this.fastFor = 0;
+      const next = this.level + 1;
+      const scale = LITE_LEVELS[next]?.[0] ?? Infinity;
+      const pixels = this.canvas.clientWidth * this.canvas.clientHeight * scale * scale;
+      if (scale > window.devicePixelRatio || pixels > LITE_PIXELS) return;
+      if (next < this.tooSlow.level || now > this.tooSlow.until) this.setLevel(next);
+    }
+  }
+
+  private setLevel(level: number) {
+    this.level = level;
+    this.slowFor = this.fastFor = 0;
+    // the frames in which the buffers change don't count
+    this.settled = performance.now() / 1000 + 1.5;
+    const [scale, samples] = LITE_LEVELS[level];
+    this.scale = scale;
+    this.composer.multisampling = samples;
+    this.renderer.setPixelRatio(scale);
+    this.resize();
   }
 
   private resize() {

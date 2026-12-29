@@ -4,6 +4,7 @@
 // their world matrices and visibility, and still culls every instance on its own.
 
 import * as THREE from 'three';
+import { lite } from './lite.ts';
 
 /** A layer no camera enables: the mesh is updated but never drawn. */
 const UNSEEN = 31;
@@ -22,11 +23,18 @@ interface Entry {
   shown: boolean;
   /** Matrix last copied, so that only what moved is uploaded again. */
   last: Float64Array;
+  /** Lite: drawn up to this far from the camera (m), and whether it is further away now. */
+  reach: number;
+  far: boolean;
 }
+
+/** Lite: people and what they carry, and the big parts of cars and buses, which show down a whole avenue. */
+const REACH_SMALL = 90, REACH_BIG = 260;
 
 class Batches extends THREE.Group {
   private entries: Entry[] = [];
   private top: THREE.Object3D;
+  private turn = 0;
 
   constructor(top: THREE.Object3D, entries: Entry[]) {
     super();
@@ -37,7 +45,19 @@ class Batches extends THREE.Group {
   // the last child of its root: everything it copies has its new world matrix by now
   updateMatrixWorld(force?: boolean) {
     super.updateMatrixWorld(force);
+    if (lite.on) {
+      // an eighth of them each frame: nobody walks far in between
+      this.turn = (this.turn + 1) % 8;
+      for (let i = this.turn; i < this.entries.length; i += 8) {
+        const e = this.entries[i], m = e.src.matrixWorld.elements;
+        e.far = Math.hypot(m[12] - lite.eye.x, m[14] - lite.eye.z) > e.reach;
+      }
+    }
     for (const e of this.entries) {
+      if (e.far) {
+        if (e.shown) e.batch.setVisibleAt(e.id, (e.shown = false));
+        continue;
+      }
       let shown = true;
       for (let o: THREE.Object3D | null = e.src; o && o !== this.top; o = o.parent) {
         if (!o.visible) {
@@ -138,7 +158,13 @@ export function batchMeshes(root: THREE.Object3D, still = false) {
     for (const m of meshes) {
       const id = batch.addInstance(ids.get(m.geometry)!);
       place(batch, id, m.matrixWorld);
-      if (!still || inLod(m, root)) entries.push({ src: m, batch, id, shown: true, last: Float64Array.from(m.matrixWorld.elements) });
+      if (!still || inLod(m, root)) {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        const big = m.geometry.boundingSphere!.radius * m.matrixWorld.getMaxScaleOnAxis() > 1.2;
+        // (what never moves may have its place in the geometry instead of the matrix)
+        const reach = still ? Infinity : big ? REACH_BIG : REACH_SMALL;
+        entries.push({ src: m, batch, id, shown: true, last: Float64Array.from(m.matrixWorld.elements), reach, far: false });
+      }
       m.layers.set(UNSEEN);
     }
     batches.push(batch);

@@ -4,6 +4,7 @@
 // texture and silhouette from the road and read as closed canopy from a drone.
 
 import * as THREE from 'three';
+import { lite } from './lite.ts';
 
 const CELL = 512;
 // side frame in model units (trees are height 1, crown radius ≤ ~0.4)
@@ -32,7 +33,8 @@ export function impostorGeometry(k: number, n: number, topY = TOP_Y): THREE.Buff
   const side = [[u0, 0], [u1, 0], [u1, 0.5], [u0, 0.5]];
   quad([[-HALF_W, Y0, 0], [HALF_W, Y0, 0], [HALF_W, Y1, 0], [-HALF_W, Y1, 0]], side);
   quad([[0, Y0, HALF_W], [0, Y0, -HALF_W], [0, Y1, -HALF_W], [0, Y1, HALF_W]], side);
-  quad([[-HALF_W, topY, HALF_W], [HALF_W, topY, HALF_W], [HALF_W, topY, -HALF_W], [-HALF_W, topY, -HALF_W]], [[u0, 0.5], [u1, 0.5], [u1, 1], [u0, 1]]);
+  // lite shows the cards from close by, where the one lying flat is a dark bar through the crown
+  if (!lite.on) quad([[-HALF_W, topY, HALF_W], [HALF_W, topY, HALF_W], [HALF_W, topY, -HALF_W], [-HALF_W, topY, -HALF_W]], [[u0, 0.5], [u1, 0.5], [u1, 1], [u0, 1]]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));

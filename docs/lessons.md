@@ -1133,3 +1133,16 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   the swap (`Rider.ready`), and a mirrored mesh needs a mirrored batch, or its faces are culled inside out.
 - **A material drawn both batched and plain is rebuilt at every switch**, so a batch takes its own copy, with the
   `onBeforeCompile` hook that `Material.copy` leaves behind.
+
+## 2026-12-29 · Bends and iPad
+
+- **At 30 km/h the bike crept through tight bends at 5 to 10, and in the sharpest ones went backwards.** The HUD was
+  right, the picture was not: the bike was drawn 1.7 m beside the centre line at the ride's own metre. On the inside of a
+  bend that lane is far shorter, and smoothing had already pulled the line's 4 m samples together. Limiting the offset
+  alone hardly helped. Fix: the bike moves along its own lane at an even pace, and what a bend is short of is spread over
+  60 m on either side. Rider, ghost, pacers, group and camera all go through `lanePoint`. Where: `src/geo/lane.ts`,
+  `scripts/test-lane.ts`.
+- **An iPhone 17 Pro Max draws London at 30 fps for 15 s, then at about 20 to 25, at any sharpness.** The same fixed loop then takes
+  two to three times as long, so iOS has lowered the clock. Extra work on the main thread or on a worker, breaks and
+  fewer frames in the queue all looked like a cure in one run and failed in the next. Measure such a fix twice, and in
+  the built app, before believing it.
