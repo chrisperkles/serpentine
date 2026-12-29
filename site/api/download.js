@@ -8,6 +8,9 @@ export function dmgUrl(location) {
   return version ? `${LATEST.replace('/latest', '')}/download/v${version}/Serpentine-${version}.dmg` : null;
 }
 
+// link checkers ask with HEAD
+export { GET as HEAD };
+
 export async function GET() {
   let file = null;
   try {

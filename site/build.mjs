@@ -7,6 +7,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guide, kilometres, minutes, toHtml, toMarkdown } from './text.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pub = join(here, '../public');
@@ -91,6 +92,22 @@ function steepest(h, km) {
   return Math.max(...h.slice(n).map((v, i) => ((v - h[i]) / metres) * 100));
 }
 
+const RIDER = 75;
+const BIKE = 8;
+const clock = (min) => `${Math.floor(Math.round(min) / 60)}:${String(Math.round(min) % 60).padStart(2, '0')} h`;
+/** For climbs: how long it takes, and the gradient of every kilometre. */
+const tables = (parts) => `## How long does it take?
+
+| Power | Time to the top |
+${[150, 200, 250, 300].map((w) => `| ${w} W (${(w / RIDER).toFixed(1)} W/kg) | ${clock(minutes(parts, w, RIDER + BIKE))} |`).join('\n')}
+
+An estimate for a rider of ${RIDER} kg on a bike of ${BIKE} kg at steady power, worked out with the same physics as the app.
+
+## Kilometre by kilometre
+
+| Kilometre | Height at the end | Average gradient |
+${parts.map((p, i) => `| ${p.to - p.from < 999 ? `Last ${num(Math.round((p.to - p.from) / 10) * 10)} m` : i + 1} | ${num(Math.round(p.high))} m | ${p.grade.toFixed(1).replace('-0.0', '0.0').replace('-', '−')} % |`).join('\n')}`;
+
 const COUNTRIES = { AT: 'Austria', FR: 'France', IT: 'Italy', ES: 'Spain', US: 'USA', AU: 'Australia', CA: 'Canada', UK: 'United Kingdom', BR: 'Brazil' };
 const KINDS = [['climb', 'Climbs'], ['rolling', 'Rolling'], ['flat', 'Flat'], ['city', 'City loops']];
 
@@ -112,11 +129,14 @@ const routes = filmed.map((r) => {
     ['Length', `${num(km)} km${r.loop ? ' per lap' : ''}`],
     ['Climbing', `${num(r.gain)} m`],
     ...(climb ? [['Average gradient', `${((r.gain / (r.lengthKm * 1000)) * 100).toFixed(1)} %`]] : []),
-    ['Steepest kilometre', `${steepest(heights, r.lengthKm).toFixed(1)} %`],
+    ['Steepest kilometre', `${Math.max(steepest(heights, r.lengthKm), ...kilometres(coords).filter((p) => p.to - p.from > 999).map((p) => p.grade)).toFixed(1)} %`],
     ['Highest point', `${num(top)} m`],
   ];
-  return { id: r.id, name: r.name, region: r.region, where, kind: r.category, km, gain: r.gain, top, summary, facts, svg: drawing(heights, r.lengthKm) };
+  const story = join(here, 'text/roads', `${r.id}.md`);
+  const text = [existsSync(story) ? readFileSync(story, 'utf8').trim() : '', climb ? tables(kilometres(coords)) : ''].filter(Boolean).join('\n\n');
+  return { id: r.id, name: r.name, region: r.region, where, kind: r.category, km, gain: r.gain, top, summary, facts, text, svg: drawing(heights, r.lengthKm) };
 });
+const guides = readdirSync(join(here, 'text/guides')).filter((f) => f.endsWith('.md')).sort().map((f) => ({ path: `/guides/${f.slice(0, -3)}`, ...guide(readFileSync(join(here, 'text/guides', f), 'utf8')) }));
 const short = (r) => `${Math.round(r.km)} km, ${num(r.gain)} m`;
 
 // questions: [text](url) is the only markup in faq.json
@@ -184,7 +204,7 @@ const SHARE = { src: '/share.jpg', w: 1200, h: 630, alt: 'Serpentine, the free Z
 
 const footer = `<footer>
   <div class="wrap">
-    <p class="links"><a class="brand" href="/">Serpentine</a> <a href="/download" data-event="Download" data-from="bottom">Download for Mac</a> <a href="${REPO}">Source code</a> <a href="/coffee" rel="nofollow" data-event="Coffee" data-from="bottom">Buy the developer a coffee</a> <a href="${X}" rel="me" data-event="X profile" data-from="bottom">@${owner.x} on X</a> <a href="/contact">Contact</a> <a href="/privacy">Imprint and privacy</a></p>
+    <p class="links"><a class="brand" href="/">Serpentine</a> <a href="/download" data-event="Download" data-from="bottom">Download for Mac</a> <a href="${REPO}">Source code</a> ${guides.map((g) => `<a href="${g.path}">${html(g.label)}</a>`).join(' ')} <a href="/coffee" rel="nofollow" data-event="Coffee" data-from="bottom">Buy the developer a coffee</a> <a href="${X}" rel="me" data-event="X profile" data-from="bottom">@${owner.x} on X</a> <a href="/contact">Contact</a> <a href="/privacy">Imprint and privacy</a></p>
     <p class="fine">Serpentine is an independent community project. It isn't connected to Zwift, Wahoo, Tacx, Elite, Saris or Strava; their names belong to them. All pictures show the app. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Aerial photos © basemap.at, PNOA © Instituto Geográfico Nacional (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and Esri, Maxar, Earthstar Geographics.</p>
   </div>
 </footer>`;
@@ -261,6 +281,7 @@ for (const r of routes) {
     ]),
     profile: r.svg,
     key,
+    text: r.text ? `<div class="prose">\n${toHtml(r.text)}\n</div>` : '',
     facts: r.facts.map(([k, v]) => `    <div><dd>${v}</dd><dt>${k}</dt></div>`).join('\n'),
     others: others.map((o) => `    <li><a href="/roads/${o.id}"><span>${html(o.name)}</span> <small>${short(o)}</small></a></li>`).join('\n'),
     footer,
@@ -270,9 +291,29 @@ for (const r of routes) {
 ${r.summary}
 
 ${r.facts.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
-
+${r.text ? `\n${toMarkdown(r.text)}\n` : ''}
 One of ${routes.length} real roads in [Serpentine](${url}/), a free, open-source indoor cycling app for smart trainers. [Download for Mac](${url}/download) (Apple silicon, macOS 12 or newer).
 `);
+}
+
+mkdirSync(join(dist, 'guides'));
+for (const g of guides) {
+  page('guide.html', `${g.path}.html`, {
+    title: html(g.title),
+    description: html(g.description),
+    clip: g.clip,
+    place: html(routes.find((r) => r.id === g.clip).name),
+    head: head({ path: g.path, title: g.title, text: g.description, image: { src: `/clips/${g.clip}.jpg`, w: 960, h: 540 }, alt: `A rider on ${routes.find((r) => r.id === g.clip).name} in Serpentine` }),
+    jsonld: ld([
+      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Serpentine', item: `${url}/` }, { '@type': 'ListItem', position: 2, name: g.title, item: `${url}${g.path}` }] },
+      { '@type': 'Article', headline: g.title, description: g.description, url: `${url}${g.path}`, inLanguage: 'en', dateModified: changed, image: `${url}/clips/${g.clip}.jpg`, author: person, publisher: person, about: { '@id': `${url}/#app` } },
+      app,
+    ]),
+    text: toHtml(g.text),
+    others: guides.filter((o) => o !== g).map((o) => `    <li><a href="${o.path}"><span>${html(o.label)}</span></a></li>`).join('\n'),
+    footer,
+  });
+  writeFileSync(join(dist, `${g.path}.md`), `# ${g.title}\n\n${toMarkdown(g.text)}\n\n[Download Serpentine for Mac](${url}/download) (free, Apple silicon, macOS 12 or newer).\n`);
 }
 
 // for agents: a short guide, and the start page without the markup around it
@@ -325,6 +366,7 @@ ${FACTS}
 ## Pages
 
 - [Start page as Markdown](${url}/index.md): everything on the site in one file, questions and answers included
+${guides.map((g) => `- [${g.title}](${url}${g.path}.md): ${g.description}`).join('\n')}
 - [Contact](${url}/contact.md)
 - [Imprint and privacy](${url}/privacy.md)
 
@@ -359,7 +401,7 @@ ${GUIDES}
 Serpentine is an independent community project. It isn't connected to Zwift, Wahoo, Tacx, Elite, Saris or Strava.
 `);
 
-const pages = ['/', ...routes.map((r) => `/roads/${r.id}`), '/contact', '/privacy'];
+const pages = ['/', ...guides.map((g) => g.path), ...routes.map((r) => `/roads/${r.id}`), '/contact', '/privacy'];
 writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map((p) => `  <url><loc>${url}${p}</loc><lastmod>${changed}</lastmod></url>`).join('\n')}

@@ -1,14 +1,13 @@
 [
-  { "road": "banff", "at": 4.4, "for": 2.6, "place": "Lake Minnewanka, Banff" },
-  { "road": "london", "at": 4.0, "for": 2.2, "place": "Tower Bridge, London" },
-  { "road": "gaisberg", "at": 3.4, "for": 2.0, "place": "Gaisberg, Salzburg" },
-  { "road": "rio", "at": 4.6, "for": 2.2, "place": "Copacabana, Rio de Janeiro" },
-  { "road": "stelvio", "at": 5.4, "for": 2.0, "place": "Passo dello Stelvio" },
-  { "road": "central-park", "at": 0.4, "for": 2.2, "place": "Central Park, New York" },
-  { "road": "formentor", "at": 3.8, "for": 2.2, "place": "Cap de Formentor, Mallorca" },
-  { "road": "vienna-ring", "at": 0.4, "for": 2.0, "place": "Ringstraße, Vienna" },
-  { "road": "wolfgangsee", "at": 4.4, "for": 2.2, "place": "Wolfgangsee, Salzkammergut" },
-  { "road": "ventoux", "at": 0.2, "for": 2.0, "place": "Mont Ventoux, Provence" },
-  { "road": "alpe-dhuez", "at": 0.6, "for": 2.0, "place": "Alpe d'Huez" },
-  { "road": "wachau", "at": 0.4, "for": 2.2, "place": "Wachau, Danube valley" }
+  { "id": "minnewanka", "road": "banff", "km": 10.95, "light": "golden", "speed": 9, "lateral": 0.8, "for": 2.8, "place": "Lake Minnewanka, Banff", "camera": { "around": [46, 30], "away": 4.2, "up": [0.8, 1.2], "fov": 52, "rider": [0.57, 0.5] } },
+  { "id": "tower-bridge", "road": "london", "km": 18.69, "light": "golden", "speed": 8, "for": 2.4, "place": "Tower Bridge, London", "camera": { "around": [-34, -24], "away": [4.2, 5], "up": [0.6, 0.8], "fov": 64, "rider": [0.58, 0.54] } },
+  { "id": "copacabana", "road": "rio", "km": 5.79, "light": "morning", "speed": 9, "for": 2.4, "place": "Copacabana, Rio de Janeiro", "camera": { "around": [-150, -136], "away": [7, 6], "up": [2.8, 1.6], "fov": 56, "rider": [0.57, 0.54] } },
+  { "id": "gaisberg-climb", "road": "gaisberg", "km": 5.8, "light": "golden", "speed": 5.5, "for": 2.2, "place": "Gaisberg, Salzburg", "camera": { "around": [-108, -88], "away": [3.8, 4], "up": [0.9, 1.1], "fov": 50, "rider": [0.57, 0.5] } },
+  { "id": "formentor", "road": "formentor", "km": 5.12, "light": "golden", "speed": 7, "for": 2.8, "place": "Cap de Formentor, Mallorca", "camera": { "around": [-14, -8], "away": [5, 11], "up": [1.2, 6.5], "fov": 55, "rider": [0.57, 0.53] } },
+  { "id": "central-park", "road": "central-park", "km": 8.9, "light": "golden", "speed": 9, "for": 2.4, "place": "Central Park, New York", "camera": { "around": [172, 160], "away": [6.5, 5], "up": [0.7, 0.9], "fov": 50, "rider": [0.57, 0.5] } },
+  { "id": "rathaus", "road": "vienna-ring", "km": 3.2, "light": "golden", "speed": 9, "for": 2.2, "place": "Ringstraße, Vienna", "camera": { "around": [68, 58], "away": [4.6, 4.4], "up": [0.9, 1.1], "fov": 62, "rider": [0.58, 0.55] } },
+  { "id": "sa-calobra", "road": "sa-calobra", "km": 9.49, "light": "golden", "speed": 6, "for": 2.6, "place": "Sa Calobra, Mallorca", "camera": { "around": [-2, -6], "away": [13, 9], "up": [3, 1.6], "fov": 54, "rider": [0.57, 0.52] } },
+  { "id": "grossglockner", "road": "grossglockner", "km": 20.005, "light": "golden", "speed": 6, "for": 2.4, "place": "Großglockner High Alpine Road", "camera": { "around": [168, 158], "away": [9, 13], "up": [2, 4.2], "fov": 52, "rider": [0.57, 0.55] } },
+  { "id": "wolfgangsee", "road": "wolfgangsee", "km": 16.2, "light": "golden", "speed": 10, "for": 2.2, "place": "Wolfgangsee, Salzkammergut", "camera": { "around": [132, 112], "away": [5.5, 5], "up": [0.8, 1], "fov": 52, "rider": [0.57, 0.5] } },
+  { "id": "nebelmeer", "road": "gaisberg", "km": 9.705, "light": "inversion", "speed": 6, "lateral": 1, "for": 2.6, "place": "Above the fog, Gaisberg", "camera": { "around": [18, 28], "away": [5.5, 9], "up": [2.2, 5.5], "fov": 54, "rider": [0.57, 0.55] } }
 ]

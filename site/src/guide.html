@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+{{head}}
+<script type="application/ld+json">{{jsonld}}</script>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="/">Serpentine</a>
+  <nav aria-label="Main"><a href="/#roads">All roads</a> <a href="/#faq">Questions</a></nav>
+</header>
+<main class="wrap road">
+  <h1 class="long">{{title}}</h1>
+  <figure>
+    <video src="/clips/{{clip}}.webm" poster="/clips/{{clip}}.jpg" controls muted loop playsinline preload="none" aria-label="A short ride on {{place}}, as it looks in Serpentine"></video>
+  </figure>
+  <div class="prose">
+{{text}}
+  </div>
+  <div class="actions after">
+    <a class="btn mac" href="/download" data-event="Download" data-from="guide">Download for Mac</a>
+    <a class="btn line" href="/#roads">See the roads</a>
+  </div>
+  <h2>Read on</h2>
+  <ul class="others">
+{{others}}
+  </ul>
+</main>
+{{footer}}
+<script src="/count.js"></script>
+</body>
+</html>
