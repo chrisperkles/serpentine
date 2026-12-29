@@ -80,7 +80,8 @@ function readJson<T>(file: string): T | null {
 
 function writeJson(file: string, value: unknown) {
   mkdirSync(join(file, '..'), { recursive: true });
-  writeFileSync(`${file}.tmp`, JSON.stringify(value, null, 1));
+  // the settings hold the login (src/sync), so nobody else on this Mac may read them
+  writeFileSync(`${file}.tmp`, JSON.stringify(value, null, 1), { mode: 0o600 });
   renameSync(`${file}.tmp`, file);
 }
 

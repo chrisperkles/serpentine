@@ -66,9 +66,8 @@ export function activeProfile(): string {
   return listProfiles().some((p) => p.id === id) ? id : MAIN;
 }
 
-/** Storage key for the active rider: the main profile keeps the original key. */
-export function profileKey(base: string, sep = '.'): string {
-  const id = activeProfile();
+/** Storage key for a rider, the active one by default: the main profile keeps the original key. */
+export function profileKey(base: string, sep = '.', id = activeProfile()): string {
   return id === MAIN ? base : `${base}${sep}${id}`;
 }
 
@@ -99,20 +98,23 @@ export function takeOpenSettings(): boolean {
 }
 
 /** Keep the picker's name and colour in step with the rider's settings. */
-export function touchProfile(name: string, kit: string) {
-  const id = activeProfile();
+export function touchProfile(name: string, kit: string, id = activeProfile()) {
   write(LIST_KEY, listProfiles().map((p) => (p.id === id ? { ...p, name: name || p.name, kit } : p)));
 }
 
 /** Jersey colours offered to new riders. */
 export const KITS = ['#2e7de8', '#1fa67a', '#d4458f', '#f0a020', '#7b5cd6', '#e8442e'];
 
+/** Ids of removed riders. Their rides stay on disk, so nobody new may get such an id and with it the rides. */
+const REMOVED_KEY = 'serpentine.profilesRemoved';
+
 /** New rider with default settings; returns its id. */
 export function addProfile(name: string): string {
   const list = listProfiles();
+  const taken = new Set([...list.map((p) => p.id), ...read<string[]>(REMOVED_KEY, [])]);
   let n = list.length;
   let id = `r${n}`;
-  while (list.some((p) => p.id === id)) id = `r${++n}`;
+  while (taken.has(id)) id = `r${++n}`;
   const kit = KITS.find((k) => !list.some((p) => p.kit.toLowerCase() === k)) ?? KITS[list.length % KITS.length]!;
   write(LIST_KEY, [...list, { id, name: name.trim() || 'Rider', kit }]);
   // a new rider starts at Zwift's 50 % gradient difficulty; 100 % is a choice
@@ -123,6 +125,7 @@ export function addProfile(name: string): string {
 /** Remove a rider's profile and local settings. Their rides stay on disk. The main profile stays. */
 export function removeProfile(id: string) {
   if (id === MAIN) return;
+  write(REMOVED_KEY, [...new Set([...read<string[]>(REMOVED_KEY, []), id])]);
   write(LIST_KEY, listProfiles().filter((p) => p.id !== id));
   try {
     for (const k of [`serpentine.settings.${id}`, `serpentine.devices.${id}`]) localStorage.removeItem(k);

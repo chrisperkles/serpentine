@@ -11,6 +11,7 @@ import { WorkoutDetail, WorkoutList } from './WorkoutLibrary.tsx';
 import { host } from '../../native/host.ts';
 
 export function TrainTab({
+  planVersion,
   workouts,
   settings,
   rides,
@@ -19,6 +20,8 @@ export function TrainTab({
   onWorkoutsChanged,
   onImportZwo,
 }: {
+  /** Goes up when a sync may have brought another plan. */
+  planVersion: number;
   workouts: Workout[];
   settings: AppSettings;
   rides: RideSummary[];
@@ -36,6 +39,8 @@ export function TrainTab({
     <div className="train-tab">
       <div className="train-plan">
         <PlanPanel
+          // the plan may be another one after a sync; the old one must not be saved over it
+          key={planVersion}
           ftp={settings.ftp}
           rides={planRides}
           routes={routes}

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { hub } from '../devices/index.ts';
 import type { DeviceInfo, DeviceRole, Metrics, ShiftingMode } from '../devices/types.ts';
 import type { LiveState, RideSession } from '../sim/session.ts';
+import { sync } from '../sync/service.ts';
+import { onArrival } from '../sync/signal.ts';
 
 interface HubSnapshot {
   metrics: Metrics;
@@ -113,4 +115,16 @@ export function useBattery(): Battery | null {
     };
   }, []);
   return state;
+}
+
+/** What Settings shows about the sync. */
+export function useSync() {
+  return useSyncExternalStore(sync.subscribe, sync.snapshot);
+}
+
+/** Counts up whenever the sync changed something on this device, to read it again. */
+export function useArrivals(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => onArrival(() => setN((x) => x + 1)), []);
+  return n;
 }

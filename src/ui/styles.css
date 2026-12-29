@@ -4341,3 +4341,164 @@ a.btn {
 .overlay.dropout .o-main {
   color: var(--g2);
 }
+
+/* ---------- account ---------- */
+
+.account-card .row,
+.account-form .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+}
+
+.account-card .account-more {
+  gap: 6px 20px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.account-form .link {
+  font-size: 13px;
+}
+
+.account-state {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.account-state b,
+.account-state small {
+  display: block;
+}
+
+.account-state b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.account-state small {
+  color: var(--mist);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-state .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffb454;
+}
+
+.account-state .dot.ok {
+  background: var(--g0);
+  box-shadow: 0 0 8px var(--g0);
+}
+
+.account-error {
+  margin: 0 0 12px;
+  color: #ffb0a4;
+}
+
+.account-form {
+  display: grid;
+  gap: 14px;
+}
+
+.account-card .account-form,
+.account-card .recovery-code {
+  margin-bottom: 16px;
+}
+
+.account-form p,
+.account-form .text-field {
+  margin: 0;
+}
+
+.recovery-code {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.recovery-code output,
+.text-field .code-input {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+.recovery-code output {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.recovery-code p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.account-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.account-who select {
+  background: var(--ink-2);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 4px;
+  padding: 6px 10px;
+  color: var(--snow);
+  font: inherit;
+}
+
+.account-busy {
+  margin: 0;
+  color: var(--mist);
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.welcome-ways section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.welcome-ways h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.welcome-ways .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+@media (max-width: 560px) {
+  .welcome-ways {
+    grid-template-columns: 1fr;
+  }
+}

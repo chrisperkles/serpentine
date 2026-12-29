@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { KITS } from '../sim/profiles.ts';
 import type { AppSettings } from '../sim/storage.ts';
+import { canSync } from '../sync/seal.ts';
+import { syncIsOn } from '../sync/signal.ts';
 import { useTouch } from './hooks.ts';
+import { AccountForm } from './home/AccountForm.tsx';
 import { NumberField } from './home/shared.tsx';
 import { Avatar } from './RiderPicker.tsx';
 
@@ -10,7 +13,7 @@ const estimateFtp = (kg: number) => Math.round((kg * 2.5) / 5) * 5;
 
 /** First start: who's riding, what they weigh and what they can push, so speeds on the climbs and workout
  * targets fit from the first ride. The rest has sensible defaults under Settings. */
-export function Welcome({ settings, onDone }: { settings: AppSettings; onDone: (s: AppSettings) => void }) {
+export function Welcome({ settings, onDone, onJoined }: { settings: AppSettings; onDone: (s: AppSettings) => void; onJoined: () => void }) {
   // on a phone the keyboard would cover half of the first thing a new rider sees
   const touch = useTouch();
   const [name, setName] = useState('');
@@ -19,6 +22,56 @@ export function Welcome({ settings, onDone }: { settings: AppSettings; onDone: (
   const [ftp, setFtp] = useState<number | null>(null);
   const [kit, setKit] = useState(KITS[KITS.length - 1]!);
   const shownFtp = ftp ?? estimateFtp(weight);
+  // with an account already there (the page was reloaded halfway), only the rider is missing
+  const [step, setStep] = useState<'choose' | 'rider' | 'create' | 'login'>(() => (syncIsOn() || !canSync() ? 'rider' : 'choose'));
+
+  if (step === 'choose') {
+    return (
+      <div className="modal welcome">
+        <div className="rider-card welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+          <div>
+            <h2 id="welcome-title">Welcome to Serpentine</h2>
+            <p className="muted">Real roads on your smart trainer. How do you want to ride?</p>
+          </div>
+          <div className="welcome-ways">
+            <section>
+              <h3>Just on this device</h3>
+              <p className="muted small">No account. Your rides stay here, and you can add an account any time.</p>
+              <div className="row">
+                <button className="btn small" onClick={() => setStep('rider')}>
+                  Start without account
+                </button>
+              </div>
+            </section>
+            <section>
+              <h3>On all your devices</h3>
+              <p className="muted small">With a free account, your rides and plans are the same on every device.</p>
+              <div className="row">
+                <button className="btn small" onClick={() => setStep('create')}>
+                  Create account
+                </button>
+                <button className="btn ghost small" onClick={() => setStep('login')}>
+                  Log in
+                </button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (step !== 'rider') {
+    return (
+      <div className="modal welcome">
+        <div className="rider-card welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+          {/* a new account has nobody in it yet: the rider comes next. Logging in brings them along. */}
+          <AccountForm mode={step} fresh onDone={(empty) => (empty ? setStep('rider') : onJoined())} onCancel={() => setStep('choose')} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="modal welcome">
       <form

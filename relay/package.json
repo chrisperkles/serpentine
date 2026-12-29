@@ -1,11 +1,13 @@
 {
   "name": "serpentine-relay",
   "private": true,
-  "description": "Group rides for Serpentine: one Cloudflare Durable Object per room passes positions between riders.",
+  "description": "Serpentine's two small servers on Cloudflare: group rides (docs/multiplayer.md) and accounts with sync (docs/sync.md).",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8787",
+    "dev:sync": "wrangler dev --config wrangler.sync.jsonc --port 8788 --var REGION:",
     "deploy": "wrangler deploy",
+    "deploy:sync": "wrangler deploy --config wrangler.sync.jsonc",
     "types": "wrangler types",
     "typecheck": "wrangler types && tsc --noEmit"
   },

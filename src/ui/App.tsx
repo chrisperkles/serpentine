@@ -30,6 +30,8 @@ import { needsPick, takeOpenSettings } from '../sim/profiles.ts';
 import { Hud } from './Hud.tsx';
 import { BatteryWarning, lowBattery } from './BatteryWarning.tsx';
 import { useBattery } from './hooks.ts';
+import { sync } from '../sync/service.ts';
+import { onArrival } from '../sync/signal.ts';
 import { Loading } from './Loading.tsx';
 import { profileFromCoords, type ProfileData } from './profile.ts';
 import { Summary, type SummaryData } from './Summary.tsx';
@@ -149,6 +151,14 @@ export function App() {
   useEffect(() => {
     engine?.setQuality(settings.quality);
   }, [engine, settings.quality]);
+
+  // sync between devices (src/sync): never while a ride loads or runs. What comes in may be the rider's settings.
+  useEffect(() => {
+    const off = onArrival(() => setSettingsState(loadSettings()));
+    sync.start();
+    return off;
+  }, []);
+  useEffect(() => sync.hold(screen === 'loading' || screen === 'ride'), [screen]);
 
   // invite links in the Mac app: the one that opened it, then any while it runs
   useEffect(() => {

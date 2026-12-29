@@ -2,7 +2,7 @@
 // Documents folder, which the Files app shows. The web view's IndexedDB stays the store the app reads.
 
 import { encodeFit, fitFileName } from '../sim/fit.ts';
-import { toBase64 } from '../sim/storage.ts';
+import { toBase64 } from '../sync/base64.ts';
 import type { RideRecord } from '../sim/types.ts';
 
 /** The calls of @capacitor/filesystem we use. */

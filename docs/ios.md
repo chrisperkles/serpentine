@@ -107,6 +107,7 @@ Note device, iOS version and trainer. Keep Safari's Web Inspector open the first
 - [ ] **Heart-rate strap**: connects and shows bpm.
 - [ ] **Zwift Ride**: both sides appear in the list. Unlock it in the Zwift app first. Shifting and buttons work.
 - [ ] **Power meter**, if you have one: connects, and the trainer is not offered twice.
+- [ ] **Account**: log in under Settings, Account. Rides from the Mac appear in History, and a ride from here on the Mac.
 - [ ] **Reconnect**: force-quit and reopen. Saved devices come back without picking. Try with the strap taken off and
       put on a minute later.
 - [ ] **Drop-out**: unplug the trainer mid-ride. The ride pauses and carries on when it is back.

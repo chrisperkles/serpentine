@@ -10,6 +10,7 @@ import { useCanvas } from './hooks.ts';
 import type { GroupRide } from '../net/group.ts';
 import { GroupResults } from './GroupHud.tsx';
 import { host } from '../native/host.ts';
+import { syncIsOn } from '../sync/signal.ts';
 
 export interface SummaryData {
   record: RideRecord;
@@ -158,7 +159,7 @@ export function Summary({
           {onDelete &&
             (confirmDelete ? (
               <button className="btn danger" onClick={onDelete}>
-                Delete for good
+                {syncIsOn() ? 'Delete on all devices' : 'Delete for good'}
               </button>
             ) : (
               <button className="link danger" onClick={() => setConfirmDelete(true)}>

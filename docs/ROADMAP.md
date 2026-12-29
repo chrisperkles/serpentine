@@ -36,6 +36,9 @@ Extensions that add Web Bluetooth to Safari ([issue 2](https://github.com/chrisp
 second way in, for riders who don't want to install an app. They need Serpentine on a public HTTPS address, which
 doesn't exist today.
 
+- **Accounts** ([sync.md](sync.md)): built and tested in browsers. Missing: a Mac and an iPad in real use, and a line in the
+  website's privacy page when it is released. Later: log in by scanning a code from another device.
+
 ## 3. Windows
 
 It already runs from source in Chrome or Edge, and

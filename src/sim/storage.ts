@@ -5,6 +5,8 @@ import type { ActivePlan } from '../training/plans.ts';
 import type { Workout } from '../workouts/types.ts';
 import { DEFAULT_CUSTOM_DRIVETRAIN } from './drivetrain.ts';
 import type { RiderSettings } from './session.ts';
+import { toBase64 } from '../sync/base64.ts';
+import { noteDeleted, noteSaved, localChange } from '../sync/signal.ts';
 import { encodeFit } from './fit.ts';
 import { activeProfile, activeProfileName, MAIN, profileKey, touchProfile } from './profiles.ts';
 import type { RideRecord } from './types.ts';
@@ -91,6 +93,7 @@ export function saveSettings(s: AppSettings) {
     /* storage blocked */
   }
   touchProfile(s.name, s.kit);
+  localChange();
 }
 
 export interface RideSummary {
@@ -136,12 +139,6 @@ function hasApi(): Promise<boolean> {
   return apiState;
 }
 
-export function toBase64(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
 async function putRide(rec: RideRecord, summary: RideSummary, rider?: string) {
   const res = await fetch(`/api/rides/${rec.id}`, {
     method: 'PUT',
@@ -152,9 +149,14 @@ async function putRide(rec: RideRecord, summary: RideSummary, rider?: string) {
 }
 
 export async function saveRide(rec: RideRecord, summary: RideSummary) {
-  summary = { ...summary, profile: summary.profile ?? activeProfile() };
+  await storeRide(rec, { ...summary, profile: summary.profile ?? activeProfile() }, loadSettings().name);
+  noteSaved(`ride:${rec.id}`);
+}
+
+/** Put a ride on disk, for any rider; `rider` is the name in its file name. */
+export async function storeRide(rec: RideRecord, summary: RideSummary, rider: string) {
   if (await hasApi()) {
-    await putRide(rec, summary, loadSettings().name);
+    await putRide(rec, summary, rider);
     return;
   }
   // first, so the ride is on disk even if the web view's storage refuses it
@@ -165,8 +167,14 @@ export async function saveRide(rec: RideRecord, summary: RideSummary) {
 }
 
 export async function deleteRide(id: string) {
+  noteDeleted(`ride:${id}`);
+  await dropRide(id);
+}
+
+export async function dropRide(id: string) {
   if (await hasApi()) {
-    await fetch(`/api/rides/${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/rides/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error(`Deleting ride failed: ${res.status}`);
     return;
   }
   await host.rideCopy?.remove(id).catch((e: unknown) => console.warn('[rides] copy not removed', e));
@@ -193,17 +201,21 @@ async function migrate() {
   if (local.length) await set('rides', []);
 }
 
-/** Rides of the active rider profile. */
-export async function listRides(): Promise<RideSummary[]> {
+/** Rides of every rider on this device; throws when they can't be read. */
+export async function allRides(): Promise<RideSummary[]> {
+  let list: RideSummary[];
   if (await hasApi()) {
     await migrate();
-    try {
-      return ((await (await fetch('/api/rides')).json()) as RideSummary[]).filter(mine);
-    } catch {
-      return [];
-    }
-  }
-  return (await safeGet<RideSummary[]>('rides', [])).filter(mine);
+    const res = await fetch('/api/rides');
+    if (!res.ok) throw new Error(`Reading rides failed: ${res.status}`);
+    list = (await res.json()) as RideSummary[];
+  } else list = (await get<RideSummary[]>('rides')) ?? [];
+  return list.map((r) => (r.profile ? r : { ...r, profile: MAIN }));
+}
+
+/** Rides of the active rider profile. */
+export async function listRides(): Promise<RideSummary[]> {
+  return (await allRides().catch(() => [])).filter(mine);
 }
 
 export async function getRide(id: string): Promise<RideRecord | undefined> {
@@ -266,60 +278,83 @@ function migrateList(key: 'routes' | 'workouts'): Promise<void> {
   return p;
 }
 
+/** Throws when the list can't be read: saving on top of an empty one would wipe it. */
 async function readList<T>(key: 'routes' | 'workouts'): Promise<T[]> {
   if (await hasApi()) {
     await migrateList(key);
-    try {
-      return (await storeGet<T[]>(key)) ?? [];
-    } catch {
-      return [];
-    }
+    return (await storeGet<T[]>(key)) ?? [];
   }
-  return safeGet<T[]>(key, []);
+  return (await get<T[]>(key)) ?? [];
 }
 
-async function writeList<T>(key: 'routes' | 'workouts', list: T[]) {
-  if (await hasApi()) await storePut(key, list);
-  else await set(key, list);
+let editing: Promise<unknown> = Promise.resolve();
+/** One change to the lists at a time: the app and a sync may both want to add something. */
+function editList<T>(key: 'routes' | 'workouts', change: (list: T[]) => T[]): Promise<void> {
+  const next = editing.then(async () => {
+    const list = change(await readList<T>(key));
+    if (await hasApi()) await storePut(key, list);
+    else await set(key, list);
+  });
+  editing = next.catch(() => {});
+  return next;
 }
+
+const putFirst =
+  <T extends { id: string }>(x: T) =>
+  (list: T[]) => [x, ...list.filter((y) => y.id !== x.id)];
+const without =
+  (id: string) =>
+  <T extends { id: string }>(list: T[]) => list.filter((x) => x.id !== id);
+
+export const readRoutes = () => readList<RouteData>('routes');
+export const readWorkouts = () => readList<Workout>('workouts');
+export const storeRoute = (r: RouteData) => editList<RouteData>('routes', putFirst(r));
+export const storeWorkout = (w: Workout) => editList<Workout>('workouts', putFirst(w));
+export const dropRoute = (id: string) => editList<RouteData>('routes', without(id));
+export const dropWorkout = (id: string) => editList<Workout>('workouts', without(id));
 
 export function listCustomRoutes(): Promise<RouteData[]> {
-  return readList<RouteData>('routes');
+  return readRoutes().catch(() => []);
 }
 
 export async function saveCustomRoute(r: RouteData) {
-  const list = await listCustomRoutes();
-  await writeList('routes', [r, ...list.filter((x) => x.id !== r.id)]);
+  await storeRoute(r);
+  noteSaved(`route:${r.id}`);
 }
 
 export async function deleteCustomRoute(id: string) {
-  await writeList('routes', (await listCustomRoutes()).filter((x) => x.id !== id));
+  noteDeleted(`route:${id}`);
+  await dropRoute(id);
 }
 
 export function listCustomWorkouts(): Promise<Workout[]> {
-  return readList<Workout>('workouts');
+  return readWorkouts().catch(() => []);
 }
 
 export async function saveCustomWorkout(w: Workout) {
-  const list = await listCustomWorkouts();
-  await writeList('workouts', [w, ...list.filter((x) => x.id !== w.id)]);
+  await storeWorkout(w);
+  noteSaved(`workout:${w.id}`);
 }
 
 // the training plan is per rider: 'plan' for the main profile, 'plan-<id>' for the others
-export async function getActivePlan(): Promise<ActivePlan | null> {
-  const key = profileKey('plan', '-');
-  if (await hasApi()) {
-    try {
-      return await storeGet<ActivePlan>(key);
-    } catch {
-      return null;
-    }
-  }
-  return safeGet<ActivePlan | null>(key, null);
+export function getActivePlan(): Promise<ActivePlan | null> {
+  return readPlan(activeProfile()).catch(() => null);
 }
 
 export async function saveActivePlan(p: ActivePlan | null) {
-  const key = profileKey('plan', '-');
+  await storePlan(activeProfile(), p);
+  localChange();
+}
+
+/** Throws when the plan can't be read. */
+export async function readPlan(rider: string): Promise<ActivePlan | null> {
+  const key = profileKey('plan', '-', rider);
+  if (await hasApi()) return storeGet<ActivePlan>(key);
+  return (await get<ActivePlan>(key)) ?? null;
+}
+
+export async function storePlan(rider: string, p: ActivePlan | null) {
+  const key = profileKey('plan', '-', rider);
   if (await hasApi()) await storePut(key, p);
   else if (p) await set(key, p);
   else await del(key);

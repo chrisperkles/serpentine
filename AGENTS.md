@@ -66,8 +66,10 @@ $env:SERPENTINE_DATA="$env:TEMP\serpentine-test"; npx vite --port 5299 --strictP
   storage, rider profiles, Strava client. `src/devices/`: trainers, sensors, Zwift Ride. `src/training/` and
   `src/workouts/`: plans, ramp test, workouts. `src/ui/`: React.
 - `public/`: baked data per route (`routes/`, `osm/`, `trees/`, `dem/`, `bridges/`, `scenes/`), models and textures.
-- `server/`: the local API. `electron/`: the Mac app ([docs/releasing.md](docs/releasing.md)). `relay/`: the group-ride
-  server ([docs/multiplayer.md](docs/multiplayer.md)).
+- `server/`: the local API. `electron/`: the Mac app ([docs/releasing.md](docs/releasing.md)). `relay/`: two
+  small servers, for group rides ([docs/multiplayer.md](docs/multiplayer.md)) and for accounts.
+- `src/sync/`: accounts and sync between devices ([docs/sync.md](docs/sync.md)). A new setting has to be sorted into
+  `local.ts` there.
 - `site/`: the landing page, on its own ([site/README.md](site/README.md)). `scripts/stats.mjs` counts downloads once a day.
 - `scripts/`: bakes (`bake-*`), capture (`shots-set.mjs`, `match-shots.mjs`, `flyover.mjs`), probes, tests (`test-*`).
 - `docs/art/`: art direction, one brief per route, the scorecard. `docs/lessons.md`: what past fixes taught us.

@@ -1,0 +1,21 @@
+{
+  // The sync server (docs/sync.md), a worker of its own next to the group rides. Deploy: npm run deploy:sync
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "serpentine-sync",
+  "main": "src/sync/index.ts",
+  "compatibility_date": "2026-10-25",
+  "durable_objects": {
+    "bindings": [
+      { "name": "ACCOUNTS", "class_name": "Account" },
+      { "name": "VAULTS", "class_name": "Vault" }
+    ]
+  },
+  // where the copies are kept; `npm run dev:sync` leaves it out, a local worker has no regions
+  "vars": { "REGION": "eu" },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account", "Vault"] }],
+  // per address and minute; a first sync of years of riding takes a few dozen requests
+  "ratelimits": [
+    { "name": "REQUESTS", "namespace_id": "2601", "simple": { "limit": 120, "period": 60 } },
+    { "name": "CREATES", "namespace_id": "2602", "simple": { "limit": 15, "period": 60 } }
+  ]
+}

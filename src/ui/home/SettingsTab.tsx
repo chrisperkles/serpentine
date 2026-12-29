@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { clearTileCache, tileCacheStats } from '../../geo/tileCache.ts';
 import { activeProfile, MAIN, removeProfile, switchProfile } from '../../sim/profiles.ts';
 import { openRidesFolder, type AppSettings } from '../../sim/storage.ts';
+import { AccountCard } from './AccountCard.tsx';
 import { DrivetrainSection } from './DrivetrainSection.tsx';
 import { ColorField, DevicesPanel, NumberField } from './shared.tsx';
 import { StravaCard } from './StravaCard.tsx';
+import { sync } from '../../sync/service.ts';
+import { syncIsOn } from '../../sync/signal.ts';
 import { host } from '../../native/host.ts';
 
 export function SettingsTab({
@@ -40,7 +43,9 @@ export function SettingsTab({
           <button
             className="btn ghost small remove-rider"
             onClick={() => {
-              if (!confirm(`Remove ${settings.name} as a rider? Their rides stay in the rides folder.`)) return;
+              const where = syncIsOn() ? ' on all your devices' : '';
+              if (!confirm(`Remove ${settings.name} as a rider${where}? Their rides stay in the rides folder.`)) return;
+              sync.riderRemoved(activeProfile());
               removeProfile(activeProfile());
               switchProfile(MAIN);
             }}
@@ -49,6 +54,8 @@ export function SettingsTab({
           </button>
         )}
       </section>
+
+      <AccountCard />
 
       <section>
         <h2>Trainer</h2>

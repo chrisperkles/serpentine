@@ -14,7 +14,7 @@ import { markWelcomed, needsPick, needsWelcome } from '../sim/profiles.ts';
 import type { QueuedRoute } from '../sim/queue.ts';
 import { Contours } from './Contours.tsx';
 import { History } from './History.tsx';
-import { useHub } from './hooks.ts';
+import { useArrivals, useHub } from './hooks.ts';
 import { profileFromCoords } from './profile.ts';
 import { Avatar, RiderPicker } from './RiderPicker.tsx';
 import { Welcome } from './Welcome.tsx';
@@ -22,6 +22,8 @@ import { RideTab } from './home/RideTab.tsx';
 import { SettingsTab } from './home/SettingsTab.tsx';
 import { DevicesPanel, SHOWCASE, type RideMode, type RouteEntry } from './home/shared.tsx';
 import { TrainTab } from './home/TrainTab.tsx';
+
+const customEntry = (data: RouteData): RouteEntry => ({ data, profile: profileFromCoords(data.coords), custom: true });
 
 const RouteBuilder = lazy(() => import('./RouteBuilder.tsx').then((m) => ({ default: m.RouteBuilder })));
 
@@ -108,7 +110,7 @@ export function Home({
         return { data: { ...data, source: 'brouter' as const }, profile: profileFromCoords(data.coords), custom: false };
       }),
     );
-    const custom = (await listCustomRoutes()).map((data) => ({ data, profile: profileFromCoords(data.coords), custom: true }));
+    const custom = (await listCustomRoutes()).map(customEntry);
     const showcase = (r: RouteEntry) => (SHOWCASE.has(r.data.id) ? 0 : 1);
     setRoutes([...custom, ...presets.sort((a, b) => showcase(a) - showcase(b))]);
   };
@@ -118,6 +120,20 @@ export function Home({
     void listCustomWorkouts().then(setCustomWorkouts);
     void listRides().then(setRides);
   }, []);
+
+  // something came in from another device
+  const arrivals = useArrivals();
+  const [planVersion, setPlanVersion] = useState(0);
+  useEffect(() => {
+    if (!arrivals) return;
+    void listCustomRoutes().then((list) => setRoutes((all) => [...list.map(customEntry), ...all.filter((r) => !r.custom)]));
+    void listCustomWorkouts().then(setCustomWorkouts);
+    // the plan is worked out from the rides, so it reads again once they are there
+    void listRides().then((list) => {
+      setRides(list);
+      setPlanVersion(arrivals);
+    });
+  }, [arrivals]);
 
   useEffect(() => store('serpentine.route', routeId), [routeId]);
   useEffect(() => store('serpentine.mode', mode), [mode]);
@@ -238,6 +254,7 @@ export function Home({
         )}
         {tab === 'train' && (
           <TrainTab
+            planVersion={planVersion}
             workouts={workouts}
             settings={settings}
             rides={rides}
@@ -285,6 +302,11 @@ export function Home({
       {welcome && (
         <Welcome
           settings={settings}
+          onJoined={() => {
+            markWelcomed();
+            // everything reads the riders that came in, and asks who's riding if there are several
+            location.reload();
+          }}
           onDone={(s) => {
             onSettings(s);
             markWelcomed();

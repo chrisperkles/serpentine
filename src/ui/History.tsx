@@ -3,6 +3,7 @@ import { listRides, openRidesFolder, type RideSummary } from '../sim/storage.ts'
 import { Contours } from './Contours.tsx';
 import { fmtTime, int, km } from './format.ts';
 import { host } from '../native/host.ts';
+import { useArrivals } from './hooks.ts';
 
 const DAY = 86400000;
 
@@ -32,9 +33,10 @@ const hours = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3
 
 export function History({ onBack, onOpen, embedded = false }: { onBack: () => void; onOpen: (id: string) => void; embedded?: boolean }) {
   const [rides, setRides] = useState<RideSummary[] | null>(null);
+  const arrivals = useArrivals();
   useEffect(() => {
     void listRides().then(setRides);
-  }, []);
+  }, [arrivals]);
 
   const view = useMemo(() => {
     const all = rides ?? [];
