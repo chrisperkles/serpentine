@@ -1,5 +1,5 @@
 title: A free, open-source Zwift alternative for the Mac
-description: Serpentine is a free Mac app for smart trainers: 17 real roads in 3D, workouts and group rides, no account. What it does, what it doesn't, and what else is free.
+description: Serpentine is a free Mac app for smart trainers: 17 real roads in 3D, workouts and group rides, no account needed. What it does, what it doesn't, and what else is free.
 clip: wolfgangsee
 label: Free Zwift alternative for the Mac
 

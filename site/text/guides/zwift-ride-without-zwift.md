@@ -3,7 +3,7 @@ description: You don't need Zwift to ride a Zwift Ride or a KICKR Core. Both con
 clip: kitzbueheler-horn
 label: Zwift Ride without Zwift
 
-You don't need Zwift to use a Zwift Ride or a KICKR Core. Both connect straight to Serpentine over Bluetooth: the trainer with its resistance, the Zwift Ride with its shifters and buttons. Serpentine is a free app for the Mac, with no subscription and no account.
+You don't need Zwift to use a Zwift Ride or a KICKR Core. Both connect straight to Serpentine over Bluetooth: the trainer with its resistance, the Zwift Ride with its shifters and buttons. Serpentine is a free app for the Mac, with no subscription and no account needed.
 
 It was started by a rider with exactly this set-up: a KICKR Core and a Zwift Ride.
 

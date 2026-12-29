@@ -155,7 +155,7 @@ try {
 }
 
 const REPO = 'https://github.com/chrisperkles/serpentine';
-const DESCRIPTION = `Free, open-source indoor cycling app: ride ${routes.length} real roads in 3D on a smart trainer. A community project and an alternative to Zwift, with no account and no subscription.`;
+const DESCRIPTION = `Free, open-source indoor cycling app: ride ${routes.length} real roads in 3D on a smart trainer. A community project and an alternative to Zwift, with no subscription and no account needed.`;
 const X = `https://x.com/${owner.x}`;
 const person = { '@type': 'Person', name: owner.name, sameAs: [X] };
 const app = {
@@ -322,7 +322,7 @@ const GUIDES = `- [Source code and full manual](${REPO}): features, trainers, ke
 - [Contributing](${REPO}/blob/main/CONTRIBUTING.md): set-up, pull requests, review checklist
 - [Instructions for coding agents](${REPO}/blob/main/AGENTS.md)
 - [Roadmap](${REPO}/blob/main/docs/ROADMAP.md): iPhone and iPad, Windows, and what is free to take`;
-const FACTS = `- Price: free, no account, no subscription, no advertising
+const FACTS = `- Price: free, no subscription, no advertising. No account needed: an optional one keeps rides the same on all devices, encrypted
 - Support: voluntary, any amount from €1 at ${url}/coffee. It unlocks nothing
 - Licence: MIT, source code at ${REPO}
 - Made by: ${owner.name}, @${owner.x} on X (${X}), and everyone who takes part
