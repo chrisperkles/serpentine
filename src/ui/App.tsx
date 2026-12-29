@@ -17,6 +17,7 @@ import {
   bestRideFor, deleteRide, getRide, listCustomRoutes, listCustomWorkouts, listRides, loadSettings, saveRide, saveSettings, type AppSettings,
 } from '../sim/storage.ts';
 import { intervalFeedback } from '../training/feedback.ts';
+import { noteProblem } from '../problems.ts';
 import { resolveWorkout } from '../training/resolve.ts';
 import type { RideRecord } from '../sim/types.ts';
 import { clearUnfinished, loadUnfinished, saveUnfinished, type UnfinishedRide } from '../sim/unfinished.ts';
@@ -191,7 +192,10 @@ export function App() {
     if (screen !== 'home' || TEST_START) return;
     void loadUnfinished().then((u) => {
       if (u && u.record.samples.length < 30) void clearUnfinished();
-      else setUnfinished(u);
+      else {
+        if (u) noteProblem('[ride] never ended: closed or crashed after', Math.round(u.snapshot.st.elapsed / 60), 'min, on', new Date(u.savedAt).toLocaleString('sv'));
+        setUnfinished(u);
+      }
     });
   }, [screen]);
 
@@ -214,6 +218,7 @@ export function App() {
     // can't be drawn again: start fresh, Home offers to carry on with the ride
     const canvas = canvasRef.current;
     const lost = () => {
+      noteProblem('[ride] the graphics were taken away');
       if (!host.ios) return;
       const { status } = ride.session.state;
       const kept = status === 'riding' || status === 'paused' ? saveUnfinished(ride.unfinished()) : Promise.resolve();
@@ -371,6 +376,7 @@ export function App() {
     const resume = opts?.resume;
     // test starts (?ride=…&at=…) keep the route's own distances unless they ask for the lead-in
     const data = (opts ? opts.leadIn : cfg.leadIn) ? withLeadIn(req.route) : req.route;
+    noteProblem('[ride] loads', req.route.source === 'brouter' ? req.route.id : 'an own route', cfg.quality);
     setError(null);
     setProgress(null);
     setLoadInfo({ name: req.route.name, profile: profileFromCoords(data.coords) });

@@ -46,6 +46,7 @@ if (version !== null) {
     btReconnect: (ids: string[]) => ipcRenderer.invoke('bt:reconnect', ids) as Promise<string[]>,
     btCancel: () => ipcRenderer.invoke('bt:cancel') as Promise<void>,
     btMine: (ids: string[]) => ipcRenderer.send('bt:mine', ids),
+    about: () => ipcRenderer.invoke('app:about') as Promise<{ machine: string[]; log: string[] }>,
     btLog: (line: string) => ipcRenderer.send('bt:log', String(line)),
     // invite links (serpentine://join/<CODE>): one that started the app, and those that come while it runs
     takeInvite: () => ipcRenderer.sendSync('invite:take') as string | null,

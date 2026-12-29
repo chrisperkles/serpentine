@@ -9,6 +9,7 @@ them, one line each, the point in bold. The heading is the version in `package.j
 - **Bends feel right.** The bike keeps its pace through hairpins and tight corners.
 - **Your rides on every device.** A free account keeps riders, rides, plans and routes the same everywhere. It's optional and encrypted.
 - **A short guide** shows new riders around. You can open it again under Settings.
+- **Report a problem** under Settings writes the email for you, with the details that help to fix it.
 - **What's new** is now shown after every update.
 - **Fixed:** a ride stopped and started again within the same minute no longer replaces the first one.
 

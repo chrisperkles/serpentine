@@ -17,6 +17,7 @@ import * as zwift from './zwift.ts';
 import { createSimulator } from './simulator.ts';
 import { cleanIds, ROLE_ORDER, withoutId, withRole, type SavedIds } from './saved.ts';
 import { profileKey } from '../sim/profiles.ts';
+import { noteProblem } from '../problems.ts';
 
 export type * from './types.ts';
 
@@ -122,9 +123,10 @@ function storeIds(ids: SavedIds): void {
 const saveId = (role: Role, id: string) => storeIds(withRole(loadIds(), role, id));
 const forgetId = (id: string) => storeIds(withoutId(loadIds(), id));
 
-/** A line for the Mac app's log (Help ▸ Show Log in Finder); a browser keeps it in the console. */
+/** A line for the Mac app's log (Help ▸ Show Log in Finder) and for a problem report. */
 function note(msg: string): void {
   console.info(`[devices] ${msg}`);
+  noteProblem('[devices]', msg);
   try {
     (globalThis as { serpentineApp?: { btLog?: (line: string) => void } }).serpentineApp?.btLog?.(msg);
   } catch {

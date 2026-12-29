@@ -70,6 +70,8 @@ $env:SERPENTINE_DATA="$env:TEMP\serpentine-test"; npx vite --port 5299 --strictP
   small servers, for group rides ([docs/multiplayer.md](docs/multiplayer.md)) and for accounts.
 - `src/sync/`: accounts and sync between devices ([docs/sync.md](docs/sync.md)). A new setting has to be sorted into
   `local.ts` there.
+- `src/problems.ts`: the latest errors, kept on the device for Settings ▸ Report a problem. `console.warn` and `console.error`
+  end up there; everything passes `clean` first, so a report can't hold a place, a login or a ride.
 - `site/`: the landing page, on its own ([site/README.md](site/README.md)). `scripts/stats.mjs` counts downloads once a day.
 - `scripts/`: bakes (`bake-*`), capture (`shots-set.mjs`, `match-shots.mjs`, `flyover.mjs`), probes, tests (`test-*`).
 - `docs/art/`: art direction, one brief per route, the scorecard. `docs/lessons.md`: what past fixes taught us.

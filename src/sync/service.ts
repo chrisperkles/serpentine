@@ -2,6 +2,7 @@
 // an account none of this does anything and everything stays on the device. The sync waits while someone
 // rides, and only one tab of the app does it at a time.
 
+import { noteProblem } from '../problems.ts';
 import { activeProfile, listProfiles } from '../sim/profiles.ts';
 import {
   SyncError, freshState, lookInside, newRiderId, syncOnce,
@@ -264,6 +265,7 @@ class Sync {
       return await fn();
     } catch (e) {
       if (!(e instanceof SyncError) || e.code === 'paused') throw e;
+      noteProblem('[sync] refused:', e.code);
       if (e.code === 'offline') throw new Error('The sync server can’t be reached. Check the internet connection and try again.');
       throw new Error(own[e.code] ?? PROBLEMS[e.code]);
     }
@@ -327,7 +329,8 @@ class Sync {
       if (code === 'paused') this.again = true;
       else if (code === 'gone') this.logout(PROBLEMS.gone);
       else {
-        if (!code) console.warn('[sync]', e);
+        if (code) noteProblem('[sync] stopped:', code);
+        else console.warn('[sync]', e);
         this.show({ problem: code ? PROBLEMS[code] : 'Something here could not be read. Trying again later.' });
         if (!code || code === 'offline' || code === 'busy') {
           const wait = RETRY_MS[Math.min(this.failures++, RETRY_MS.length - 1)]!;

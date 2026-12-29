@@ -8,10 +8,12 @@ import '@fontsource/barlow-condensed/800-italic.css';
 import { createRoot } from 'react-dom/client';
 import { registerTileCache } from './geo/tileCache.ts';
 import { isIosApp } from './native/host.ts';
+import { watchProblems } from './problems.ts';
 import { App } from './ui/App.tsx';
 import './ui/styles.css';
 import './ui/touch.css';
 
+watchProblems();
 void registerTileCache();
 const render = () => createRoot(document.getElementById('root')!).render(<App />);
 // the iOS app patches navigator.bluetooth before anything asks for it
