@@ -41,14 +41,14 @@ What to enter in App Store Connect for the first iPhone and iPad version, and wh
 
 ## Answers
 
-- **App privacy:** *Data linked to you*: User ID (the account, app functionality only). No tracking. The account's contents are sealed on the
-  device and the server can't read them ([sync.md](sync.md)); check whether Apple's current definition of "collect" still wants
-  *Fitness* declared for them. Group rides send the name, power and position to the others in the ride while it lasts.
+- **App privacy:** *Data linked to you*: Email Address (Apple counts a hashed one too) and User ID, for the account, app functionality only. No
+  tracking. *Fitness* isn't declared: Apple means data stored "in a readable form", and the account's contents are sealed on the
+  device ([sync.md](sync.md)). Group rides send the name, power and position to the others in the ride while it lasts.
 - **Encryption:** exempt, `ITSAppUsesNonExemptEncryption` is set. The app uses the system's own HTTPS and Web Crypto.
 - **Age rating:** nothing on the list applies. There is no chat.
 - **Content rights:** it shows third-party map data under open licences. The credits are under Settings, Map data. Esri's aerial photos are
   not under an open licence: read their terms for a public app first.
-- **Account deletion:** Settings, Account, Delete account.
+- **Account deletion:** Settings, Account, Delete account. It happens at once and the app confirms it.
 
 **Review notes**
 

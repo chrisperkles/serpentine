@@ -57,6 +57,15 @@ try {
     assert.deepEqual(list.map((s) => s.name), ['Gaisberg']);
   });
 
+  await t('stopped and started again within a minute: two rides, two files', async () => {
+    const twin = (id: string) => JSON.stringify({ record: { id, start: Date.UTC(2026, 9, 24, 9), name: 'Twin' }, summary: { id, start: Date.UTC(2026, 9, 24, 9), name: 'Twin' }, rider: 'Test' });
+    for (const id of ['twin-1', 'twin-2', 'twin-1']) assert.equal((await call('PUT', `/api/rides/${id}`, page, twin(id))).status, 200);
+    for (const id of ['twin-1', 'twin-2']) assert.equal((JSON.parse((await call('GET', `/api/rides/${id}`)).text) as { id: string }).id, id);
+    await call('DELETE', '/api/rides/twin-1', page);
+    assert.equal((await call('GET', '/api/rides/twin-2')).status, 200);
+    await call('DELETE', '/api/rides/twin-2', page);
+  });
+
   await t('scripts without an Origin still work', async () => {
     assert.equal((await call('PUT', '/api/rides/test-ride-2', { 'content-type': 'application/json' }, ride('Script'))).status, 200);
   });

@@ -8,6 +8,7 @@
     "dev:sync": "wrangler dev --config wrangler.sync.jsonc --port 8788 --var REGION:",
     "deploy": "wrangler deploy",
     "deploy:sync": "wrangler deploy --config wrangler.sync.jsonc",
+    "erase": "node erase.ts",
     "types": "wrangler types",
     "typecheck": "wrangler types && tsc --noEmit"
   },

@@ -1146,3 +1146,11 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   two to three times as long, so iOS has lowered the clock. Extra work on the main thread or on a worker, breaks and
   fewer frames in the queue all looked like a cure in one run and failed in the next. Measure such a fix twice, and in
   the built app, before believing it.
+
+## Rides and accounts
+
+- **A removed rider's rides stayed online for good.** The rider's item was deleted, their rides and plan weren't, and nobody
+  could see or delete them. Now they go with the rider, and devices keep the recordings (`purge` in `src/sync/engine.ts`).
+- **Two rides within one minute overwrote each other** on disk: the file is named after the minute, rider and road. Found
+  only by running two browsers against the real servers; the tests with fake devices keep rides by id. Now the second file
+  gets `_2` (`server/api.ts`).

@@ -66,6 +66,15 @@ export class AccountCore {
     return {};
   }
 
+  vault(): string | null {
+    return this.read()?.vault ?? null;
+  }
+
+  /** Take the account away for someone who can't log in any more (docs/sync.md). Its vault goes first. */
+  erase() {
+    this.store.clear();
+  }
+
   /** Goes with its vault. `alive`: whether that is still there. */
   async alarm(alive: (vault: string) => Promise<boolean>) {
     const a = this.read();

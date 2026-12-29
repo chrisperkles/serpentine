@@ -11,6 +11,7 @@ them, one line each, the point in bold. The heading is the version in `package.j
 - **iPhone and iPad.** Serpentine now has an app for both, with graphics made for them.
 - **A short guide** shows new riders around. You can open it again under Settings.
 - **What's new** is now shown after every update.
+- **Fixed:** a ride stopped and started again within the same minute no longer replaces the first one.
 
 ## 1.2.0
 

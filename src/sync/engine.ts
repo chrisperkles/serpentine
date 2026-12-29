@@ -65,6 +65,8 @@ export interface SyncState {
   base: Record<string, [seq: number, print: string]>;
   /** Riders and plans as last agreed, for merging. */
   values: Record<string, unknown>;
+  /** Rides and plans of removed riders that still have to go online. Their recordings stay on the devices. */
+  purge?: string[];
   /** Last complete sync, epoch ms. */
   last: number;
 }
@@ -200,6 +202,14 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
   const agree = async (key: string, seq: number, value: unknown) => {
     state.base[key] = [seq, await fingerprint(value)];
   };
+  /** Removed for good, as opposed to a rider this device hasn't heard of. */
+  const riderGone = (rider: string) => state.base[`rider:${rider}`]?.[1] === NOT_KEPT || deleted.list().includes(`rider:${rider}`);
+  const purge = (key: string) => {
+    if (state.base[key] && !state.purge?.includes(key)) state.purge = [...(state.purge ?? []), key];
+  };
+  const purged = (key: string) => {
+    if (state.purge?.includes(key)) state.purge = state.purge.filter((k) => k !== key);
+  };
   const localIdOf = (rider: string) => Object.keys(state.riders).find((l) => state.riders[l] === rider);
   const riderValue = (key: string, r: LocalRider): RiderValue => {
     const before = state.values[key] as RiderValue | undefined;
@@ -316,15 +326,22 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
           state.base[key] = [it.seq, NOT_KEPT];
           continue;
         }
+        if (state.purge?.includes(key)) {
+          if (gone) purged(key);
+          state.base[key] = [it.seq, NOT_KEPT];
+          continue;
+        }
         if (kind === 'rider') {
           if (base?.[0] !== it.seq) await applyRider(key, id, it.seq, value, gone);
         } else if (kind === 'plan') {
           if (base?.[0] !== it.seq) await applyPlan(key, id, it.seq, value);
+          if (!gone && riderGone(id)) purge(key);
         } else if (kind === 'ride') {
           if (!isPlainId(id)) continue;
           const mine = rides.get(id);
           if (gone) {
-            if (mine) {
+            // of a rider who was removed: gone online, but the recording stays
+            if (mine && state.riders[mine.profile!]) {
               await local.deleteRide(id);
               result.changed = true;
             }
@@ -336,6 +353,8 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
           const here = localIdOf(v.rider);
           if (here === undefined) {
             state.base[key] = [it.seq, NOT_KEPT];
+            // sent by a device that hadn't heard yet that this rider was removed
+            if (riderGone(v.rider)) purge(key);
             continue;
           }
           const print = await fingerprint({ rider: v.rider, summary: v.summary });
@@ -409,6 +428,9 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
       if (!state.base[key]) deleted.forget([key]);
       else out.push({ key, print: NOT_KEPT, value: async () => undefined, deletes: true });
     }
+    for (const key of state.purge ?? []) {
+      if (!gone.includes(key)) out.push({ key, print: NOT_KEPT, value: async () => undefined, deletes: true });
+    }
     const unnamed = new Set<string>();
     for (const r of local.riders()) {
       const known = state.riders[r.id];
@@ -467,6 +489,7 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
         if (b.o.keep) state.values[b.o.key] = b.value;
         if (b.o.deletes) {
           delete state.values[b.o.key];
+          purged(b.o.key);
           deleted.forget([b.o.key]);
         }
       }
@@ -501,11 +524,21 @@ export async function syncOnce(deps: SyncDeps, prefetched?: Fetched): Promise<Sy
     return behind;
   };
 
-  // riders removed on this device: whoever gets that profile id next is someone else
-  for (const key of deleted.list()) {
+  // riders removed on this device: what they have online goes too, and whoever gets that profile id next is
+  // someone else
+  const leaving = deleted.list().flatMap((key) => {
     const [kind, id] = split(key);
     const here = kind === 'rider' ? localIdOf(id) : undefined;
-    if (here !== undefined) delete state.riders[here];
+    return here === undefined ? [] : [{ id, here }];
+  });
+  if (leaving.length) {
+    const rides = await local.rides();
+    for (const { id, here } of leaving) {
+      purge(`plan:${id}`);
+      for (const r of rides) if (r.profile === here) purge(`ride:${r.id}`);
+      delete state.riders[here];
+    }
+    save();
   }
   let from = prefetched;
   for (let round = 0; round < 4; round++) {

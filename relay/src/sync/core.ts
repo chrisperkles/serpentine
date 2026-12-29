@@ -64,6 +64,11 @@ export class VaultCore {
     return this.meta() !== null;
   }
 
+  /** With its account, see AccountCore.erase. */
+  erase() {
+    this.store.clear();
+  }
+
   /** Nobody has asked for this copy for over a year. */
   alarm() {
     const meta = this.meta();

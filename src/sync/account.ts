@@ -14,6 +14,17 @@ const bytes = (s: string) => new TextEncoder().encode(s);
 export const normalizeEmail = (s: string) => s.trim().toLowerCase();
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(s));
 
+/** Whoever gets hold of the server's copy can try passwords at leisure, so the first ones they'd try are out. */
+export function easyPassword(password: string, email: string): boolean {
+  const p = password.toLowerCase();
+  const name = normalizeEmail(email).split('@')[0]!;
+  if (new Set(p).size < 5 || (name.length >= 4 && p.includes(name))) return true;
+  // what is left without runs like 12345, qwertz and the usual words
+  const rest = ['password', 'passwort', 'serpentine', 'qwertyuiop', 'qwertzuiop', 'asdfghjkl', 'qwerty', 'qwertz', '1234567890', '0123456789', '123456', 'abcdef', 'letmein', 'iloveyou']
+    .reduce((s, w) => s.replaceAll(w, ''), p);
+  return rest.length < 4;
+}
+
 export interface AccountKeys {
   id: string;
   token: string;

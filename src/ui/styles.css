@@ -4358,6 +4358,15 @@ a.btn {
   font-size: 13px;
 }
 
+.account-form .show-password {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+.account-card .account-privacy {
+  margin: 10px 0;
+}
+
 .account-form .link {
   font-size: 13px;
 }

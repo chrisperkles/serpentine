@@ -144,9 +144,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       mkdirSync(RIDES, { recursive: true });
       const d = new Date(record.start);
       const pad = (n: number) => String(n).padStart(2, '0');
-      const file =
-        entry?.file ??
-        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${rider && slug(rider) ? `${slug(rider)}_` : ''}${slug(record.name) || 'ride'}`;
+      const base = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${rider && slug(rider) ? `${slug(rider)}_` : ''}${slug(record.name) || 'ride'}`;
+      let file = entry?.file ?? base;
+      // a ride stopped and started again within the minute must not land on top of the first
+      if (!entry) for (let n = 2; existsSync(join(RIDES, `${file}.json`)); n++) file = `${base}_${n}`;
       writeFileSync(join(RIDES, `${file}.json`), JSON.stringify(record));
       if (fit) writeFileSync(join(RIDES, `${file}.fit`), Buffer.from(fit, 'base64'));
       writeIndex([{ id, file, summary }, ...entries.filter((e) => e.id !== id)].sort((a, b) => Number(b.summary.start) - Number(a.summary.start)));

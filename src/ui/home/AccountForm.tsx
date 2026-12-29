@@ -38,6 +38,16 @@ export function RecoveryCode({ code }: { code: string }) {
   );
 }
 
+export function PrivacyLink() {
+  return (
+    <p className="small account-privacy">
+      <a className="link" href="https://rideserpentine.com/privacy" target="_blank" rel="noreferrer">
+        Privacy
+      </a>
+    </p>
+  );
+}
+
 const TITLES: Record<AccountMode, string> = { create: 'Create your account', login: 'Log in', forgot: 'New password' };
 
 interface Props {
@@ -59,6 +69,7 @@ export function AccountForm({ mode: first, fresh, onDone, onCancel }: Props) {
   const [found, setFound] = useState<Found | null>(null);
   const [who, setWho] = useState<Record<string, string | null>>({});
   const [created, setCreated] = useState(false);
+  const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const here = listProfiles();
@@ -103,7 +114,9 @@ export function AccountForm({ mode: first, fresh, onDone, onCancel }: Props) {
   if (created && view.recovery) {
     return (
       <div className="account-form">
-        <p>Your account is ready. This is your recovery code:</p>
+        <p>
+          Your account is ready. You log in with <b>{view.email}</b>. This is your recovery code:
+        </p>
         <RecoveryCode code={view.recovery} />
         <div className="row">
           <button className="btn small" onClick={() => onDone(true)}>
@@ -176,7 +189,7 @@ export function AccountForm({ mode: first, fresh, onDone, onCancel }: Props) {
         <span>{mode === 'forgot' ? 'New password' : 'Password'}</span>
         <input
           required
-          type="password"
+          type={shown ? 'text' : 'password'}
           name="password"
           minLength={mode === 'login' ? undefined : MIN_PASSWORD}
           placeholder={mode === 'login' ? '' : `at least ${MIN_PASSWORD} characters`}
@@ -185,11 +198,18 @@ export function AccountForm({ mode: first, fresh, onDone, onCancel }: Props) {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
+      <button type="button" className="link show-password" aria-pressed={shown} onClick={() => setShown(!shown)}>
+        {shown ? 'Hide password' : 'Show password'}
+      </button>
       {mode === 'create' && (
-        <p className="muted small">
-          Your email is only your login: no mail, no newsletter. Your rides are encrypted with your password before they leave
-          this device.
-        </p>
+        <>
+          <p className="muted small">
+            Your email is only your login: no mail, no newsletter. Your rides, with weight and heart rate, are encrypted before
+            they leave this device and stored in the EU. By creating the account you agree to that. You can delete it any
+            time under Settings.
+          </p>
+          <PrivacyLink />
+        </>
       )}
       {mode === 'forgot' && (
         <p className="muted small">

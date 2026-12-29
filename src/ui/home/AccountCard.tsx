@@ -3,7 +3,7 @@ import { MIN_PASSWORD } from '../../sync/account.ts';
 import { canSync } from '../../sync/seal.ts';
 import { sync } from '../../sync/service.ts';
 import { useSync } from '../hooks.ts';
-import { AccountForm, RecoveryCode, progressText, type AccountMode } from './AccountForm.tsx';
+import { AccountForm, PrivacyLink, RecoveryCode, progressText, type AccountMode } from './AccountForm.tsx';
 
 function when(t: number): string {
   const d = new Date(t);
@@ -39,10 +39,17 @@ export function AccountCard() {
     </p>
   );
 
+  const said = done && (
+    <p className="small" role="status">
+      {done}
+    </p>
+  );
+
   if (!view.on || form) {
     return (
       <section className="account-card">
         <h2>Account</h2>
+        {!form && said}
         {form ? (
           <AccountForm mode={form} fresh={false} onDone={() => setForm(null)} onCancel={() => setForm(null)} />
         ) : (
@@ -52,6 +59,7 @@ export function AccountCard() {
               workouts and routes are the same on every device, and what you have here goes along.
             </p>
             {message}
+            <PrivacyLink />
             {canSync() ? (
               <div className="row">
                 <button className="btn small" onClick={() => setForm('create')}>
@@ -81,11 +89,7 @@ export function AccountCard() {
         </span>
       </p>
       {message}
-      {done && (
-        <p className="small" role="status">
-          {done}
-        </p>
-      )}
+      {said}
       {open === 'recovery' && <RecoveryCode code={view.recovery!} />}
       {open === 'password' && (
         <form
@@ -146,12 +150,18 @@ export function AccountCard() {
           className="link danger"
           disabled={busy}
           onClick={() => {
-            if (confirm('Delete your account and everything it holds online? Your devices keep what they have, but no longer sync.')) void attempt(() => sync.deleteAccount());
+            if (!confirm('Delete your account and everything it holds online? This can’t be undone. Your devices keep what they have, but no longer sync.')) return;
+            void attempt(async () => {
+              await sync.deleteAccount();
+              setOpen(null);
+              setDone('Your account and everything it held online are deleted. Your rides are still on this device.');
+            });
           }}
         >
           Delete account
         </button>
       </div>
+      <PrivacyLink />
     </section>
   );
 }

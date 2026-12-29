@@ -9,7 +9,7 @@ import { VaultCore, VaultError, type VaultStore } from '../relay/src/sync/core.t
 import type { RouteData } from '../src/geo/route.ts';
 import type { RideSummary } from '../src/sim/storage.ts';
 import type { RideRecord } from '../src/sim/types.ts';
-import { accountId, accountKeys, isEmail } from '../src/sync/account.ts';
+import { accountId, accountKeys, easyPassword, isEmail } from '../src/sync/account.ts';
 import {
   SyncError, freshState, lookInside, newRiderId, syncOnce,
   type LocalData, type LocalRider, type Post, type SyncDeps, type SyncState,
@@ -505,6 +505,51 @@ await test('a removed rider goes everywhere, their rides stay on disk', async ()
   assert.deepEqual(mac.list.map((r) => r.name), ['Chris'], 'and don’t come back');
 });
 
+await test('a removed rider leaves nothing online, and every device keeps the recordings', async () => {
+  const { s, mac, ipad } = await pair();
+  mac.list.push({ id: 'r1', name: 'Guest', kit: '#000000', settings: {} });
+  mac.plans.r1 = plan('base');
+  const id = mac.ride(clock, 'r1');
+  await mac.sync();
+  await ipad.sync();
+  const { keys, rider } = { keys: await vaultKeys(mac.state.code), rider: mac.state.riders.r1! };
+  const online = async () => {
+    const items = ((await s.post('pull', { v: 1, token: keys.token, since: 0 })) as { items: { id: string; data: string }[] }).items;
+    const open = await Promise.all(items.map((it) => keys.open(it.id, it.data)));
+    return open.filter((x) => !x.gone).map((x) => x.key);
+  };
+  assert.ok((await online()).includes(`ride:${id}`));
+
+  // the iPad recorded one more for them and sends it before it hears of this
+  clock += 5000;
+  const late = ipad.ride(clock, ipad.rider('Guest').id);
+  await ipad.sync();
+  mac.deleted.push(`rider:${rider}`);
+  mac.list.pop();
+  await mac.sync();
+  assert.deepEqual((await online()).filter((k) => k.includes(rider) || k === `ride:${id}` || k === `ride:${late}`), [], 'nothing of theirs is online');
+  await ipad.sync();
+  assert.deepEqual(ipad.list.map((r) => r.name), ['Chris']);
+  assert.ok(mac.ridden.has(id) && ipad.ridden.has(id) && ipad.ridden.has(late), 'the recordings stay on the devices');
+  const n = s.requests.filter((r) => r === 'push').length;
+  await mac.sync();
+  await ipad.sync();
+  assert.equal(s.requests.filter((r) => r === 'push').length, n, 'and it is over');
+});
+
+await test('a rider list that got lost deletes nothing online', async () => {
+  const { s, mac, ipad } = await pair();
+  mac.list.push({ id: 'r1', name: 'Guest', kit: '#000000', settings: {} });
+  const id = mac.ride(clock, 'r1');
+  await mac.sync();
+  await ipad.sync();
+  mac.list.pop();
+  await mac.sync();
+  await ipad.sync();
+  assert.ok(ipad.rider('Guest') && ipad.ridden.has(id));
+  assert.ok(s.requests.length);
+});
+
 await test('a ride starts mid-sync: it stops, and carries on afterwards', async () => {
   const { mac, ipad } = await pair();
   for (let i = 0; i < 30; i++) mac.ride(clock + i * 1000);
@@ -653,6 +698,8 @@ await test('account: email and password open the key, and only together', async 
   await assert.rejects(other.unwrap(key));
   // é typed as one character or as e and an accent
   assert.equal((await accountKeys('a@b.at', 'caf\u00e9 caf\u00e9', FAST)).token, (await accountKeys('a@b.at', 'cafe\u0301 cafe\u0301', FAST)).token);
+  for (const p of ['1234567890', 'aaaaaaaaaaaa', 'Password123', 'passwort2026'.slice(0, 11), 'chrisperkles1', 'qwertzuiop1']) assert.ok(easyPassword(p, 'ChrisPerkles@b.at'), p);
+  for (const p of ['blue bike rain', 'Xk2-9fLq81', 'gaisberg um sieben']) assert.ok(!easyPassword(p, 'chris@b.at'), p);
   assert.ok(isEmail(' a@b.at ') && !isEmail('a@b') && !isEmail('a b@c.at'));
 });
 
@@ -697,6 +744,11 @@ await test('account server: one per email, new password with the key, guessing g
   run('create', { token: 'pw', owner: 'own', key: 'sealed', vault });
   run('delete', { token: 'own' });
   fails('denied', () => run('login', { token: 'pw' }));
+  run('create', { token: 'pw', owner: 'own', key: 'sealed', vault });
+  assert.equal(core.vault(), vault);
+  core.erase();
+  assert.equal(core.vault(), null);
+  run('create', { token: 'pw2', owner: 'own2', key: 'sealed', vault });
 });
 
 await test('logging in where someone already rides: who is who', () => {

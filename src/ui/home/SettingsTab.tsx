@@ -48,8 +48,10 @@ export function SettingsTab({
           <button
             className="btn ghost small remove-rider"
             onClick={() => {
-              const where = syncIsOn() ? ' on all your devices' : '';
-              if (!confirm(`Remove ${settings.name} as a rider${where}? Their rides stay in the rides folder.`)) return;
+              const text = syncIsOn()
+                ? `Remove ${settings.name} as a rider on all your devices? Their rides and plan are deleted from your account. The recordings on your devices stay.`
+                : `Remove ${settings.name} as a rider? Their rides stay in the rides folder.`;
+              if (!confirm(text)) return;
               sync.riderRemoved(activeProfile());
               removeProfile(activeProfile());
               switchProfile(MAIN);

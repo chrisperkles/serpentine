@@ -7,7 +7,7 @@ import {
   SyncError, freshState, lookInside, newRiderId, syncOnce,
   type Fetched, type Post, type Progress, type RemoteRider, type SyncState,
 } from './engine.ts';
-import { MIN_PASSWORD, accountId, accountKeys, isEmail, normalizeEmail } from './account.ts';
+import { MIN_PASSWORD, accountId, accountKeys, easyPassword, isEmail, normalizeEmail } from './account.ts';
 import { local } from './local.ts';
 import { SYNC_PROTOCOL, type AccountOp, type LoginReply, type SyncErrorCode } from './protocol.ts';
 import { canSync, isSyncCode, newCode, normalizeSyncCode, vaultKeys } from './seal.ts';
@@ -194,6 +194,7 @@ class Sync {
   private check(email: string, password: string) {
     if (!isEmail(email)) throw new Error('Enter your email.');
     if (password.length < MIN_PASSWORD) throw new Error(`Use a password of at least ${MIN_PASSWORD} characters.`);
+    if (easyPassword(password, email)) throw new Error('This password is easy to guess. A few words in a row make a good one.');
   }
 
   private async look(email: string, code: string, onItems?: (n: number) => void): Promise<Found> {

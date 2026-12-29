@@ -13,8 +13,11 @@ workouts and routes on every device: Mac, iPhone, iPad, and Windows or Linux fro
   the account.
 - **Afterwards it runs by itself**, a few seconds after a change and when the app opens, never during a ride. Offline
   everything works as before, and goes out later.
-- **Log out** keeps everything on the device. **Delete account** removes everything online, and every device keeps
-  what it has.
+- **Log out** keeps everything on the device. **Delete account** removes everything online at once, and every device keeps
+  what it has. The email is free again right away. Cloudflare can restore a deleted copy for up to 30 days; it stays sealed.
+- **Removing a rider** deletes their rides and plan from the account. The recordings stay on the devices.
+- **A lost or stolen device** stays logged in, also after a new password. To lock it out, delete the account on another device
+  and create it again: the rides on that device go along, and the lost one can't sync any more.
 - **Forgotten password:** set a new one on a device that is still logged in, or use the recovery code shown when the
   account was created (also under Settings, Account). Without either, nobody can open the online copy. The rides on the
   devices are not affected, and a new account takes them along.
@@ -72,6 +75,16 @@ It is a worker of its own (`wrangler.sync.jsonc`), so deploying it doesn't touch
 
 **Cost:** it fits Cloudflare's free plan, 5 GB for all accounts together and 100,000 requests a day. An hour of riding a day is about 8 MB a year,
 so that is several hundred years of one rider's riding, or one year of several hundred riders. On the free plan it stops when full instead of sending a bill.
+
+**Someone can't log in any more and wants the account deleted:** they write from the account's address. Answer to that address
+and wait for the confirmation, as a sender is easily faked. Then run `npm run erase -- <email>` in `relay/`. It needs the
+server's secret, set once with `npx wrangler secret put ERASE_TOKEN --config wrangler.sync.jsonc`; without it nobody can erase
+anything. It can only delete, not read. Accounts are also removed after 400 days without use.
+
+**Known limits.** Emails aren't checked, so someone can take an address that isn't theirs; the erase above frees it. Someone who
+knows an email can lock its login for up to an hour with wrong passwords; devices that are logged in and the recovery code still
+work. The free plan's 100,000 requests a day are shared by every worker in the Cloudflare account, so a flood here also
+stops group rides.
 
 ## Testing
 
