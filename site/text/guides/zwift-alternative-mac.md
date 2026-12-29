@@ -3,7 +3,7 @@ description: Serpentine is a free Mac app for smart trainers: 17 real roads in 3
 clip: wolfgangsee
 label: Free Zwift alternative for the Mac
 
-Serpentine is a free indoor cycling app for Macs with Apple silicon. You connect your smart trainer over Bluetooth, pick one of 17 real roads and ride it in 3D. There's no subscription and no account, and the source code is open under the MIT licence.
+Serpentine is a free indoor cycling app for Macs with Apple silicon. You connect your smart trainer over Bluetooth, pick one of 17 real roads and ride it in 3D. There's no subscription, and an account is optional. The source code is open under the MIT licence.
 
 ## What you need
 
@@ -23,7 +23,7 @@ Serpentine is a free indoor cycling app for Macs with Apple silicon. You connect
 
 | | Serpentine | Zwift |
 | Price | Free | Monthly subscription |
-| Account | None | Required |
+| Account | Optional | Required |
 | Roads | 17 real roads, plus any GPX file | Its own worlds, some modelled on real places |
 | Riding with others | Up to 16 friends you invite | A crowd of strangers at any hour |
 | Workouts | 20, a workout builder and .zwo import | A very large library |

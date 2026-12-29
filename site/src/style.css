@@ -185,6 +185,9 @@ footer .fine { color: var(--mist); max-width: 78em; }
 .text h1 { font-size: clamp(40px, 6vw, 60px); margin: 28px 0 8px; }
 .text h2 { font-size: 28px; margin: 34px 0 8px; }
 .text p + p { margin-top: 10px; }
+.text ul { margin-top: 10px; padding-left: 1.3em; }
+.text ul + p { margin-top: 10px; }
+.text li + li { margin-top: 8px; }
 
 @media (max-width: 900px) {
   .stage, .two { grid-template-columns: minmax(0, 1fr); }

@@ -253,10 +253,10 @@ page('privacy.html', 'privacy.html', { ...who, head: head({ path: '/privacy', ti
 page('contact.html', 'contact.html', { ...who, head: head({ path: '/contact', title: 'Contact: Serpentine', text: 'How to report a problem, suggest a road or reach the person behind Serpentine.', image: SHARE, alt: SHARE.alt }) });
 for (const name of ['privacy', 'contact']) {
   const [, main] = /<main[^>]*>([\s\S]*)<\/main>/.exec(readFileSync(join(dist, `${name}.html`), 'utf8'));
-  // these pages only have headings, paragraphs, links and line breaks
+  // these pages only have headings, paragraphs, lists, bold text, links and line breaks
   const text = main.replace(/<p><a class="brand"[\s\S]*?<\/p>/, '')
     .replace(/<a href="([^"]+)">([^<]*)<\/a>/g, (_, l, t) => `[${t}](${absolute(l)})`)
-    .replace(/<h1>/g, '# ').replace(/<h2>/g, '## ').replace(/<br>/g, '  \n').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '')
+    .replace(/<h1>/g, '# ').replace(/<h2>/g, '## ').replace(/<br>/g, '  \n').replace(/<li>/g, '- ').replace(/<\/?strong>/g, '**').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&').split('\n').map((l) => l.replace(/^ {2}/, '')).join('\n').replace(/\n+(#+ .*)\n+/g, '\n\n$1\n\n').replace(/\n{3,}/g, '\n\n').trim();
   writeFileSync(join(dist, `${name}.md`), `${text}\n`);
 }
