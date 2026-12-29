@@ -3,6 +3,7 @@ import { clearTileCache, tileCacheStats } from '../../geo/tileCache.ts';
 import { activeProfile, MAIN, removeProfile, switchProfile } from '../../sim/profiles.ts';
 import { openRidesFolder, type AppSettings } from '../../sim/storage.ts';
 import { AccountCard } from './AccountCard.tsx';
+import { ReportProblem } from '../ReportProblem.tsx';
 import { DrivetrainSection } from './DrivetrainSection.tsx';
 import { ColorField, DevicesPanel, NumberField } from './shared.tsx';
 import { StravaCard } from './StravaCard.tsx';
@@ -29,6 +30,7 @@ export function SettingsTab({
   onGuide: () => void;
   onNews: () => void;
 }) {
+  const [reporting, setReporting] = useState(false);
   const [tiles, setTiles] = useState<number | null>(null);
   useEffect(() => {
     void tileCacheStats().then((s) => setTiles(s.entries)).catch(() => setTiles(null));
@@ -183,7 +185,11 @@ export function SettingsTab({
           <button className="btn ghost small" onClick={onNews}>
             What's new
           </button>
+          <button className="btn ghost small" onClick={() => setReporting(true)}>
+            Report a problem
+          </button>
         </div>
+        {reporting && <ReportProblem settings={settings} onClose={() => setReporting(false)} />}
       </section>
 
       <section>

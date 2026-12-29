@@ -10,6 +10,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, session, 
 import { attachBluetooth } from './bluetooth.ts';
 import { fromApp, isAppUrl, ORIGIN, PORT } from './origin.ts';
 import { startServer } from './server.ts';
+import { REPORT_TO } from '../src/problems.ts';
 import { attachUpdates } from './updates.ts';
 
 const DATA = process.env.SERPENTINE_DATA ?? join(homedir(), 'Documents', 'Serpentine');
@@ -50,6 +51,9 @@ function log(...parts: unknown[]) {
     /* logging must never stop the app */
   }
 }
+
+/** Web pages, and the email of Settings ▸ Report a problem. */
+const opensOutside = (url: string) => /^https?:/.test(url) || url.startsWith(`mailto:${REPORT_TO}?`);
 
 /** Pages Serpentine may open in its own window: itself and Strava's sign-in. */
 function staysInApp(url: string): boolean {
@@ -142,24 +146,27 @@ function createWindow(): BrowserWindow {
   wc.on('will-navigate', (event, url) => {
     if (staysInApp(url)) return;
     event.preventDefault();
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    if (opensOutside(url)) void shell.openExternal(url);
   });
   wc.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    if (opensOutside(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   wc.on('render-process-gone', (_e, details) => log('renderer gone', details.reason, details.exitCode));
   return win;
 }
 
-/** What a friend pastes into a message when something doesn't work: versions, GPU, devices and the log's end. */
-function diagnostics(): string {
-  let tail = '(no log yet)';
+/** The log's lines, oldest first; none before the first start. */
+function logLines(): string[] {
   try {
-    tail = readFileSync(join(app.getPath('logs'), 'main.log'), 'utf8').trimEnd().split('\n').slice(-80).join('\n');
+    return readFileSync(join(app.getPath('logs'), 'main.log'), 'utf8').trimEnd().split('\n');
   } catch {
-    /* first start */
+    return [];
   }
+}
+
+/** Versions, chip, display and devices: the top of every report. */
+function machine(): string[] {
   const devices = Object.values(readJson<Record<string, { name: string }>>(join(app.getPath('userData'), 'bluetooth.json')) ?? {});
   const gpu = app.getGPUFeatureStatus();
   const d = screen.getPrimaryDisplay();
@@ -169,10 +176,11 @@ function diagnostics(): string {
     `Electron ${process.versions.electron}, Chromium ${process.versions.chrome}, WebGL ${gpu.webgl}, GPU compositing ${gpu.gpu_compositing}`,
     `Display ${d.size.width}×${d.size.height} at ${d.scaleFactor}x`,
     `Saved devices: ${devices.map((k) => k.name).join(', ') || 'none'}`,
-    '',
-    tail,
-  ].join('\n');
+  ];
 }
+
+/** What a friend pastes into a message when something doesn't work and the app's own report can't be reached. */
+const diagnostics = () => [...machine(), '', ...(logLines().slice(-80).join('\n') || '(no log yet)').split('\n')].join('\n');
 
 function buildMenu(checkForUpdates: () => Promise<void>) {
   const rides = join(DATA, 'rides');
@@ -262,6 +270,11 @@ function attachSettings() {
   ipcMain.on('invite:take', (e) => {
     e.returnValue = fromApp(e) ? pendingInvite : null;
     if (fromApp(e)) pendingInvite = null;
+  });
+  // Settings ▸ Report a problem. The page's device lines are in its own list already.
+  ipcMain.handle('app:about', (e) => {
+    if (!fromApp(e)) throw new Error('not for this page');
+    return { machine: machine(), log: logLines().filter((l) => !/^\S+ device /.test(l)).slice(-15) };
   });
   // null tells the preload it is on someone else's page
   ipcMain.on('app:version', (e) => {
