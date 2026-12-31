@@ -1,6 +1,14 @@
 name: Linux AppImage
 
 on:
+  pull_request:
+    paths:
+      - .github/workflows/linux-release.yml
+      - electron/**
+      - electron-builder.yml
+      - package.json
+      - package-lock.json
+      - scripts/release-app.sh
   release:
     types: [published]
 
@@ -9,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    if: github.repository == 'chrisperkles/serpentine' && !github.event.release.prerelease
+    if: github.event_name == 'pull_request' || (github.repository == 'chrisperkles/serpentine' && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -19,13 +27,21 @@ jobs:
         with:
           node-version: 24
       - name: Check the release tag
+        if: github.event_name == 'release'
         run: |
           version=$(node -p "require('./package.json').version")
           test "$GITHUB_REF_NAME" = "v$version"
       - run: npm ci
       - run: npm run check
+        if: github.event_name == 'release' # CI already runs this on pull requests.
       - run: npm run app:dist:linux
+      - name: Check both release files
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test -s "dist-app/Serpentine-${version}-linux-x86_64.AppImage"
+          test -s dist-app/latest-linux.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'release'
         with:
           name: linux-x86_64
           path: |
@@ -36,6 +52,7 @@ jobs:
           retention-days: 7
 
   upload:
+    if: github.event_name == 'release'
     needs: build
     runs-on: ubuntu-latest
     permissions:

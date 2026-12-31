@@ -65,6 +65,10 @@ npx electron-builder --mac --publish never -c.mac.notarize=false -c.extraMetadat
 
 ## Linux AppImage
 
+Pull requests that change `electron/`, `electron-builder.yml`, `package.json`, `package-lock.json`,
+`scripts/release-app.sh` or the Linux workflow run a read-only build on Ubuntu. The check fails if the x86-64
+AppImage or `latest-linux.yml` is missing or empty. PR builds skip both uploads.
+
 Publishing a stable release in `chrisperkles/serpentine` starts the [Linux AppImage workflow](../.github/workflows/linux-release.yml).
 The Ubuntu build checks that the tag is `v` followed by the version in `package.json`. It installs the locked
 dependencies with [`npm ci`](https://github.com/lirantal/npm-security-best-practices#6-use-npm-ci), then runs
