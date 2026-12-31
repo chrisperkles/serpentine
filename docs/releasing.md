@@ -49,7 +49,7 @@ Installed copies only take a higher version, so the version in `package.json` al
   version into `Assets.car` before signing.
 - Logs: `~/Library/Logs/Serpentine/main.log` (start, update checks, Bluetooth reconnects, device events such as a trainer lost and back after n s, errors). **Help ▸ Copy
   Diagnostics** puts versions, GPU status, saved devices and the log's last 80 lines on the clipboard for a friend to
-  send; **Help ▸ Show Log in Finder** opens the folder.
+  send; **Settings ▸ Support ▸ Open log folder** (also in the Help menu) opens the folder.
 
 ## Testing an update without publishing
 

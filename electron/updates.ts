@@ -6,10 +6,13 @@
 import { app, dialog, ipcMain, type BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { noteLines } from './notes.ts';
+import { fromApp } from './origin.ts';
 
 const EVERY_MS = 4 * 3600_000;
 /** The start-up check only takes over the window if it finds something this quickly. */
 const STARTUP_MS = 15_000;
+/** After a ride, before a check that fell into it is made up for: the next route of a queue may be loading. */
+const AFTER_RIDE_MS = 60_000;
 
 export function attachUpdates(win: BrowserWindow, log: (...a: unknown[]) => void) {
   const wc = win.webContents;
@@ -71,17 +74,38 @@ export function attachUpdates(win: BrowserWindow, log: (...a: unknown[]) => void
     showInstalling();
   });
 
+  // no check while a ride is open
+  let riding = false;
+  let missed = false;
+  let afterRide: ReturnType<typeof setTimeout> | undefined;
+  const setRiding = (on: boolean) => {
+    riding = on;
+    clearTimeout(afterRide);
+    if (!on && missed) afterRide = setTimeout(regular, AFTER_RIDE_MS);
+  };
+  ipcMain.on('app:riding', (e, on: unknown) => fromApp(e) && setRiding(on === true));
+  // a page that reloads or crashes never says that its ride is over
+  wc.on('did-navigate', () => setRiding(false));
+
   const check = () => void autoUpdater.checkForUpdates().catch((e: unknown) => log('update check failed', e));
+  const regular = () => {
+    missed = riding;
+    if (!riding) check();
+  };
   if (app.isPackaged) {
     check();
     setTimeout(() => {
       if (!installing) startup = false;
     }, STARTUP_MS);
-    setInterval(check, EVERY_MS);
+    setInterval(regular, EVERY_MS);
   }
 
   /** Menu ▸ Check for Updates…: the same check, with an answer either way. */
   return async function checkNow() {
+    if (riding) {
+      await dialog.showMessageBox(win, { message: 'Serpentine looks for updates after the ride.' });
+      return;
+    }
     if (!app.isPackaged) {
       await dialog.showMessageBox(win, { message: 'Updates work in the installed app only.' });
       return;

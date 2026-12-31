@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import { version } from '../../package.json';
+import { desktop } from '../native/desktop.ts';
 import { host } from '../native/host.ts';
 import { mailLink, problems, report, REPORT_TO } from '../problems.ts';
 import type { AppSettings } from '../sim/storage.ts';
 
-/** From the Mac app (electron/preload.ts), and from the iOS app (CapacitorView.swift). */
+/** From the iOS app (CapacitorView.swift). */
 interface Shell {
-  serpentineApp?: { about?: () => Promise<{ machine: string[]; log: string[] }> };
   serpentineDevice?: string;
 }
 
 async function build(settings: AppSettings): Promise<string> {
   const shell = window as unknown as Shell;
-  const mac = await shell.serpentineApp?.about?.().catch(() => null);
+  const mac = await desktop()?.about?.().catch(() => null);
   const device = mac?.machine ?? [`Serpentine ${version}, ${host.ios ? (shell.serpentineDevice ?? 'iOS') : navigator.userAgent}`];
   return report(
     [...device, `Window ${innerWidth}×${innerHeight} at ${devicePixelRatio}x, graphics ${settings.quality}, ${settings.frameRate} fps`],

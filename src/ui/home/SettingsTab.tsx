@@ -9,6 +9,7 @@ import { ColorField, DevicesPanel, NumberField } from './shared.tsx';
 import { StravaCard } from './StravaCard.tsx';
 import { sync } from '../../sync/service.ts';
 import { syncIsOn } from '../../sync/signal.ts';
+import { desktop } from '../../native/desktop.ts';
 import { host } from '../../native/host.ts';
 import { version } from '../../../package.json';
 
@@ -31,6 +32,9 @@ export function SettingsTab({
   onNews: () => void;
 }) {
   const [reporting, setReporting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const app = desktop();
   const [tiles, setTiles] = useState<number | null>(null);
   useEffect(() => {
     void tileCacheStats().then((s) => setTiles(s.entries)).catch(() => setTiles(null));
@@ -177,18 +181,56 @@ export function SettingsTab({
       </section>
 
       <section>
-        <h2>Serpentine {version}</h2>
+        <h2>About</h2>
+        <p className="muted small">Serpentine {version}</p>
         <div className="row">
+          {app?.checkForUpdates && (
+            <button
+              className="btn ghost small"
+              disabled={checking}
+              onClick={() => {
+                setChecking(true);
+                void app.checkForUpdates!().finally(() => setChecking(false));
+              }}
+            >
+              {checking ? 'Checking…' : 'Check for updates'}
+            </button>
+          )}
           <button className="btn ghost small" onClick={onGuide}>
             Show the guide
           </button>
           <button className="btn ghost small" onClick={onNews}>
             What's new
           </button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Support</h2>
+        <div className="row">
           <button className="btn ghost small" onClick={() => setReporting(true)}>
             Report a problem
           </button>
+          {app?.copyDiagnostics && (
+            <button className="btn ghost small" onClick={() => void app.copyDiagnostics!().then(() => setCopied(true), () => setCopied(false))}>
+              Copy diagnostics
+            </button>
+          )}
+          {app?.showLog && (
+            <button className="btn ghost small" onClick={() => void app.showLog!()}>
+              Open log folder
+            </button>
+          )}
         </div>
+        {app?.copyDiagnostics && (
+          <p className="muted small" role="status">
+            {copied === null
+              ? 'Diagnostics hold the versions, your saved Bluetooth devices and the last lines of the log.'
+              : copied
+                ? 'Copied. Paste them into a message to whoever helps you.'
+                : 'Could not copy the diagnostics.'}
+          </p>
+        )}
         {reporting && <ReportProblem settings={settings} onClose={() => setReporting(false)} />}
       </section>
 
