@@ -6,6 +6,8 @@ import { parseHeartRate } from '../src/devices/hrs.ts';
 import * as zw from '../src/devices/zwift.ts';
 import { newSimState, stepSimulator } from '../src/devices/simulator.ts';
 import { cleanIds, withoutId, withRole } from '../src/devices/saved.ts';
+import type { DeviceInfo } from '../src/devices/types.ts';
+import { hasHeartRateMonitor } from '../src/ui/home/devices.ts';
 
 const dv = (...b: number[]) => new DataView(Uint8Array.from(b).buffer);
 const hex = (u: Uint8Array) => [...u].map((x) => x.toString(16).padStart(2, '0')).join(' ');
@@ -15,6 +17,14 @@ function t(name: string, fn: () => void) {
   n++;
   console.log(`ok - ${name}`);
 }
+
+t('home: a trainer with heart rate support is not a connected monitor', () => {
+  const trainer: DeviceInfo = { id: 'T', name: 'KICKR', protocol: 'ftms', capabilities: ['control', 'heartRate'], state: 'connected' };
+  const strap: DeviceInfo = { id: 'H', name: 'Strap', protocol: 'hrs', capabilities: ['heartRate'], state: 'connected' };
+  assert.equal(hasHeartRateMonitor([trainer]), false);
+  assert.equal(hasHeartRateMonitor([trainer, strap]), true);
+  assert.equal(hasHeartRateMonitor([trainer, { ...strap, state: 'reconnecting' }]), false);
+});
 
 t('ftms bike data: speed present (bit0=0), cadence, power', () => {
   // flags: bit2 cadence + bit6 power = 0x0044

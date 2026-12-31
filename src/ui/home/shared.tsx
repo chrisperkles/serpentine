@@ -6,6 +6,7 @@ import type { RouteData } from '../../geo/route.ts';
 import { RAMP_TEST_ID } from '../../training/rampTest.ts';
 import type { Workout } from '../../workouts/types.ts';
 import { gradeColor, int, km } from '../format.ts';
+import { hasHeartRateMonitor } from './devices.ts';
 import { useCanvas, useHub } from '../hooks.ts';
 import { climbStats, drawProfile, type ProfileData } from '../profile.ts';
 import { host } from '../../native/host.ts';
@@ -240,7 +241,7 @@ export function DevicesPanel() {
   const rows = [
     { id: 'trainer', role: 'trainer', label: 'Smart trainer', ok: has('control'), action: () => hub.pairTrainer() },
     { id: 'ride', role: 'controller', label: 'Zwift Ride', ok: has('buttons'), action: () => hub.pairController() },
-    { id: 'hr', role: 'hr', label: 'Heart rate', ok: real.some((d) => d.protocol === 'hrs' && d.state === 'connected'), action: () => hub.pairHeartRate() },
+    { id: 'hr', role: 'hr', label: 'Heart rate', ok: hasHeartRateMonitor(devices), action: () => hub.pairHeartRate() },
     { id: 'pm', role: 'power', label: 'Power meter', ok: real.some((d) => d.protocol === 'cps' && d.state === 'connected'), action: () => hub.pairPowerMeter() },
   ] as const;
   return (
