@@ -4,6 +4,15 @@ The app shows this once after an update, and the Mac app while it installs one. 
 them, one line each, the point in bold. The heading is the version in `package.json`; no section, no release
 (`scripts/release-app.sh`).
 
+## 1.3.1
+
+- **Your devices during a ride.** Press D to see what is connected and how full the batteries are, and to reconnect without leaving the ride.
+- **A device drops out?** The ride screen now tells you.
+- **Update check and diagnostics** are now under Settings too.
+- **Fixed:** the heart rate light is only green when a heart rate monitor is connected.
+- **Fixed:** shifting and the Z button on the Zwift Click v2.
+- **Fixed:** kiosks and a patch of ground on the road in Rio, a ramp across the road in the Wachau, and dips into the road in Banff and Sydney.
+
 ## 1.3.0
 
 - **Bends feel right.** The bike keeps its pace through hairpins and tight corners.
