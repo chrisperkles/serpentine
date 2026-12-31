@@ -1147,6 +1147,23 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   fewer frames in the queue all looked like a cure in one run and failed in the next. Measure such a fix twice, and in
   the built app, before believing it.
 
+- **Rio took 3.3 to 3.9 GB in the simulator, and the iPad closed the page.** Every parasol, towel and person on the beach was merged into one
+  geometry, then copied again. In "Fast" each model is now kept once and placed as instances per 125 m: 0.8 GB. Many
+  copies of one model belong in an `InstancedMesh`. Where: `src/engine/rioProps.ts`.
+- **Riders went straight through beach kiosks in Rio.** OSM maps them 2 to 5 m from the route's line, and the lane is 1.7 m
+  beside it. Check a mapped point against the road's width before placing a model there, with the model's own radius
+  (`onRoad`). `scripts/ios-routes.sh` finds such places on every route.
+
+- **The rider sank into the ground on a bridge in Rio (km 9.2).** Under a bridge the terrain keeps its natural height, and
+  Rio's height model holds roofs and flyovers: up to 1.1 m above the deck. It is now held below the deck. Where: `flatten`
+  in `src/engine/Terrain.ts`.
+- **A railway bridge's ramp lay across the road in the Wachau (km 20.1 and 38.0).** Embankments ran on in a straight line for up to 150 m
+  without asking where the route goes. They now stop before it (`roadIn` in `src/engine/Bridges.ts`).
+
+- **The rider sank into the road where a route leaves a stretch it rides twice** (Banff km 19.0, Sydney km 7.4 and 14.85):
+  each pass is smoothed along its own way, and where they part they came out up to 1.3 m apart. Both passes now meet
+  halfway, at crossings too. Where: `src/geo/crossings.ts`, `scripts/test-crossings.ts`.
+
 ## Rides and accounts
 
 - **A removed rider's rides stayed online for good.** The rider's item was deleted, their rides and plan weren't, and nobody

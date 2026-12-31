@@ -116,6 +116,8 @@ function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 600,
     title: 'Serpentine',
+    // Linux: the menu's actions are in Settings; Alt shows it. On a Mac it isn't in the window.
+    autoHideMenuBar: process.platform === 'linux',
     backgroundColor: '#0C121C',
     show: false,
     webPreferences: {
@@ -177,7 +179,7 @@ function machine(): string[] {
   const gpu = app.getGPUFeatureStatus();
   const d = screen.getPrimaryDisplay();
   return [
-    `Serpentine ${app.getVersion()} (${process.arch}), macOS ${process.getSystemVersion()}`,
+    `Serpentine ${app.getVersion()} (${process.arch}), ${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.getSystemVersion()}`,
     `${cpus()[0]?.model ?? 'Unknown chip'}, ${Math.round(totalmem() / 2 ** 30)} GB`,
     `Electron ${process.versions.electron}, Chromium ${process.versions.chrome}, WebGL ${gpu.webgl}, GPU compositing ${gpu.gpu_compositing}`,
     `Display ${d.size.width}×${d.size.height} at ${d.scaleFactor}x`,
@@ -187,6 +189,20 @@ function machine(): string[] {
 
 /** What a friend pastes into a message when something doesn't work and the app's own report can't be reached. */
 const diagnostics = () => [...machine(), '', ...(logLines().slice(-80).join('\n') || '(no log yet)').split('\n')].join('\n');
+
+const showLog = () => shell.showItemInFolder(join(app.getPath('logs'), 'main.log'));
+const mac = process.platform === 'darwin';
+
+/** Settings ▸ About and Support: the menu's actions, for riders who can't reach it from the bike. */
+function attachSupport(checkForUpdates: () => Promise<void>) {
+  const only = <T>(run: () => T) => (e: Electron.IpcMainInvokeEvent): T => {
+    if (!fromApp(e)) throw new Error('not for this page');
+    return run();
+  };
+  ipcMain.handle('app:check-updates', only(checkForUpdates));
+  ipcMain.handle('app:copy-diagnostics', only(() => clipboard.writeText(diagnostics())));
+  ipcMain.handle('app:show-log', only(showLog));
+}
 
 function buildMenu(checkForUpdates: () => Promise<void>) {
   const rides = join(DATA, 'rides');
@@ -206,10 +222,7 @@ function buildMenu(checkForUpdates: () => Promise<void>) {
             },
           },
           { type: 'separator' },
-          { role: 'hide' },
-          { role: 'hideOthers' },
-          { role: 'unhide' },
-          { type: 'separator' },
+          ...(mac ? ([{ role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }] as const) : []),
           { role: 'quit' },
         ],
       },
@@ -224,7 +237,7 @@ function buildMenu(checkForUpdates: () => Promise<void>) {
           { role: 'zoomOut' },
           { type: 'separator' },
           { role: 'reload' },
-          { role: 'toggleDevTools', accelerator: 'Alt+Command+I' },
+          { role: 'toggleDevTools', ...(mac ? { accelerator: 'Alt+Command+I' } : {}) },
         ],
       },
       { role: 'windowMenu' },
@@ -238,11 +251,11 @@ function buildMenu(checkForUpdates: () => Promise<void>) {
               await dialog.showMessageBox({
                 message: 'Diagnostics copied.',
                 detail:
-                  'Paste them into a message to whoever helps you with Serpentine. They hold the app and macOS versions, your saved Bluetooth devices and the last lines of the log.',
+                  'Paste them into a message to whoever helps you with Serpentine. They hold the app and system versions, your saved Bluetooth devices and the last lines of the log.',
               });
             },
           },
-          { label: 'Show Log in Finder', click: () => shell.showItemInFolder(join(app.getPath('logs'), 'main.log')) },
+          { label: mac ? 'Show Log in Finder' : 'Show Log Folder', click: showLog },
           { type: 'separator' },
           { label: 'Serpentine on GitHub', click: () => void shell.openExternal('https://github.com/chrisperkles/serpentine') },
         ],
@@ -327,7 +340,9 @@ if (!app.requestSingleInstanceLock()) {
     win = createWindow();
     inviteTarget = win;
     attachBluetooth(win, log);
-    buildMenu(attachUpdates(win, log));
+    const checkForUpdates = attachUpdates(win, log);
+    buildMenu(checkForUpdates);
+    attachSupport(checkForUpdates);
     await win.loadURL(`${ORIGIN}/`);
   });
 }

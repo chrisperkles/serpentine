@@ -2,6 +2,7 @@
 // with DEM-derived elevation, gradient, heading and curvature.
 
 import { DEM_MAX_Z, elevationAtMercSync, localDemCovers, localDetailZoom, preloadDemBest, preloadDemForPoints } from './elevation.ts';
+import { levelPasses } from './crossings.ts';
 import { coincidentSamples } from './shared.ts';
 import { cutUnderOverpasses, findOverpasses, findRouteBridges, finishOverpasses, loadBridgeInput, shapeDeck, type Overpass, type RouteBridge } from './bridges.ts';
 import { lonLatToMerc, lonLatToWorld, makeFrame, mercToLonLat, mercToWorld, type WorldFrame } from './mercator.ts';
@@ -267,6 +268,10 @@ export async function buildRoute(data: RouteData): Promise<Route> {
       ele[i] = i <= iu ? ele[i0] + ((low - ele[i0]) * (i - i0)) / Math.max(1, iu - i0) : low + ((deck - low) * (i - iu)) / Math.max(1, io - iu);
     }
   }
+
+  const within = (s: number, a: number, b: number) => s >= a - 8 && s <= b + 8;
+  levelPasses(x, z, ele, step, closed, (s) => bridges.some((b) => within(s, b.a, b.b)) || tunnels.some(([a, b]) => within(s, a, b)) ||
+    underpasses.some((u) => within(s, u.s - 160, u.over)));
 
   finishOverpasses(overpasses, ele, step);
 

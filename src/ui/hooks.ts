@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { hub } from '../devices/index.ts';
-import type { DeviceInfo, DeviceRole, Metrics, ShiftingMode } from '../devices/types.ts';
+import type { Connections, DeviceInfo, DeviceRole, Metrics, ShiftingMode } from '../devices/types.ts';
 import type { LiveState, RideSession } from '../sim/session.ts';
 import { sync } from '../sync/service.ts';
 import { onArrival } from '../sync/signal.ts';
@@ -8,6 +8,7 @@ import { onArrival } from '../sync/signal.ts';
 interface HubSnapshot {
   metrics: Metrics;
   devices: DeviceInfo[];
+  connections: Connections;
   simulator: boolean;
   controllable: boolean;
   shifting: ShiftingMode;
@@ -23,11 +24,12 @@ function hubSnapshot(): HubSnapshot {
     !last ||
     last.metrics !== metrics ||
     last.devices !== devices ||
+    last.connections !== hub.connections ||
     last.simulator !== hub.simulatorEnabled ||
     last.shifting !== hub.shifting ||
     last.searching !== hub.searching
   ) {
-    last = { metrics, devices, simulator: hub.simulatorEnabled, controllable: hub.hasControllableTrainer, shifting: hub.shifting, searching: hub.searching };
+    last = { metrics, devices, connections: hub.connections, simulator: hub.simulatorEnabled, controllable: hub.hasControllableTrainer, shifting: hub.shifting, searching: hub.searching };
   }
   return last;
 }

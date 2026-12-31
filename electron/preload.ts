@@ -47,6 +47,10 @@ if (version !== null) {
     btCancel: () => ipcRenderer.invoke('bt:cancel') as Promise<void>,
     btMine: (ids: string[]) => ipcRenderer.send('bt:mine', ids),
     about: () => ipcRenderer.invoke('app:about') as Promise<{ machine: string[]; log: string[] }>,
+    riding: (on: boolean) => ipcRenderer.send('app:riding', !!on),
+    checkForUpdates: () => ipcRenderer.invoke('app:check-updates') as Promise<void>,
+    copyDiagnostics: () => ipcRenderer.invoke('app:copy-diagnostics') as Promise<void>,
+    showLog: () => ipcRenderer.invoke('app:show-log') as Promise<void>,
     btLog: (line: string) => ipcRenderer.send('bt:log', String(line)),
     // invite links (serpentine://join/<CODE>): one that started the app, and those that come while it runs
     takeInvite: () => ipcRenderer.sendSync('invite:take') as string | null,

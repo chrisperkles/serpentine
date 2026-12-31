@@ -68,6 +68,14 @@ export function matchesFilter(hit: ScanHit, filter: BluetoothLEScanFilter): bool
   return true;
 }
 
+const RIGHT = ', right side';
+/** A Zwift Ride is two devices of the same name. The left one passes on the right one's buttons, not the other way round. */
+function sideOf(hit: ScanHit): string {
+  const data = hit.manufacturerData?.['2378'];
+  const type = data instanceof DataView && data.byteLength ? data.getUint8(0) : 0;
+  return type === 8 ? ', left side' : type === 7 ? RIGHT : '';
+}
+
 const gone = () => new DOMException('GATT Server is disconnected.', 'NetworkError');
 const missing = (what: string, uuid: string) => new DOMException(`No ${what} matching UUID ${uuid} found.`, 'NotFoundError');
 
@@ -287,7 +295,7 @@ export function createNativeBluetooth(ble: BlePlugin, chooser: Chooser, storage:
     // services only: the system filters. A name or manufacturer filter needs every advertisement.
     const byService = filters.length > 0 && filters.every((f) => Object.keys(f).join() === 'services');
     const services = byService ? [...new Set(filters.flatMap((f) => f.services!.map(fullUuid)))] : undefined;
-    const names = new Map<string, string>();
+    const names = new Map<string, string>(), sides = new Map<string, string>();
     const last = known();
 
     let ui: ReturnType<Chooser['open']> | undefined;
@@ -301,9 +309,13 @@ export function createNativeBluetooth(ble: BlePlugin, chooser: Chooser, storage:
           if (!byService && filters.length && !filters.some((f) => matchesFilter(hit, f))) return;
           const { deviceId } = hit.device;
           const name = hit.localName || hit.device.name || '';
-          if (names.has(deviceId) && (!name || names.get(deviceId) === name)) return;
-          names.set(deviceId, name);
-          ui!.add({ id: deviceId, name: name || 'Unnamed device', lastUsed: deviceId in last });
+          const side = sideOf(hit);
+          // the right side alone only sends its own buttons, and keeps the left one from finding it: offered as the second one
+          if (side === RIGHT && ![...devices.values()].some((d) => d.gatt.connected && d.name?.startsWith('Zwift Ride'))) return;
+          if (names.has(deviceId) && (!name || names.get(deviceId) === name) && (!side || sides.has(deviceId))) return;
+          if (name || !names.has(deviceId)) names.set(deviceId, name);
+          if (side) sides.set(deviceId, side);
+          ui!.add({ id: deviceId, name: (names.get(deviceId) || 'Unnamed device') + (sides.get(deviceId) ?? ''), lastUsed: deviceId in last });
         });
         scan.catch(reject);
       });

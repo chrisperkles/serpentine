@@ -41,11 +41,20 @@ export type DeviceRole = 'trainer' | 'power' | 'hr' | 'controller';
 export interface DeviceInfo {
   id: string;
   name: string;
+  /** What it is paired for, null for the simulator. Not what it can do: a trainer may pass on heart rate too. */
+  role: DeviceRole | null;
   protocol: Protocol;
   capabilities: Capability[];
   state: 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+  /** It was connected and dropped out by itself. A saved device still asleep is 'reconnecting' without this. */
+  lost?: true;
   battery?: number;
 }
+
+export type ConnectionState = DeviceInfo['state'] | 'searching';
+export type DeviceConnection = Readonly<{ state: ConnectionState; device: DeviceInfo | null }>;
+/** The one answer to "is it connected?", per role. Always holds all four; the simulator is in none. */
+export type Connections = Readonly<Record<DeviceRole, DeviceConnection>>;
 
 export interface SimulatorControls {
   /** Fixed virtual cadence (rpm), null = the default ~88 rpm. */
@@ -59,6 +68,8 @@ export interface SimulatorControls {
 export interface DeviceHub {
   readonly supported: boolean; // navigator.bluetooth available
   readonly devices: DeviceInfo[];
+  /** Stays the same object while only readings change. */
+  readonly connections: Connections;
   readonly metrics: Metrics;
   readonly hasControllableTrainer: boolean;
   readonly simulatorEnabled: boolean;
@@ -76,6 +87,8 @@ export interface DeviceHub {
   reconnectKnown(): Promise<void>;
   /** Roles whose saved device is still being looked for. */
   readonly searching: readonly DeviceRole[];
+  /** Roles with a saved device that isn't linked, looked for or not. */
+  readonly missing: readonly DeviceRole[];
   /** Whether reconnectKnown runs on start (persisted). */
   readonly autoConnect: boolean;
   setAutoConnect(on: boolean): void;

@@ -171,6 +171,8 @@ again, review once more, and stop there.
 
 - [ ] `npm run check` passes, and the route starts and rides to the end (or through one lap) with the simulator.
 - [ ] Line, heights and turnarounds are right (step 3).
+- [ ] `scripts/ios-routes.sh <id>` (Mac with Xcode, about a minute) shows no `PROBLEM`, no `HIT` above about 10 % cover,
+      and no more memory while riding than Banff (about 900 MB in the simulator). See `docs/ios.md`, "Every route on the iPad".
 - [ ] The reviewer finds **no blockers**, no category scores below 2, and the mean is at least 3.0.
 - [ ] New data is under 10 MB (city: under 15 MB). Every rider downloads it with the app.
 - [ ] Only these files changed: `scripts/bake-routes.mjs`, `public/routes/`, `public/osm/`, `public/bridges/`,

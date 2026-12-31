@@ -1579,8 +1579,15 @@ h2 {
 }
 
 .hud-keys .link {
-  margin-left: auto;
   font-size: 12px;
+}
+
+.hud-keys .cam ~ .link {
+  margin-left: auto;
+}
+
+.hud-keys .link + .link {
+  margin-left: 0;
 }
 
 .hud-hidden-hint {
@@ -2654,13 +2661,37 @@ button.plan-cal-day:hover {
   background: #4d5d66;
 }
 
-.chip.ok {
+/* connection status, on a chip or a device row (src/ui/deviceStatus.ts) */
+.chip:is(.st-on, .st-look, .st-lost) {
   color: var(--snow);
 }
 
-.chip.ok i {
+.st-on > :is(i, .dot) {
   background: var(--g0);
   box-shadow: 0 0 8px var(--g0);
+}
+
+.st-look > :is(i, .dot) {
+  background: #f2c230;
+  animation: st-pulse 1.4s ease-in-out infinite;
+}
+
+.st-lost > :is(i, .dot) {
+  background: #ff7a1a;
+  animation: st-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes st-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-look > :is(i, .dot),
+  .st-lost > :is(i, .dot) {
+    animation: none;
+  }
 }
 
 .chip.alt i {
@@ -3542,16 +3573,11 @@ button.plan-cal-day:hover {
   border-bottom: 1px solid var(--line);
 }
 
-.device-rows .dot {
+:where(.device-rows, .dropped) .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #4d5d66;
-}
-
-.device-rows li.ok .dot {
-  background: var(--g0);
-  box-shadow: 0 0 8px var(--g0);
 }
 
 .d-label {
@@ -3560,13 +3586,68 @@ button.plan-cal-day:hover {
 
 .device-rows .d-name {
   font-size: 13px;
+  min-width: 0;
+}
+
+.device-rows .d-name span {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.device-rows .d-name span + span {
+  opacity: 0.8;
 }
 
 .devices-panel .live {
   margin-top: 6px;
+}
+
+.devices-dialog {
+  width: min(560px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 22px 26px;
+  background: var(--ink-2);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+
+.devices-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+/* hit from the bike */
+.devices-dialog button {
+  min-height: 44px;
+}
+
+.hud .modal,
+.overlay .btn {
+  pointer-events: auto;
+}
+
+.dropped {
+  position: absolute;
+  top: calc(26 * var(--u) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(13, 27, 36, 0.86);
+  color: var(--snow);
+  font: inherit;
+  font-size: 15px;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .drawer-scrim {
@@ -3637,7 +3718,7 @@ button.plan-cal-day:hover {
     gap: 18px;
     padding: 0 20px;
   }
-  .dev-chips .chip:not(.ok) {
+  .dev-chips .chip:is(.st-off, .alt) {
     display: none;
   }
 }

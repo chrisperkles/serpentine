@@ -52,6 +52,7 @@ export function TouchControls({
   erg,
   simulator,
   group,
+  onDevices,
 }: {
   actions: RideActions;
   status: LiveState['status'];
@@ -68,6 +69,7 @@ export function TouchControls({
   erg: boolean | null;
   simulator: boolean;
   group: boolean;
+  onDevices: () => void;
 }) {
   const shown = useShown(status === 'riding');
   if (!shown) return <p className="touch-hint">Tap for the buttons</p>;
@@ -97,6 +99,9 @@ export function TouchControls({
       </Button>
       {group && <Button onClick={actions.rideOn}>Ride on</Button>}
       <span className="touch-pair leave">
+        <Button className="quiet" onClick={onDevices}>
+          Devices
+        </Button>
         <Button className="quiet" onClick={actions.toggleHud}>
           Hide HUD
         </Button>

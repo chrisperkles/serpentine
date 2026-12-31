@@ -15,9 +15,10 @@ import * as cps from './cps.ts';
 import * as hrs from './hrs.ts';
 import * as zwift from './zwift.ts';
 import { createSimulator } from './simulator.ts';
-import { cleanIds, ROLE_ORDER, withoutId, withRole, type SavedIds } from './saved.ts';
+import { cleanIds, missingKeys, ROLE_ORDER, roleOf, withController, withoutId, withRole, type SavedIds } from './saved.ts';
 import { profileKey } from '../sim/profiles.ts';
 import { noteProblem } from '../problems.ts';
+import { connectionsFor } from './connections.ts';
 
 export type * from './types.ts';
 
@@ -26,6 +27,8 @@ type Key = 'power' | 'cadence' | 'heartRate' | 'speed';
 type Stamped = { v: number; t: number };
 
 const STALE_MS = 3000;
+/** The same button from the other side of a Zwift Ride within this is one press. */
+const SAME_PRESS_MS = 250;
 // a GATT write that never settles would hold back every command after it
 const WRITE_TIMEOUT_MS = 3000;
 // saved device ids per rider profile (two riders, two trainers)
@@ -156,6 +159,8 @@ export function createDeviceHub(): DeviceHub {
   let metrics: Metrics = {};
   let devices: DeviceInfo[] = [];
   let devicesSig = '';
+  let connections = connectionsFor([], []);
+  let connectionsOf: { devices: DeviceInfo[]; searching: readonly Role[] } | undefined;
   let emitTimer: ReturnType<typeof setTimeout> | undefined;
   let lastEmit = 0;
   let tick: ReturnType<typeof setInterval> | undefined;
@@ -167,6 +172,14 @@ export function createDeviceHub(): DeviceHub {
   let pairing = 0;
 
   const buttonListeners = new Set<(b: ZwiftButton) => void>();
+  // the left side of a Zwift Ride passes on what is pressed on the right: with both linked a press comes twice
+  const lastPress = new Map<ZwiftButton, { from: string; t: number }>();
+  const press = (from: string, b: ZwiftButton) => {
+    const was = lastPress.get(b), t = Date.now();
+    if (was && was.from !== from && t - was.t < SAME_PRESS_MS) return;
+    lastPress.set(b, { from, t });
+    for (const fn of [...buttonListeners]) fn(b);
+  };
   let gearRatio: number | null = null;
   let riderKg = DEFAULT_RIDER_KG;
   let bikeKg = DEFAULT_BIKE_KG;
@@ -224,10 +237,12 @@ export function createDeviceHub(): DeviceHub {
       const d: DeviceInfo = {
         id: l.id,
         name: l.device.name || l.id,
+        role: l.role,
         protocol: l.protocol,
         capabilities: [...l.caps],
         state: l.state,
       };
+      if (l.lostAt && l.state !== 'connected') d.lost = true;
       if (l.battery !== undefined) d.battery = l.battery;
       out.push(d);
     }
@@ -235,6 +250,7 @@ export function createDeviceHub(): DeviceHub {
       out.push({
         id: 'simulator',
         name: 'Simulator',
+        role: null,
         protocol: 'simulator',
         capabilities: ['power', 'cadence', 'heartRate', 'control'],
         state: 'connected',
@@ -260,6 +276,10 @@ export function createDeviceHub(): DeviceHub {
     if (sig !== devicesSig) {
       devicesSig = sig;
       devices = nd;
+    }
+    if (connectionsOf?.devices !== devices || connectionsOf.searching !== searching) {
+      connectionsOf = { devices, searching };
+      connections = connectionsFor(devices, searching);
     }
     for (const l of [...listeners]) l();
   }
@@ -573,7 +593,7 @@ export function createDeviceHub(): DeviceHub {
         const now = zwift.pressedButtons(st, l.device.name);
         const fired = zwift.risingEdges(l.pressed, now);
         l.pressed = now;
-        for (const b of fired) for (const fn of [...buttonListeners]) fn(b);
+        for (const b of fired) press(l.id, b);
       } else if (msg[0] === zwift.OP_BATTERY) {
         const pct = zwift.decodeBattery(msg);
         if (pct !== undefined && pct !== l.battery) {
@@ -660,7 +680,10 @@ export function createDeviceHub(): DeviceHub {
       l.state = 'connected';
       note(l.lostAt ? `${nameOf(l)} back after ${Math.round((Date.now() - l.lostAt) / 1000)} s` : `${nameOf(l)} connected as ${l.role}`);
       l.lostAt = undefined;
-      saveId(l.role, l.id);
+      if (l.role === 'controller') {
+        const other = [...links.values()].find((o) => o !== l && o.role === 'controller' && o.state === 'connected');
+        storeIds(withController(loadIds(), l.id, other?.id));
+      } else saveId(l.role, l.id);
       l.adAbort?.abort();
       l.adAbort = undefined;
       if (l.role === 'trainer') {
@@ -721,8 +744,10 @@ export function createDeviceHub(): DeviceHub {
       existing.role = role;
       return existing;
     }
-    for (const other of [...links.values()]) {
-      if (other.role !== role) continue;
+    const same = [...links.values()].filter((o) => o.role === role);
+    for (const other of same) {
+      // a Zwift Ride has two sides: the other one stays, unless the rider picks a new one while it is gone
+      if (role === 'controller' && same.length < 2 && (!picked || other.state === 'connected')) continue;
       note(`${nameOf(other)} makes way for ${device.name || device.id} (${role})`);
       removeLink(other);
     }
@@ -797,10 +822,8 @@ export function createDeviceHub(): DeviceHub {
 
   /** Saved roles whose device has no link yet. */
   function missingRoles(ids = loadIds()): Role[] {
-    return ROLE_ORDER.filter((r) => {
-      const id = ids[r];
-      return !!id && !links.has(id);
-    });
+    const missing = missingKeys(ids, (id) => links.has(id)).map(roleOf);
+    return ROLE_ORDER.filter((r) => missing.includes(r));
   }
 
   function setSearching(roles: Role[]) {
@@ -817,8 +840,9 @@ export function createDeviceHub(): DeviceHub {
     if (!missingRoles(ids).length) return;
     // the Mac app answers this by scanning for each missing device in turn (electron/bluetooth.ts)
     const known = await b.getDevices();
-    for (const role of missingRoles(ids)) {
-      const device = known.find((d) => d.id === ids[role]);
+    for (const key of missingKeys(ids, (id) => links.has(id))) {
+      const role = roleOf(key);
+      const device = known.find((d) => d.id === ids[key]);
       if (!device || links.has(device.id)) continue;
       const l = register(device, role);
       l.state = 'reconnecting';
@@ -876,6 +900,12 @@ export function createDeviceHub(): DeviceHub {
     },
     get devices() {
       return devices;
+    },
+    get connections() {
+      return connections;
+    },
+    get missing() {
+      return missingRoles();
     },
     get metrics() {
       return metrics;

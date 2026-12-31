@@ -13,7 +13,7 @@ import { hub } from '../devices/index.ts';
 import { markWelcomed, needsPick, needsWelcome } from '../sim/profiles.ts';
 import type { QueuedRoute } from '../sim/queue.ts';
 import { Contours } from './Contours.tsx';
-import { hasHeartRateMonitor } from './home/devices.ts';
+import { STATUS } from './deviceStatus.ts';
 import { History } from './History.tsx';
 import { useArrivals, useHub } from './hooks.ts';
 import { profileFromCoords } from './profile.ts';
@@ -371,13 +371,18 @@ function TopBar({
   rider: { name: string; kit: string };
   onRider: () => void;
 }) {
-  const { devices, simulator } = useHub();
-  const on = (pred: (d: (typeof devices)[number]) => boolean) => devices.some((d) => pred(d) && d.state === 'connected');
-  const chips = [
-    { label: 'Trainer', ok: on((d) => d.capabilities.includes('control') && d.protocol !== 'simulator'), alt: simulator ? 'Simulator' : null },
-    { label: 'Zwift Ride', ok: on((d) => d.protocol === 'zwift-ride'), alt: null },
-    { label: 'Heart rate', ok: hasHeartRateMonitor(devices), alt: null },
-  ];
+  const { connections, simulator } = useHub();
+  const chips = (
+    [
+      ['Trainer', connections.trainer.state],
+      ['Zwift Ride', connections.controller.state],
+      ['Heart rate', connections.hr.state],
+    ] as const
+  ).map(([label, state]) =>
+    label === 'Trainer' && simulator && state === 'disconnected'
+      ? { label: 'Simulator', dot: 'alt', says: 'Simulator, On' }
+      : { label, dot: STATUS[state].dot, says: `${label}, ${STATUS[state].label}` },
+  );
   const tabs: [HomeTab, string][] = [
     ['ride', 'Ride'],
     ['train', 'Train'],
@@ -398,11 +403,11 @@ function TopBar({
         <Avatar p={rider} />
         <span>{rider.name}</span>
       </button>
-      <button className="dev-chips" onClick={onDevices} aria-label="Devices">
+      <button className="dev-chips" onClick={onDevices} aria-label={`Devices: ${chips.map((c) => c.says).join('. ')}`}>
         {chips.map((c) => (
-          <span key={c.label} className={`chip ${c.ok ? 'ok' : c.alt ? 'alt' : ''}`}>
+          <span key={c.label} className={`chip ${c.dot}`} title={c.says}>
             <i aria-hidden />
-            {c.ok ? c.label : c.alt ?? c.label}
+            {c.label}
           </span>
         ))}
       </button>

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { hub } from '../devices/index.ts';
+import { desktop } from '../native/desktop.ts';
+import { DevicesDialog } from './DevicesDialog.tsx';
 import { CAMERA_MODES } from '../engine/CameraRig.ts';
 import type { RideAudio } from '../audio/RideAudio.ts';
 import type { Engine } from '../engine/Engine.ts';
@@ -51,13 +53,21 @@ export function Hud({
   onBegin: () => void;
 }) {
   const st = useSession(session);
-  const { controllable, devices } = useHub();
+  const { controllable, devices, connections } = useHub();
   const route = session.route;
   // inside a turnaround s runs past the ends of the route
   const clampS = (v: number) => Math.min(route.length, Math.max(0, v));
   const workout = session.workout;
   const [hidden, setHidden] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [showDevices, setShowDevices] = useState(false);
+  const devicesOpen = useRef(false);
+  devicesOpen.current = showDevices;
+  // the desktop app looks for updates between rides only
+  useEffect(() => {
+    desktop()?.riding?.(true);
+    return () => desktop()?.riding?.(false);
+  }, []);
   // read by the key and button handlers, which are bound once per ride
   const [nearGroup, setNearGroup] = useState(groupStart.nearGroup);
   const [rideOnSent, setRideOnSent] = useState<{ to: string; at: number } | null>(null);
@@ -98,6 +108,8 @@ export function Hud({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      // the dialog has the keys: Space presses its buttons, Escape closes it
+      if (devicesOpen.current) return;
       if (next.current.upNext && (e.key === 'n' || e.key === 's')) {
         if (e.key === 'n') next.current.onNextNow();
         else next.current.onStay();
@@ -143,6 +155,10 @@ export function Hud({
           break;
         case 'h':
           actions.toggleHud();
+          break;
+        case 'd':
+          setHidden(false);
+          setShowDevices(true);
           break;
         case 'r':
           actions.rideOn();
@@ -240,8 +256,11 @@ export function Hud({
   const message = ws?.message;
   const noTrainer = !controllable && !devices.some((d) => d.capabilities.includes('power'));
   // the power source the hub is getting back
-  const lost = devices.filter((d) => d.state !== 'connected');
-  const lostDevice = (lost.find((d) => d.capabilities.includes('control')) ?? lost.find((d) => d.capabilities.includes('power')))?.name ?? null;
+  const lostDevice = [connections.trainer, connections.power].find((c) => c.device && c.state !== 'connected')?.device?.name ?? null;
+  const dropout = st.status === 'paused' && st.dropout !== null;
+  // the overlay names the power source; a strap or shifter that drops out doesn't stop the ride
+  const dropped = devices.filter((d) => d.lost && !(dropout && (d.role === 'trainer' || d.role === 'power')));
+  const openDevices = () => setShowDevices(true);
 
   if (hidden) {
     return touch ? (
@@ -437,6 +456,7 @@ export function Hud({
             erg={!!workout || st.holdWatts !== null ? st.erg : null}
             simulator={devices.some((d) => d.protocol === 'simulator')}
             group={!!group}
+            onDevices={openDevices}
           />
         ) : (
           <div className="hud-keys">
@@ -451,6 +471,9 @@ export function Hud({
             <span>↑ ↓ simulator watts</span>
             <span>H hide</span>
             {group && <span>R ride on</span>}
+            <button className="link" onClick={openDevices}>
+              D devices
+            </button>
             <button className="link" onClick={() => setConfirmEnd(true)}>
               End ride
             </button>
@@ -458,6 +481,12 @@ export function Hud({
         )}
       </div>
 
+      {dropped.length > 0 && (
+        <button className="dropped st-lost" onClick={openDevices}>
+          <span className="dot" aria-hidden />
+          <span role="status">{[...new Set(dropped.map((d) => d.name))].join(', ')} lost, reconnecting</span>
+        </button>
+      )}
       {message && <div className="coach">{message}</div>}
       {group && <RideOnToasts group={group} sent={rideOnSent} />}
       {st.banner && (
@@ -504,7 +533,14 @@ export function Hud({
         <div className="overlay ready">
           <p className="o-main">{route.name}</p>
           <p className="o-sub">Start pedalling or {touch ? 'tap Start' : 'press Space'}</p>
-          {noTrainer && <p className="warn">No trainer connected. Go back and connect one, or turn on the {touch ? 'simulator' : 'keyboard simulator'}.</p>}
+          {noTrainer && (
+            <>
+              <p className="warn">No trainer connected. Connect one here, or turn on the {touch ? 'simulator' : 'keyboard simulator'}.</p>
+              <button className="btn" onClick={openDevices}>
+                Connect devices
+              </button>
+            </>
+          )}
         </div>
       )}
       {st.status === 'paused' && st.dropout !== null && (
@@ -517,6 +553,9 @@ export function Hud({
           <p className="o-sub small-sub">
             Keep pedalling gently to wake the trainer. {touch ? 'Continue rides on without it, End ride ends it.' : 'Space rides on without it, Esc ends the ride.'}
           </p>
+          <button className="btn ghost" onClick={openDevices}>
+            Devices
+          </button>
         </div>
       )}
       {st.status === 'paused' && st.dropout === null && (
@@ -538,7 +577,7 @@ export function Hud({
           </div>
         </div>
       )}
-
+      {showDevices && <DevicesDialog started={st.status !== 'ready'} onClose={() => setShowDevices(false)} />}
     </div>
   );
 }
