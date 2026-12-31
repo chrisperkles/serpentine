@@ -580,7 +580,7 @@ export function createDeviceHub(): DeviceHub {
       if (msg[0] === zwift.OP_KEYPAD) {
         const st = zwift.decodeKeyPadStatus(msg);
         if (!st) return;
-        const now = zwift.pressedButtons(st);
+        const now = zwift.pressedButtons(st, l.device.name);
         const fired = zwift.risingEdges(l.pressed, now);
         l.pressed = now;
         for (const b of fired) press(l.id, b);

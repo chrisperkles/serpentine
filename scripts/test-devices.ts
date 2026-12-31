@@ -6,6 +6,8 @@ import { parseHeartRate } from '../src/devices/hrs.ts';
 import * as zw from '../src/devices/zwift.ts';
 import { newSimState, stepSimulator } from '../src/devices/simulator.ts';
 import { cleanIds, withoutId, withRole } from '../src/devices/saved.ts';
+import type { DeviceInfo } from '../src/devices/types.ts';
+import { hasHeartRateMonitor } from '../src/ui/home/devices.ts';
 
 const dv = (...b: number[]) => new DataView(Uint8Array.from(b).buffer);
 const hex = (u: Uint8Array) => [...u].map((x) => x.toString(16).padStart(2, '0')).join(' ');
@@ -15,6 +17,14 @@ function t(name: string, fn: () => void) {
   n++;
   console.log(`ok - ${name}`);
 }
+
+t('home: a trainer with heart rate support is not a connected monitor', () => {
+  const trainer: DeviceInfo = { id: 'T', name: 'KICKR', protocol: 'ftms', capabilities: ['control', 'heartRate'], state: 'connected' };
+  const strap: DeviceInfo = { id: 'H', name: 'Strap', protocol: 'hrs', capabilities: ['heartRate'], state: 'connected' };
+  assert.equal(hasHeartRateMonitor([trainer]), false);
+  assert.equal(hasHeartRateMonitor([trainer, strap]), true);
+  assert.equal(hasHeartRateMonitor([trainer, { ...strap, state: 'reconnecting' }]), false);
+});
 
 t('ftms bike data: speed present (bit0=0), cadence, power', () => {
   // flags: bit2 cadence + bit6 power = 0x0044
@@ -205,6 +215,39 @@ t('ride keypad parsing', () => {
   // analog entries under field 2 (firmware variant)
   const alt = zw.decodeKeyPadStatus(bytes('23 08 ff ff ff ff 0f 12 04 08 01 10 64'))!;
   assert.deepEqual([...zw.pressedButtons(alt)], ['paddleR']);
+});
+
+t('Click v2: both shifters, D-pad and face buttons from a real pair', () => {
+  const buttons = (bits: string, device = 'Zwift Click') => {
+    const status = zw.decodeKeyPadStatus(bytes(`23 08 ${bits} ff ff 0f`))!;
+    return [...zw.pressedButtons(status, device)];
+  };
+  assert.deepEqual(buttons('ff df'), ['shiftUpR']);
+  assert.deepEqual(buttons('ff fd'), ['shiftUpL']);
+  assert.deepEqual(buttons('fd ff'), ['up']);
+  assert.deepEqual(buttons('f7 ff'), ['down']);
+  assert.deepEqual(buttons('fe ff'), ['left']);
+  assert.deepEqual(buttons('fb ff'), ['right']);
+  assert.deepEqual(buttons('bf ff'), ['y']);
+  assert.deepEqual(buttons('ef ff'), ['a']);
+  assert.deepEqual(buttons('ff fe'), ['z']);
+  assert.deepEqual(buttons('df ff'), ['b']);
+  assert.deepEqual(buttons('ff ff'), []);
+  assert.deepEqual(buttons('ff fd', 'Zwift Ride'), ['z']);
+  assert.deepEqual(buttons('ff df', 'Zwift Ride'), ['onOffL']);
+});
+
+t('Click v2: alternate shifter bits still shift once per press', () => {
+  const buttons = (bits: string) => {
+    const status = zw.decodeKeyPadStatus(bytes(`23 08 ff ${bits} ff ff 0f`))!;
+    return zw.pressedButtons(status, 'Zwift Click');
+  };
+  assert.deepEqual([...buttons('fb')], ['shiftUpL']);
+  assert.deepEqual([...buttons('bf')], ['shiftUpR']);
+  assert.deepEqual([...buttons('f9')], ['shiftUpL']);
+  assert.deepEqual([...buttons('9f')], ['shiftUpR']);
+  assert.deepEqual(zw.risingEdges(buttons('fd'), buttons('fb')), []);
+  assert.deepEqual(zw.risingEdges(buttons('bf'), buttons('df')), []);
 });
 
 t('ride button rising edge fires once per hold', () => {
