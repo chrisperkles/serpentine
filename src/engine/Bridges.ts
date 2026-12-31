@@ -612,6 +612,16 @@ export class Bridges extends WorldGroup {
     return false;
   }
 
+  /** Does the route pass through a piece of embankment at `s`, reaching `side` metres to either side of its axis? */
+  private roadIn(s: { x: number; z: number; fx: number; fz: number }, side: number): boolean {
+    const { x, z, n } = this.route;
+    for (let i = 0; i < n; i++) {
+      const dx = x[i] - s.x, dz = z[i] - s.z;
+      if (Math.abs(dx * s.fx + dz * s.fz) < this.hw + 3 && Math.abs(dz * s.fx - dx * s.fz) < side + 1.5) return true;
+    }
+    return false;
+  }
+
   /**
    * The highway beyond an overpass's embankments: a plain ribbon on the ground with edge lines, and a wildlife fence
    * (posts and wires) beside it, so the bridge carries a road that comes from somewhere.
@@ -746,9 +756,12 @@ export class Bridges extends WorldGroup {
       } else {
         st.yb = y - (rail ? 1.5 : 1.1);
         if (real && endDist < 2.5) {
-          st.yb = Math.min(ground(st) - 0.4, st.yb);
+          // a way that runs on beside the road comes back over it: no earth where the route passes
+          if (this.roadIn(st, hw + 0.5)) continue;
+          const g = ground(st);
+          st.yb = Math.min(g - 0.4, st.yb);
           st.solid = true;
-          st.batter = true;
+          st.batter = !this.roadIn(st, hw + (y - g) * 1.6 + 0.5);
         }
       }
     }
@@ -763,7 +776,9 @@ export class Bridges extends WorldGroup {
         const yy = y - 0.04 * d;
         const g = this.groundAt(x, z);
         if (!Number.isFinite(g) || yy - g < 0.2) break;
-        out.push({ s: end.s + dir * d, x, z, y: yy, fx: end.fx, fz: end.fz, yb: g - 0.3, split: -1e9, solid: true, batter: true });
+        const here = { x, z, fx: end.fx, fz: end.fz };
+        if (this.roadIn(here, hw + 0.5)) break;
+        out.push({ s: end.s + dir * d, ...here, y: yy, yb: g - 0.3, split: -1e9, solid: true, batter: !this.roadIn(here, hw + (yy - g) * 1.6 + 0.5) });
       }
       return dir < 0 ? out.reverse() : out;
     };
