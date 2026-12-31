@@ -11,6 +11,7 @@ import type { OsmWorld, Polygon } from '../geo/osm.ts';
 import type { Route, RouteIndex } from '../geo/route.ts';
 import { lonLatToWorld } from '../geo/mercator.ts';
 import { patchMaterial } from './atmosphere.ts';
+import { lite } from './lite.ts';
 import { WorldGroup } from './dispose.ts';
 import { PersonKit } from './People.ts';
 
@@ -174,6 +175,9 @@ function posto(): Piece {
   return body;
 }
 
+/** Metres from the road's edge to a kiosk's middle: its roof is 3 m in radius, the stools and a path need the rest. */
+const KIOSK_ROOM = 5;
+
 /** A promenade kiosk: an eight-sided glazed counter under a wide flat roof, tables with parasols on the sand side (-Z). */
 function kiosk(roof: string, awning: string): Piece {
   const ring = (r0: number, r1: number, h: number, y: number) => new THREE.CylinderGeometry(r0, r1, h, 8).rotateY(Math.PI / 8).translate(0, y + h / 2, 0);
@@ -272,27 +276,40 @@ export class RioProps extends WorldGroup {
       if (!b) batches.set(k, (b = new Batch()));
       return b;
     };
+    // Lite: merged, the crowd is 7 million triangles, 1.6 GB with the copy batch.ts makes, and iOS closes the app.
+    // There each model is kept once and placed per 125 m of beach, which lite.ts then leaves out far from the rider.
+    const placed = new Map<string, Map<Piece, number[]>>();
+    const setDown = (b: Batch, pc: Piece, at: THREE.Matrix4, tint?: THREE.Color) => {
+      if (!lite.on || tint) return b.add(pc, at, tint);
+      const key = `${Math.floor(at.elements[12] / 125)},${Math.floor(at.elements[14] / 125)}`;
+      let chunk = placed.get(key);
+      if (!chunk) placed.set(key, (chunk = new Map()));
+      const list = chunk.get(pc);
+      if (list) list.push(...at.elements);
+      else chunk.set(pc, [...at.elements]);
+    };
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    const onRoad = (x: number, z: number, room = 0.8) => index.nearest(x, z, halfWidth + room).index >= 0;
     /** Place a piece at (x, z) on the ground, turned `yaw` (0 faces -Z), `lift` above it. */
     const put = (b: Batch, pc: Piece, x: number, z: number, yaw: number, lift = 0, scale = 1, tint?: THREE.Color) => {
       const y = groundAt(x, z);
-      if (!Number.isFinite(y) || y < -0.6) return false;
+      if (!Number.isFinite(y) || y < -0.6 || onRoad(x, z)) return false;
       q.setFromAxisAngle(up, yaw);
       m.compose(p.set(x, y + lift, z), q, sc.set(scale, scale, scale));
-      b.add(pc, m, tint);
+      setDown(b, pc, m, tint);
       return true;
     };
     /** A person's merged mesh from the kit, placed like a piece. */
     const person = (b: Batch, mesh: THREE.Mesh, x: number, z: number, yaw: number, lift = 0) => {
       const y = groundAt(x, z);
-      if (!Number.isFinite(y) || y < -0.6) return;
+      if (!Number.isFinite(y) || y < -0.6 || onRoad(x, z)) return;
       q.setFromAxisAngle(up, yaw);
       m.compose(p.set(x, y + lift, z), q, sc.copy(mesh.scale));
       const g = mesh.geometry;
       const key = g.uuid;
       let pc = pieceCache.get(key);
       if (!pc) pieceCache.set(key, (pc = piece(g)));
-      b.add(pc, m);
+      setDown(b, pc, m);
     };
     const pieceCache = new Map<string, Piece>();
     const rnd = (seed: number) => {
@@ -340,7 +357,7 @@ export class RioProps extends WorldGroup {
       const b = batch(pp.s);
       q.setFromAxisAngle(up, pp.yaw);
       m.compose(p.set(pp.x, pp.y - 0.15, pp.z), q, sc.set(1, 1, 1));
-      b.add(postoP, m);
+      setDown(b, postoP, m);
       // the number plate: one small mesh per post (a texture each)
       let pm = plateMat.get(pp.n);
       if (!pm) {
@@ -493,10 +510,11 @@ export class RioProps extends WorldGroup {
       let x = st.x + st.rx * d, z = st.z + st.rz * d;
       for (const [kx, kz] of osmKiosks) {
         const dd = Math.hypot(kx - x, kz - z);
-        if (dd < 60) { x = kx; z = kz; break; }
+        // OSM maps many of them right beside the carriageway's centre line, where the ridden lane is
+        if (dd < 60 && !onRoad(kx, kz, KIOSK_ROOM)) { x = kx; z = kz; break; }
       }
       const k = Math.floor(st.s / 210);
-      if (hash(k, 130) > 0.9) continue;
+      if (hash(k, 130) > 0.9 || onRoad(x, z, KIOSK_ROOM)) continue;
       // face the sea: the front (-Z) looks to +right
       const yaw = Math.atan2(-st.rx, -st.rz);
       if (put(batch(st.s), kioskP[k % kioskP.length], x, z, yaw, -0.1)) lastKiosk = st.s;
@@ -533,6 +551,25 @@ export class RioProps extends WorldGroup {
       mesh.receiveShadow = true;
       mesh.name = `rio-beach-${k}`;
       this.add(mesh);
+    }
+    const shapes = new Map<Piece, THREE.BufferGeometry>();
+    for (const chunk of placed.values()) {
+      for (const [pc, at] of chunk) {
+        let g = shapes.get(pc);
+        if (!g) {
+          shapes.set(pc, (g = new THREE.BufferGeometry()));
+          g.setAttribute('position', new THREE.BufferAttribute(pc.pos, 3));
+          g.setAttribute('normal', new THREE.BufferAttribute(pc.nor, 3));
+          g.setAttribute('color', new THREE.BufferAttribute(pc.col, 3));
+        }
+        const mesh = new THREE.InstancedMesh(g, mat, at.length / 16);
+        (mesh.instanceMatrix.array as Float32Array).set(at);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.name = 'rio-beach';
+        mesh.computeBoundingSphere();
+        this.add(mesh);
+      }
     }
   }
 }
