@@ -1338,12 +1338,16 @@ export class Engine {
   /** Lite skips contact shading and bloom. Desktop Fast keeps both with either smoothing method. */
   private applyPasses() {
     const on = this.isLite;
-    const fxaa = !on && this.quality === 'low' && this.fastFxaa;
+    const useFxaa = !on && this.quality === 'low' && this.fastFxaa;
     this.ao.enabled = !on;
-    this.composer.multisampling = on ? LITE_LEVELS[this.level][1] : fxaa ? 0 : 4;
+    if (on) this.composer.multisampling = LITE_LEVELS[this.level][1];
+    else this.composer.multisampling = useFxaa ? 0 : 4;
+
     // DST leaves FXAA out of the shader. Changing the blend function rebuilds it.
-    const blend = fxaa ? BlendFunction.SRC : BlendFunction.DST;
-    if (this.fxaa.blendMode.blendFunction !== blend) this.fxaa.blendMode.blendFunction = blend;
+    const { blendMode } = this.fxaa;
+    const blend = useFxaa ? BlendFunction.SRC : BlendFunction.DST;
+    if (blendMode.blendFunction !== blend) blendMode.blendFunction = blend;
+
     const want = on ? this.plainFinish : this.finish;
     if (this.composer.passes.includes(want)) return;
     // the composer sends its last pass to the screen, so the other one has to leave
