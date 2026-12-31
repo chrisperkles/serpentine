@@ -19,6 +19,8 @@ protocols:
     schemes:
       - serpentine
 afterPack: electron/after-pack.cjs
+toolsets:
+  appimage: "1.0.3"
 linux:
   # Keep the desktop shortcut from passing --no-sandbox on every launch.
   executableArgs: []

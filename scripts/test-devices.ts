@@ -207,6 +207,39 @@ t('ride keypad parsing', () => {
   assert.deepEqual([...zw.pressedButtons(alt)], ['paddleR']);
 });
 
+t('Click v2: both shifters, D-pad and face buttons from a real pair', () => {
+  const buttons = (bits: string, device = 'Zwift Click') => {
+    const status = zw.decodeKeyPadStatus(bytes(`23 08 ${bits} ff ff 0f`))!;
+    return [...zw.pressedButtons(status, device)];
+  };
+  assert.deepEqual(buttons('ff df'), ['shiftUpR']);
+  assert.deepEqual(buttons('ff fd'), ['shiftUpL']);
+  assert.deepEqual(buttons('fd ff'), ['up']);
+  assert.deepEqual(buttons('f7 ff'), ['down']);
+  assert.deepEqual(buttons('fe ff'), ['left']);
+  assert.deepEqual(buttons('fb ff'), ['right']);
+  assert.deepEqual(buttons('bf ff'), ['y']);
+  assert.deepEqual(buttons('ef ff'), ['a']);
+  assert.deepEqual(buttons('ff fe'), ['z']);
+  assert.deepEqual(buttons('df ff'), ['b']);
+  assert.deepEqual(buttons('ff ff'), []);
+  assert.deepEqual(buttons('ff fd', 'Zwift Ride'), ['z']);
+  assert.deepEqual(buttons('ff df', 'Zwift Ride'), ['onOffL']);
+});
+
+t('Click v2: alternate shifter bits still shift once per press', () => {
+  const buttons = (bits: string) => {
+    const status = zw.decodeKeyPadStatus(bytes(`23 08 ff ${bits} ff ff 0f`))!;
+    return zw.pressedButtons(status, 'Zwift Click');
+  };
+  assert.deepEqual([...buttons('fb')], ['shiftUpL']);
+  assert.deepEqual([...buttons('bf')], ['shiftUpR']);
+  assert.deepEqual([...buttons('f9')], ['shiftUpL']);
+  assert.deepEqual([...buttons('9f')], ['shiftUpR']);
+  assert.deepEqual(zw.risingEdges(buttons('fd'), buttons('fb')), []);
+  assert.deepEqual(zw.risingEdges(buttons('bf'), buttons('df')), []);
+});
+
 t('ride button rising edge fires once per hold', () => {
   const frame = (map: number) => zw.pressedButtons(zw.decodeKeyPadStatus(zw.encodeKeyPadStatus({ buttonMap: map, analog: [] }))!);
   const fired: string[] = [];

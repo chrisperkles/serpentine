@@ -242,7 +242,7 @@ export function decodeRidingData(msg: Uint8Array): RidingData | null {
 }
 
 // Inverse logic on the wire: a cleared bit means pressed.
-export const BUTTON_MASKS: readonly (readonly [ZwiftButton, number])[] = [
+const COMMON_BUTTON_MASKS = [
   ['left', 0x1],
   ['up', 0x2],
   ['right', 0x4],
@@ -250,6 +250,10 @@ export const BUTTON_MASKS: readonly (readonly [ZwiftButton, number])[] = [
   ['a', 0x10],
   ['b', 0x20],
   ['y', 0x40],
+] as const;
+
+export const BUTTON_MASKS: readonly (readonly [ZwiftButton, number])[] = [
+  ...COMMON_BUTTON_MASKS,
   ['z', 0x100],
   ['shiftUpL', 0x200],
   ['shiftDnL', 0x400],
@@ -259,6 +263,16 @@ export const BUTTON_MASKS: readonly (readonly [ZwiftButton, number])[] = [
   ['shiftDnR', 0x4000],
   ['powerUpR', 0x10000],
   ['onOffR', 0x20000],
+];
+
+const CLICK_BUTTON_MASKS: typeof BUTTON_MASKS = [
+  ...COMMON_BUTTON_MASKS,
+  ['z', 0x80],
+  // Both bits for a lever represent the same press, even when reported together.
+  ['shiftUpL', 0x100],
+  ['shiftUpL', 0x200],
+  ['shiftUpR', 0x1000],
+  ['shiftUpR', 0x2000],
 ];
 
 export const PADDLE_THRESHOLD = 25;
@@ -304,10 +318,11 @@ export function decodeKeyPadStatus(msg: Uint8Array): KeyPadStatus | null {
   return out;
 }
 
-export function pressedButtons(s: KeyPadStatus): Set<ZwiftButton> {
+export function pressedButtons(s: KeyPadStatus, deviceName?: string): Set<ZwiftButton> {
   const out = new Set<ZwiftButton>();
   if (s.buttonMap !== undefined) {
-    for (const [name, mask] of BUTTON_MASKS) {
+    const masks = deviceName?.startsWith('Zwift Click') ? CLICK_BUTTON_MASKS : BUTTON_MASKS;
+    for (const [name, mask] of masks) {
       if (Math.floor(s.buttonMap / mask) % 2 === 0) out.add(name);
     }
   }

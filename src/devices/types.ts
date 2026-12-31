@@ -84,7 +84,7 @@ export interface DeviceHub {
   /** Throttled: ERG re-sent on change; SIM sent at most 1×/s and only when grade moves ≥0.1 %. */
   setMode(mode: TrainerMode): void;
 
-  /** Pair a Zwift Ride (or Click v1) controller. Must be called from a user gesture. */
+  /** Pair a Zwift Ride or Click v2 controller. Must be called from a user gesture. */
   pairController(): Promise<void>;
   /** Fires once per button press (rising edge). */
   onButton(listener: (button: ZwiftButton) => void): () => void;
