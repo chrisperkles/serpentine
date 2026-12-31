@@ -13,6 +13,7 @@ import { hub } from '../devices/index.ts';
 import { markWelcomed, needsPick, needsWelcome } from '../sim/profiles.ts';
 import type { QueuedRoute } from '../sim/queue.ts';
 import { Contours } from './Contours.tsx';
+import { hasHeartRateMonitor } from './home/devices.ts';
 import { History } from './History.tsx';
 import { useArrivals, useHub } from './hooks.ts';
 import { profileFromCoords } from './profile.ts';
@@ -375,7 +376,7 @@ function TopBar({
   const chips = [
     { label: 'Trainer', ok: on((d) => d.capabilities.includes('control') && d.protocol !== 'simulator'), alt: simulator ? 'Simulator' : null },
     { label: 'Zwift Ride', ok: on((d) => d.protocol === 'zwift-ride'), alt: null },
-    { label: 'Heart rate', ok: on((d) => d.protocol === 'hrs' || (d.capabilities.includes('heartRate') && d.protocol !== 'simulator')), alt: null },
+    { label: 'Heart rate', ok: hasHeartRateMonitor(devices), alt: null },
   ];
   const tabs: [HomeTab, string][] = [
     ['ride', 'Ride'],
