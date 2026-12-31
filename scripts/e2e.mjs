@@ -1,18 +1,55 @@
 // End-to-end: home → simulator → pick climb + workout → ride → end → summary → .fit → history
+import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { BlendFunction } from 'postprocessing';
+import pkg from '../package.json' with { type: 'json' };
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, acceptDownloads: true });
-// a fresh browser would open on the first-start welcome
-await ctx.addInitScript(() => localStorage.setItem('serpentine.welcomed', 'true'));
+// A fresh profile would open the welcome or the release notes over Settings.
+await ctx.addInitScript((version) => {
+  localStorage.setItem('serpentine.welcomed', 'true');
+  localStorage.setItem('serpentine.newsSeen', version);
+}, pkg.version);
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
 const step = (s) => console.log(`· ${s}`);
 
-await page.goto(`http://localhost:${process.env.PORT ?? 5199}/`);
+await page.goto(`http://localhost:${process.env.PORT ?? 5199}/?nobt=1`);
 await page.getByRole('button', { name: 'Settings', exact: true }).click();
-await page.getByText('Keyboard simulator').click();
+const graphics = page.getByRole('radiogroup', { name: 'Graphics quality' });
+const smoothing = page.getByRole('radiogroup', { name: 'Edge smoothing' });
+async function checkSmoothing(enabled) {
+  await page.waitForFunction(({ samples, blend }) => {
+    const { composer, ao, finish, fxaa } = window.engine;
+    return composer.multisampling === samples && fxaa.blendMode.blendFunction === blend &&
+      ao.enabled && composer.passes.includes(finish) && finish.effects.includes(fxaa) &&
+      finish.effects.some((effect) => effect.name === 'BloomEffect');
+  }, { samples: enabled ? 0 : 4, blend: enabled ? BlendFunction.SRC : BlendFunction.DST });
+}
+await graphics.getByRole('radio', { name: 'Fast' }).click();
+assert.equal(await smoothing.getByRole('radio', { name: /MSAA/ }).isChecked(), true);
+await checkSmoothing(false);
+await smoothing.getByRole('radio', { name: 'FXAA' }).click();
+await checkSmoothing(true);
+await page.reload();
+await page.getByRole('button', { name: 'Settings', exact: true }).click();
+assert.equal(await smoothing.getByRole('radio', { name: 'FXAA' }).isChecked(), true);
+await checkSmoothing(true);
+for (const name of ['Balanced', 'Beautiful']) {
+  await graphics.getByRole('radio', { name }).click();
+  assert.equal(await smoothing.count(), 0);
+  await checkSmoothing(false);
+}
+await graphics.getByRole('radio', { name: 'Fast' }).click();
+await checkSmoothing(true);
+await smoothing.getByRole('radio', { name: /MSAA/ }).click();
+await checkSmoothing(false);
+await graphics.getByRole('radio', { name: 'Beautiful' }).click();
+step('Fast remembers edge smoothing and leaves the other presets alone');
+await page.getByRole('checkbox', { name: /Keyboard simulator/ }).click();
+await page.getByRole('checkbox', { name: /Keyboard simulator/, checked: true }).waitFor();
 step('simulator on');
 await page.getByRole('button', { name: 'Ride', exact: true }).click();
 await page.locator('.route-row', { hasText: 'Kitzbüheler Horn' }).click();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  BlendFunction,
   BloomEffect,
   EffectComposer,
   EffectPass,
@@ -146,6 +147,8 @@ export class Engine {
   private farAge = 0;
   private shafts: SunShaftsPass;
   private nearOnly = new NearOnly();
+  private fastFxaa = false;
+  private fxaa = new FXAAEffect({ blendFunction: BlendFunction.DST });
   private finish: EffectPass;
   private plainFinish: EffectPass;
   private clouds: CloudDome | null = null;
@@ -254,6 +257,7 @@ export class Engine {
     this.composer.addPass(this.shafts);
     this.finish = new EffectPass(
       this.camera,
+      this.fxaa,
       new BloomEffect({ intensity: 0.55, luminanceThreshold: 0.92, luminanceSmoothing: 0.25, mipmapBlur: true }),
       new VignetteEffect({ offset: 0.32, darkness: 0.42 }),
       new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
@@ -300,6 +304,11 @@ export class Engine {
 
   setFrameCap(fps: number) {
     this.fpsCap = fps;
+  }
+
+  setFastFxaa(on: boolean) {
+    this.fastFxaa = on;
+    this.applyPasses();
   }
 
   /**
@@ -1326,11 +1335,15 @@ export class Engine {
     this.sunFar.shadow.needsUpdate = true;
   }
 
-  /** What runs over the finished picture. Lite: tone mapping only, without the depth and blur passes. */
+  /** Lite skips contact shading and bloom. Desktop Fast keeps both with either smoothing method. */
   private applyPasses() {
     const on = this.isLite;
+    const fxaa = !on && this.quality === 'low' && this.fastFxaa;
     this.ao.enabled = !on;
-    this.composer.multisampling = on ? LITE_LEVELS[this.level][1] : 4;
+    this.composer.multisampling = on ? LITE_LEVELS[this.level][1] : fxaa ? 0 : 4;
+    // DST leaves FXAA out of the shader. Changing the blend function rebuilds it.
+    const blend = fxaa ? BlendFunction.SRC : BlendFunction.DST;
+    if (this.fxaa.blendMode.blendFunction !== blend) this.fxaa.blendMode.blendFunction = blend;
     const want = on ? this.plainFinish : this.finish;
     if (this.composer.passes.includes(want)) return;
     // the composer sends its last pass to the screen, so the other one has to leave

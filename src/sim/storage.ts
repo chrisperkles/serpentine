@@ -18,6 +18,8 @@ export interface AppSettings extends RiderSettings {
   bike: string;
   time: string;
   quality: 'low' | 'medium' | 'high';
+  /** Smooth edges with FXAA instead of 4× MSAA on desktop Fast. */
+  fastFxaa: boolean;
   erg: boolean;
   ghost: boolean;
   /** Virtual gears on the trainer (Zwift Ride shifters, [ ] keys). */
@@ -57,6 +59,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   bike: '#16181c',
   time: 'morning',
   quality: 'high',
+  fastFxaa: false,
   erg: true,
   ghost: true,
   gears: true,

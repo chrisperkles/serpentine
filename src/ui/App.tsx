@@ -153,6 +153,10 @@ export function App() {
     engine?.setQuality(settings.quality);
   }, [engine, settings.quality]);
 
+  useEffect(() => {
+    engine?.setFastFxaa(settings.fastFxaa);
+  }, [engine, settings.fastFxaa]);
+
   // sync between devices (src/sync): never while a ride loads or runs. What comes in may be the rider's settings.
   useEffect(() => {
     const off = onArrival(() => setSettingsState(loadSettings()));

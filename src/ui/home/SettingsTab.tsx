@@ -120,6 +120,19 @@ export function SettingsTab({
             ? 'Fast is made for iPad and iPhone. The other two need much more memory, and iOS may close the ride. A change counts from the next ride.'
             : 'Resolution adapts on the fly to hold the frame rate either way.'}
         </p>
+        {!host.ios && settings.quality === 'low' && (
+          <>
+            <div className="segmented" role="radiogroup" aria-label="Edge smoothing">
+              <button role="radio" aria-checked={!settings.fastFxaa} className={!settings.fastFxaa ? 'on' : ''} onClick={() => set('fastFxaa', false)}>
+                4× MSAA (default)
+              </button>
+              <button role="radio" aria-checked={settings.fastFxaa} className={settings.fastFxaa ? 'on' : ''} onClick={() => set('fastFxaa', true)}>
+                FXAA
+              </button>
+            </div>
+            <p className="muted small">Both smooth edges. FXAA can raise the frame rate, but fine details like spokes and leaves may look softer or flicker.</p>
+          </>
+        )}
         <div className="segmented" role="radiogroup" aria-label="Frame rate">
           {([30, 60, 120] as const).map((f) => (
             <button key={f} role="radio" aria-checked={settings.frameRate === f} className={settings.frameRate === f ? 'on' : ''} onClick={() => set('frameRate', f)}>
