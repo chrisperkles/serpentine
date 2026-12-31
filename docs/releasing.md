@@ -1,9 +1,11 @@
-# Releasing the Mac app
+# Releasing the desktop apps
 
-Riders install the DMG once; every later version arrives in the app. `electron/updates.ts` (electron-updater)
-reads `latest-mac.yml` from the newest GitHub release. On start a new version is installed right away (progress
-screen, restart, "Skip, update later"); found later (a check every four hours) it downloads in the background
-and installs when the app quits. The repository and its releases have to stay public for that.
+Riders install the Mac DMG or [Linux AppImage](#linux-appimage) once. For updates, `electron/updates.ts` uses
+electron-updater to read `latest-mac.yml` or `latest-linux.yml` from the newest GitHub release. The repository
+and its releases must stay public.
+
+If Serpentine finds an update at startup, it shows progress and restarts unless the rider chooses "Skip, update later".
+It checks again every four hours, downloads updates in the background and installs them when the app quits.
 
 ## Cutting a release
 
@@ -26,7 +28,7 @@ blockmaps and `latest-mac.yml`. Without `--publish` it stops after the build; ev
 
 Installed copies only take a higher version, so the version in `package.json` always goes up.
 
-## One-time setup
+## One-time Mac setup
 
 1. **Developer ID Application certificate** for team AF86JFLJ32 in the login keychain (Xcode ▸ Settings ▸
    Accounts ▸ Manage Certificates ▸ + ▸ Developer ID Application).
@@ -60,3 +62,30 @@ one with `SERPENTINE_UPDATE_URL=http://127.0.0.1:<port>/`. `SERPENTINE_PORT`, `S
 ```sh
 npx electron-builder --mac --publish never -c.mac.notarize=false -c.extraMetadata.version=1.0.1
 ```
+
+## Linux AppImage
+
+Pull requests that change `electron/`, `electron-builder.yml`, `package.json`, `package-lock.json`,
+`scripts/release-app.sh` or the Linux workflow run a read-only build on Ubuntu. The check fails if the x86-64
+AppImage or `latest-linux.yml` is missing or empty. PR builds skip both uploads.
+
+Publishing a stable release in `chrisperkles/serpentine` starts the [Linux AppImage workflow](../.github/workflows/linux-release.yml).
+The Ubuntu build checks that the tag is `v` followed by the version in `package.json`. It installs the locked
+dependencies with [`npm ci`](https://github.com/lirantal/npm-security-best-practices#6-use-npm-ci), then runs
+`npm run check` and `npm run app:dist:linux`. Only the upload job can write to the release.
+
+Once the build finishes, the upload job adds the AppImage to the existing release, then `latest-linux.yml`
+so the AppImage is ready when the updater asks for it. The job won't overwrite either file.
+
+If the release has the AppImage but lacks `latest-linux.yml`, attach it from the same run's `linux-x86_64`
+artifact. A rebuild can produce a different checksum.
+
+### Test a Linux update locally
+
+1. Build a test copy with `npm run app:dist:linux -- -c.extraMetadata.version=1.0.0`. Serve the AppImage
+   and `latest-linux.yml` from `dist-app/` on `127.0.0.1`. Copy the AppImage to a separate writable folder.
+2. Point `SERPENTINE_UPDATE_URL` at the local server. Use fresh folders for `SERPENTINE_USER_DATA`, `SERPENTINE_DATA`
+   and `XDG_CACHE_HOME`, and an unused port for `SERPENTINE_PORT`. Start the copy, save a test ride, change a setting
+   and quit.
+3. Run the build command again with a higher version. Serve the new AppImage and its `latest-linux.yml` at the same URL.
+4. Launch the older copy with the same environment. After it restarts, check the version, ride history and setting.
