@@ -2,17 +2,34 @@
 
 **[rideserpentine.com](https://rideserpentine.com)** · The free, open-source Zwift alternative, made by its community.
 
-Ride real roads in 3D on a smart trainer: real elevation, aerial photos, forests and villages from OpenStreetMap, structured workouts with ERG, Strava-ready `.fit` export. A Mac app, or locally in Chrome. No subscription.
+Ride real roads in 3D on a smart trainer: real elevation, aerial photos, forests and villages from OpenStreetMap, structured workouts with ERG, Strava-ready `.fit` export. Install the app on Mac or Linux, or run it locally in Chrome. No subscription.
 
 ## Install
 
-Requires a Mac with Apple Silicon and macOS 12 or newer.
+### Mac
+
+Requires Apple Silicon and macOS 12 or newer.
 
 Download `Serpentine-<version>.dmg` from the [latest release](https://github.com/chrisperkles/serpentine/releases/latest), open it and drag Serpentine into Applications. On the first start it asks for your name, weight and FTP (not sure? keep the estimate and take the ramp test later). The first time you connect a trainer, macOS asks for Bluetooth access.
 
 New versions arrive in the app. On start, Serpentine checks GitHub and installs a new version straight away, before you ride: a progress screen, then it restarts by itself (**Skip, update later** if you want to ride first). While it's open it checks every few hours; what it finds then downloads in the background and installs when you quit, never in the middle of a ride. **Serpentine ▸ Check for Updates…** checks right away.
 
-**Windows and Linux:** there is no app yet, but it runs from the source in Chrome or Edge ([how](CONTRIBUTING.md#set-up)). **iPhone and iPad:** in the works, to build yourself with Xcode ([docs/ios.md](docs/ios.md)). Both are high on the [roadmap](docs/ROADMAP.md).
+### Linux (x86-64)
+
+Find the newest [release](https://github.com/chrisperkles/serpentine/releases) with a `Serpentine-<version>-linux-x86_64.AppImage` download. Save it as `Serpentine.AppImage` in a folder you can write to. Open a terminal there and run these commands.
+
+```sh
+chmod +x Serpentine.AppImage
+./Serpentine.AppImage
+```
+
+Serpentine updates itself in that folder. Keep the same filename so your shortcuts still work. To update by hand, quit Serpentine, replace the file and repeat the commands above. Your rides and settings stay in `~/Documents/Serpentine`.
+
+### Other platforms
+
+Windows and iOS apps are high on the [roadmap](docs/ROADMAP.md). On Windows, [run Serpentine from source](CONTRIBUTING.md#set-up) in Chrome or Edge. For iPhone and iPad, [build the app with Xcode](docs/ios.md).
+
+### Desktop app
 
 Something not working? **Settings ▸ Support ▸ Copy diagnostics** (also in the Help menu) copies the app and system versions, your saved Bluetooth devices and the end of the log, ready to paste into a message.
 
@@ -135,6 +152,7 @@ node scripts/flyover.mjs inversion 48 shots/gaisberg/flyover.mp4           # scr
 npm run app           # build, then open the Mac app from the source (port 5198)
 npm run app:typecheck
 npm run app:dist      # signed .app, DMG and ZIP in dist-app/ (no notarization without NOTARY env, see docs/releasing.md)
+npm run app:dist:linux # x86-64 AppImage and latest-linux.yml in dist-app/
 ```
 
 Bakes that need a Python venv with rasterio, numpy, scipy, pyproj, pillow (not part of the app):
