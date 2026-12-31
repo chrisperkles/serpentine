@@ -151,6 +151,19 @@ The app is large: `public/` is about 290 MB (mostly map data and previews) and a
 The App Store listing, the privacy answers and the steps to submit are in [app-store.md](app-store.md). A new plugin may need
 an entry in the privacy manifest (`ios/App/App/PrivacyInfo.xcprivacy`).
 
+## Every route on the iPad
+
+`scripts/ios-routes.sh` rides every route in the simulator with the iPad's "Fast" graphics; add route ids to check only
+those. For each route it prints load errors, memory, and `HIT` lines: what stands in the rider's lane, from which metre to
+which, and how much of a rider-sized box it fills. A few percent is a branch or a leaf, tens of percent is a wall.
+
+- London is the yardstick: about 760 MB in the simulator, and it rides on an iPad 10. The simulator uses less memory than
+  the iPad, so compare routes with each other, not with the iPad's limit.
+- It can't show frame rate or heat. Traffic and people aren't part of the lane check. `HIT ground` means the terrain
+  stands above the road there.
+- After changing `lite.ts` or the probe, prove that the check still sees something far from the start: put a box on the
+  road some kilometres in. It was once blind there, and reported Rio's road as clear.
+
 ## What is tested and what isn't
 
 Tested on Linux:
