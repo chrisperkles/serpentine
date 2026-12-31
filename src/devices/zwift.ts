@@ -268,8 +268,11 @@ export const BUTTON_MASKS: readonly (readonly [ZwiftButton, number])[] = [
 const CLICK_BUTTON_MASKS: typeof BUTTON_MASKS = [
   ...COMMON_BUTTON_MASKS,
   ['z', 0x80],
+  // Both bits for a lever represent the same press, even when reported together.
   ['shiftUpL', 0x100],
+  ['shiftUpL', 0x200],
   ['shiftUpR', 0x1000],
+  ['shiftUpR', 0x2000],
 ];
 
 export const PADDLE_THRESHOLD = 25;
