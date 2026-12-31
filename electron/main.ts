@@ -38,6 +38,7 @@ app.on('open-url', (e, url) => {
   openInvite(url);
 });
 if (process.env.SERPENTINE_OPEN_URL) openInvite(process.env.SERPENTINE_OPEN_URL);
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features', 'WebBluetooth');
 // a trainer keeps riding while the window is behind another app
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
