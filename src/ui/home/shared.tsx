@@ -236,6 +236,8 @@ export function DevicesPanel() {
     }
   };
   const real = devices.filter((d) => d.protocol !== 'simulator');
+  // a Zwift Ride is two devices, one per side
+  const rideSides = real.filter((d) => d.protocol === 'zwift-ride');
   const has = (cap: string) => real.some((d) => d.capabilities.includes(cap as never) && d.state === 'connected');
   const rows = [
     { id: 'trainer', role: 'trainer', label: 'Smart trainer', ok: has('control'), action: () => hub.pairTrainer() },
@@ -278,6 +280,24 @@ export function DevicesPanel() {
             </li>
           );
         })}
+        {rideSides.length > 0 && (
+          <li className={rideSides[1]?.state === 'connected' ? 'ok' : ''}>
+            <span className="dot" aria-hidden />
+            <span className="d-label">Its other side</span>
+            <span className="d-name muted">
+              {rideSides[1] ? `${rideSides[1].name}${rideSides[1].state !== 'connected' ? `, ${rideSides[1].state}` : ''}` : 'Only if one side does nothing'}
+            </span>
+            {rideSides[1] ? (
+              <button className="link" onClick={() => hub.disconnect(rideSides[1]!.id)}>
+                Disconnect
+              </button>
+            ) : (
+              <button className="btn small ghost" disabled={!hub.supported || !!busy} onClick={() => pair('ride2', () => hub.pairController())}>
+                {busy === 'ride2' ? 'Searching…' : 'Connect'}
+              </button>
+            )}
+          </li>
+        )}
       </ul>
       {searching.length > 0 && (
         <p className="muted small">Looking for your saved devices: pedal to wake the trainer, press a button on the Zwift Ride.</p>

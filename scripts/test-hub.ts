@@ -144,6 +144,56 @@ await t('reconnect: a saved device that is asleep at start is found when it wake
   await h2.disconnect('Z');
 });
 
+await t('Zwift Ride: both sides stay linked and saved, and a press both report counts once', async () => {
+  const keypad = (mask: number) => {
+    // field 1, varint: the button map, a cleared bit is a pressed button
+    let v = (0xffffffff & ~mask) >>> 0;
+    const out = [0x23, 0x08];
+    while (v > 127) { out.push((v % 128) | 128); v = Math.floor(v / 128); }
+    return Uint8Array.of(...out, v);
+  };
+  const side = (id: string) => {
+    const d = fakeDevice(id, 'Zwift Ride', []);
+    const heard: (() => void)[] = [];
+    const ch = { ...fakeChar(), value: undefined as DataView | undefined, addEventListener: (_: string, f: () => void) => void heard.push(f) };
+    d.gatt.getPrimaryService = async (uuid: number | string) => {
+      if (typeof uuid === 'number') throw new Error('no service');
+      return { getCharacteristic: async () => ch } as never;
+    };
+    return { d, press: (mask: number) => { for (const m of [mask, 0]) { ch.value = new DataView(keypad(m).buffer); heard[0]!(); } } };
+  };
+  const left = side('L'), right = side('R');
+  store.set('serpentine.devices.r1', JSON.stringify({ controller: 'R' }));
+  bluetooth.nearby = [right.d];
+  const h = createDeviceHub();
+  await h.reconnectKnown();
+  await until(() => h.devices.some((d) => d.id === 'R' && d.state === 'connected'), 3000, 'the right side');
+  bluetooth.picked = left.d;
+  await h.pairController();
+  await until(() => h.devices.filter((d) => d.state === 'connected').length === 2, 1000, 'both sides');
+  assert.deepEqual(JSON.parse(store.get('serpentine.devices.r1')!), { controller: 'R', controller2: 'L' });
+  const got: string[] = [];
+  h.onButton((b) => got.push(b));
+  left.press(0x200);
+  assert.deepEqual(got, ['shiftUpL']);
+  right.press(0x2000);
+  left.press(0x2000);
+  assert.equal(got.length, 2, 'passed on by the left side: still one press');
+  right.press(0x2000);
+  right.press(0x2000);
+  assert.equal(got.length, 4, 'quick presses on one side all count');
+  // the next start brings both back
+  for (const d of [left.d, right.d]) d.gatt.connected = false;
+  bluetooth.nearby = [left.d, right.d];
+  const h2 = createDeviceHub();
+  await h2.reconnectKnown();
+  await until(() => h2.devices.filter((d) => d.state === 'connected').length === 2, 3000, 'both sides');
+  assert.deepEqual(JSON.parse(store.get('serpentine.devices.r1')!), { controller: 'R', controller2: 'L' });
+  await h2.disconnect('L');
+  assert.deepEqual(JSON.parse(store.get('serpentine.devices.r1')!), { controller: 'R' });
+  store.delete('serpentine.devices.r1');
+});
+
 await t('reconnect: off means no search', async () => {
   store.set('serpentine.devices.r1', JSON.stringify({ hr: 'Z' }));
   const h3 = createDeviceHub();
