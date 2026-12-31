@@ -6,8 +6,8 @@ import { parseHeartRate } from '../src/devices/hrs.ts';
 import * as zw from '../src/devices/zwift.ts';
 import { newSimState, stepSimulator } from '../src/devices/simulator.ts';
 import { cleanIds, withoutId, withRole } from '../src/devices/saved.ts';
-import type { DeviceInfo } from '../src/devices/types.ts';
-import { hasHeartRateMonitor } from '../src/ui/home/devices.ts';
+import type { DeviceInfo, DeviceRole } from '../src/devices/types.ts';
+import { connectionsFor } from '../src/devices/connections.ts';
 
 const dv = (...b: number[]) => new DataView(Uint8Array.from(b).buffer);
 const hex = (u: Uint8Array) => [...u].map((x) => x.toString(16).padStart(2, '0')).join(' ');
@@ -18,13 +18,27 @@ function t(name: string, fn: () => void) {
   console.log(`ok - ${name}`);
 }
 
-t('home: a trainer with heart rate support is not a connected monitor', () => {
-  const trainer: DeviceInfo = { id: 'T', name: 'KICKR', protocol: 'ftms', capabilities: ['control', 'heartRate'], state: 'connected' };
-  const strap: DeviceInfo = { id: 'H', name: 'Strap', protocol: 'hrs', capabilities: ['heartRate'], state: 'connected' };
-  assert.equal(hasHeartRateMonitor([trainer]), false);
-  assert.equal(hasHeartRateMonitor([trainer, strap]), true);
-  assert.equal(hasHeartRateMonitor([trainer, { ...strap, state: 'reconnecting' }]), false);
+const dev = (role: DeviceInfo['role'], state: DeviceInfo['state'], more: Partial<DeviceInfo> = {}): DeviceInfo => ({
+  id: more.id ?? `${role}`, name: `${role}`, role, protocol: 'ftms', capabilities: [], state, ...more,
 });
+const states = (devices: DeviceInfo[], searching: DeviceRole[] = []) => {
+  const c = connectionsFor(devices, searching);
+  return [c.trainer.state, c.controller.state, c.hr.state, c.power.state].join(' ');
+};
+const OFF = 'disconnected';
+for (const [name, devices, searching, want] of [
+  ['nothing', [], [], `${OFF} ${OFF} ${OFF} ${OFF}`],
+  // #7: a trainer that passes on heart rate and power is still only the trainer
+  ['a trainer with everything', [dev('trainer', 'connected', { capabilities: ['control', 'heartRate', 'power'] }), dev('controller', 'connected')], [], `connected connected ${OFF} ${OFF}`],
+  ['a trainer over the power service, and a power meter', [dev('trainer', 'connected', { protocol: 'cps' }), dev('power', 'connecting', { protocol: 'cps' })], [], `connected ${OFF} ${OFF} connecting`],
+  ['a strap that dropped out', [dev('hr', 'reconnecting', { lost: true })], ['trainer'], `searching ${OFF} reconnecting ${OFF}`],
+  ['a saved strap still asleep', [dev('hr', 'reconnecting')], [], `${OFF} ${OFF} searching ${OFF}`],
+  ['a link goes before a search', [dev('hr', 'connected')], ['hr'], `${OFF} ${OFF} connected ${OFF}`],
+  ['the simulator', [dev(null, 'connected', { protocol: 'simulator', capabilities: ['control', 'heartRate', 'power'] })], [], `${OFF} ${OFF} ${OFF} ${OFF}`],
+  ['one side of a Zwift Ride gone', [dev('controller', 'reconnecting', { id: 'L', lost: true }), dev('controller', 'connected', { id: 'R' })], [], `${OFF} connected ${OFF} ${OFF}`],
+] as [string, DeviceInfo[], DeviceRole[], string][]) {
+  t(`connections: ${name}`, () => assert.equal(states(devices, searching), want));
+}
 
 t('ftms bike data: speed present (bit0=0), cadence, power', () => {
   // flags: bit2 cadence + bit6 power = 0x0044

@@ -359,9 +359,9 @@ function RouteHero({
 }
 
 function StartBar(p: RideTabProps) {
-  const { devices, simulator, shifting } = useHub();
-  const trainer = devices.find((d) => d.capabilities.includes('control') && d.protocol !== 'simulator' && d.state === 'connected');
-  const ride = devices.find((d) => d.protocol === 'zwift-ride' && d.state === 'connected');
+  const { connections, simulator, shifting } = useHub();
+  const trainer = connections.trainer.state === 'connected' ? connections.trainer.device : null;
+  const ride = connections.controller.state === 'connected';
   const ready = !!trainer || simulator;
   const battery = lowBattery(useBattery());
   const what =
@@ -395,7 +395,8 @@ function StartBar(p: RideTabProps) {
         {battery !== null && <span className="warn-line">Battery {battery} %: plug in the charger before you ride. </span>}
         {trainer ? (
           <span className="ok">
-            {trainer.name} ready{shifting === 'native' ? ', native shifting' : ''}
+            {trainer.name} {trainer.capabilities.includes('control') ? 'ready' : 'connected, it sends power but cannot change resistance'}
+            {shifting === 'native' ? ', native shifting' : ''}
             {ride ? ', Zwift Ride connected' : ''}
           </span>
         ) : simulator ? (

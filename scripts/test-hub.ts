@@ -120,9 +120,27 @@ await t('pairing: the trainer picked again as power meter stays the trainer', as
   assert.deepEqual(JSON.parse(store.get('serpentine.devices')!), { trainer: 'Q', hr: 'A' });
 });
 
-await t('reconnect: a dropped device comes back by itself', async () => {
+await t('reconnect: a dropped device comes back by itself, and its connection says so on the way', async () => {
+  assert.equal(hub.connections.hr.state, 'connected', 'before any reading');
   tickr.gatt.disconnect();
-  await until(() => hub.devices.find((d) => d.id === 'A')?.state === 'connected', 3000, 'the strap back');
+  await until(() => hub.connections.hr.state !== 'connected', 500, 'the drop to show');
+  assert.equal(hub.connections.hr.state, 'reconnecting');
+  assert.equal(hub.connections.hr.device?.name, 'TICKR 0C64', 'the name stays');
+  assert.equal(hub.connections.trainer.state, 'connected');
+  await until(() => hub.connections.hr.state === 'connected', 3000, 'the strap back');
+  assert.equal(hub.connections.hr.device?.lost, undefined);
+});
+
+await t('connections: the simulator is in none, and readings alone keep the same object', async () => {
+  hub.setSimulator(true);
+  await until(() => hub.simulatorEnabled && hub.metrics.power !== undefined, 3000, 'the simulator');
+  const was = hub.connections, seen = new Set<number | undefined>();
+  const off = hub.subscribe(() => seen.add(hub.metrics.power));
+  await until(() => seen.size > 2, 8000, 'new readings');
+  off();
+  assert.equal(hub.connections, was);
+  assert.equal(was.power.state, 'disconnected');
+  hub.setSimulator(false);
 });
 
 await t('reconnect: a saved device that is asleep at start is found when it wakes up', async () => {
@@ -136,12 +154,17 @@ await t('reconnect: a saved device that is asleep at start is found when it wake
   const h2 = createDeviceHub();
   await h2.reconnectKnown();
   assert.deepEqual(h2.searching, ['hr'], 'still looking');
+  assert.deepEqual(h2.missing, ['hr']);
+  await until(() => h2.connections.hr.state === 'searching', 500, 'a search alone to show');
+  assert.equal(h2.connections.hr.device, null);
   bluetooth.nearby = [ride];
   await until(() => h2.devices.some((d) => d.id === 'Z' && d.state === 'connected'), 8000, 'the woken device');
   await until(() => h2.searching.length === 0, 1000, 'the search to end');
   // the other rider's saved devices are untouched
   assert.equal(store.get('serpentine.devices'), JSON.stringify({}));
   await h2.disconnect('Z');
+  await until(() => h2.connections.hr.state === 'disconnected', 500, 'no stale dot');
+  assert.equal(h2.connections.hr.device, null, 'no stale name');
 });
 
 await t('Zwift Ride: both sides stay linked and saved, and a press both report counts once', async () => {

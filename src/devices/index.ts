@@ -18,6 +18,7 @@ import { createSimulator } from './simulator.ts';
 import { cleanIds, missingKeys, ROLE_ORDER, roleOf, withController, withoutId, withRole, type SavedIds } from './saved.ts';
 import { profileKey } from '../sim/profiles.ts';
 import { noteProblem } from '../problems.ts';
+import { connectionsFor } from './connections.ts';
 
 export type * from './types.ts';
 
@@ -158,6 +159,8 @@ export function createDeviceHub(): DeviceHub {
   let metrics: Metrics = {};
   let devices: DeviceInfo[] = [];
   let devicesSig = '';
+  let connections = connectionsFor([], []);
+  let connectionsOf: { devices: DeviceInfo[]; searching: readonly Role[] } | undefined;
   let emitTimer: ReturnType<typeof setTimeout> | undefined;
   let lastEmit = 0;
   let tick: ReturnType<typeof setInterval> | undefined;
@@ -234,10 +237,12 @@ export function createDeviceHub(): DeviceHub {
       const d: DeviceInfo = {
         id: l.id,
         name: l.device.name || l.id,
+        role: l.role,
         protocol: l.protocol,
         capabilities: [...l.caps],
         state: l.state,
       };
+      if (l.lostAt && l.state !== 'connected') d.lost = true;
       if (l.battery !== undefined) d.battery = l.battery;
       out.push(d);
     }
@@ -245,6 +250,7 @@ export function createDeviceHub(): DeviceHub {
       out.push({
         id: 'simulator',
         name: 'Simulator',
+        role: null,
         protocol: 'simulator',
         capabilities: ['power', 'cadence', 'heartRate', 'control'],
         state: 'connected',
@@ -270,6 +276,10 @@ export function createDeviceHub(): DeviceHub {
     if (sig !== devicesSig) {
       devicesSig = sig;
       devices = nd;
+    }
+    if (connectionsOf?.devices !== devices || connectionsOf.searching !== searching) {
+      connectionsOf = { devices, searching };
+      connections = connectionsFor(devices, searching);
     }
     for (const l of [...listeners]) l();
   }
@@ -890,6 +900,12 @@ export function createDeviceHub(): DeviceHub {
     },
     get devices() {
       return devices;
+    },
+    get connections() {
+      return connections;
+    },
+    get missing() {
+      return missingRoles();
     },
     get metrics() {
       return metrics;

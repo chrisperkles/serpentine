@@ -6,7 +6,9 @@ import type { RouteData } from '../../geo/route.ts';
 import { RAMP_TEST_ID } from '../../training/rampTest.ts';
 import type { Workout } from '../../workouts/types.ts';
 import { gradeColor, int, km } from '../format.ts';
-import { hasHeartRateMonitor } from './devices.ts';
+import { STATUS } from '../deviceStatus.ts';
+import { stateOf } from '../../devices/connections.ts';
+import type { DeviceConnection } from '../../devices/types.ts';
 import { useCanvas, useHub } from '../hooks.ts';
 import { climbStats, drawProfile, type ProfileData } from '../profile.ts';
 import { host } from '../../native/host.ts';
@@ -218,9 +220,16 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
   );
 }
 
-/** Pairing controls, live values and shifting status. */
-export function DevicesPanel() {
-  const { devices, metrics, simulator, shifting, searching } = useHub();
+const ROWS = [
+  { role: 'trainer', label: 'Smart trainer', pair: () => hub.pairTrainer() },
+  { role: 'controller', label: 'Zwift Ride', pair: () => hub.pairController() },
+  { role: 'hr', label: 'Heart rate', pair: () => hub.pairHeartRate() },
+  { role: 'power', label: 'Power meter', pair: () => hub.pairPowerMeter() },
+] as const;
+
+/** Pairing controls, live values and shifting status. `riding`: only what helps on the bike. */
+export function DevicesPanel({ riding = false }: { riding?: boolean }) {
+  const { devices, connections, metrics, simulator, shifting, searching } = useHub();
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [auto, setAuto] = useState(hub.autoConnect);
@@ -236,16 +245,36 @@ export function DevicesPanel() {
       setBusy(null);
     }
   };
-  const real = devices.filter((d) => d.protocol !== 'simulator');
   // a Zwift Ride is two devices, one per side
-  const rideSides = real.filter((d) => d.protocol === 'zwift-ride');
-  const has = (cap: string) => real.some((d) => d.capabilities.includes(cap as never) && d.state === 'connected');
-  const rows = [
-    { id: 'trainer', role: 'trainer', label: 'Smart trainer', ok: has('control'), action: () => hub.pairTrainer() },
-    { id: 'ride', role: 'controller', label: 'Zwift Ride', ok: has('buttons'), action: () => hub.pairController() },
-    { id: 'hr', role: 'hr', label: 'Heart rate', ok: hasHeartRateMonitor(devices), action: () => hub.pairHeartRate() },
-    { id: 'pm', role: 'power', label: 'Power meter', ok: real.some((d) => d.protocol === 'cps' && d.state === 'connected'), action: () => hub.pairPowerMeter() },
-  ] as const;
+  const ride = connections.controller.device;
+  const otherSide = devices.find((d) => d.role === 'controller' && d.id !== ride?.id) ?? null;
+  const row = (id: string, label: string, c: DeviceConnection, connect: () => Promise<void>, hint?: string) => (
+    <li key={id} className={STATUS[c.state].dot}>
+      <span className="dot" aria-hidden />
+      <span className="d-label">{label}</span>
+      <span className="d-name muted">
+        {c.device && <span>{c.device.name}</span>}
+        <span>
+          {hint ?? STATUS[c.state].label}
+          {c.state === 'connected' && (c.device?.battery !== undefined ? `, battery ${c.device.battery} %` : ', battery level not reported')}
+        </span>
+      </span>
+      {c.device ? (
+        <button className="link" aria-label={`Disconnect ${label}`} onClick={() => hub.disconnect(c.device!.id)}>
+          Disconnect
+        </button>
+      ) : (
+        <button
+          className={`btn small ${id === 'trainer' ? '' : 'ghost'}`}
+          aria-label={`Connect ${label}`}
+          disabled={!hub.supported || !!busy}
+          onClick={() => pair(id, connect)}
+        >
+          {busy === id ? 'Searching…' : 'Connect'}
+        </button>
+      )}
+    </li>
+  );
   return (
     <div className="devices-panel">
       {!hub.supported && (
@@ -254,56 +283,30 @@ export function DevicesPanel() {
         </p>
       )}
       <ul className="device-rows">
-        {rows.map((r) => {
-          const dev = real.find((d) =>
-            r.id === 'trainer' ? d.capabilities.includes('control') : r.id === 'ride' ? d.protocol === 'zwift-ride' : r.id === 'hr' ? d.protocol === 'hrs' : d.protocol === 'cps',
-          );
-          return (
-            <li key={r.id} className={r.ok ? 'ok' : ''}>
-              <span className="dot" aria-hidden />
-              <span className="d-label">{r.label}</span>
-              <span className="d-name muted">
-                {dev
-                  ? `${dev.name}${dev.state !== 'connected' ? `, ${dev.state}` : ''}${dev.battery !== undefined ? `, ${dev.battery} %` : ''}`
-                  : searching.includes(r.role)
-                    ? 'Looking for yours…'
-                    : 'Not connected'}
-              </span>
-              {dev ? (
-                <button className="link" onClick={() => hub.disconnect(dev.id)}>
-                  Disconnect
-                </button>
-              ) : (
-                <button className={`btn small ${r.id === 'trainer' ? '' : 'ghost'}`} disabled={!hub.supported || !!busy} onClick={() => pair(r.id, r.action)}>
-                  {busy === r.id ? 'Searching…' : 'Connect'}
-                </button>
-              )}
-            </li>
-          );
-        })}
-        {rideSides.length > 0 && (
-          <li className={rideSides[1]?.state === 'connected' ? 'ok' : ''}>
-            <span className="dot" aria-hidden />
-            <span className="d-label">Its other side</span>
-            <span className="d-name muted">
-              {rideSides[1] ? `${rideSides[1].name}${rideSides[1].state !== 'connected' ? `, ${rideSides[1].state}` : ''}` : 'Only if one side does nothing'}
-            </span>
-            {rideSides[1] ? (
-              <button className="link" onClick={() => hub.disconnect(rideSides[1]!.id)}>
-                Disconnect
-              </button>
-            ) : (
-              <button className="btn small ghost" disabled={!hub.supported || !!busy} onClick={() => pair('ride2', () => hub.pairController())}>
-                {busy === 'ride2' ? 'Searching…' : 'Connect'}
-              </button>
-            )}
-          </li>
-        )}
+        {ROWS.flatMap((r) => [
+          row(r.role, r.label, connections[r.role], r.pair),
+          r.role === 'controller' &&
+            ride &&
+            row(
+              'side2',
+              'Its other side',
+              { device: otherSide, state: otherSide ? stateOf(otherSide) : 'disconnected' },
+              () => hub.pairController(),
+              otherSide ? undefined : 'Only if one side does nothing',
+            ),
+        ])}
       </ul>
       {searching.length > 0 && (
         <p className="muted small">Looking for your saved devices: pedal to wake the trainer, press a button on the Zwift Ride.</p>
       )}
-      {has('control') && (
+      {!searching.length && auto && hub.missing.length > 0 && (
+        <p>
+          <button className="link" onClick={() => void hub.reconnectKnown()}>
+            Look for my saved devices again
+          </button>
+        </p>
+      )}
+      {connections.trainer.state === 'connected' && connections.trainer.device?.capabilities.includes('control') && (
         <p className="muted small">
           {shifting === 'native'
             ? 'Virtual shifting runs natively on the trainer, like in Zwift.'
@@ -312,21 +315,25 @@ export function DevicesPanel() {
               : 'Virtual shifting is off.'}
         </p>
       )}
-      <label className="toggle">
-        <input type="checkbox" checked={simulator} onChange={(e) => hub.setSimulator(e.target.checked)} />
-        <span>{host.ios ? 'Simulator: try a ride without a trainer' : 'Keyboard simulator, ↑ ↓ change watts'}</span>
-      </label>
-      <label className="toggle">
-        <input
-          type="checkbox"
-          checked={auto}
-          onChange={(e) => {
-            hub.setAutoConnect(e.target.checked);
-            setAuto(e.target.checked);
-          }}
-        />
-        <span>Reconnect saved devices when the app opens</span>
-      </label>
+      {!riding && (
+        <>
+          <label className="toggle">
+            <input type="checkbox" checked={simulator} onChange={(e) => hub.setSimulator(e.target.checked)} />
+            <span>{host.ios ? 'Simulator: try a ride without a trainer' : 'Keyboard simulator, ↑ ↓ change watts'}</span>
+          </label>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={auto}
+              onChange={(e) => {
+                hub.setAutoConnect(e.target.checked);
+                setAuto(e.target.checked);
+              }}
+            />
+            <span>Reconnect saved devices when the app opens</span>
+          </label>
+        </>
+      )}
       {(metrics.power !== undefined || metrics.heartRate !== undefined) && (
         <p className="live">
           {metrics.power !== undefined && <span>{Math.round(metrics.power)} W</span>}
