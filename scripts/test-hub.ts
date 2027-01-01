@@ -46,16 +46,18 @@ function fakeDevice(id: string, name: string, services: number[]) {
     },
     async getPrimaryService(uuid: number | string) {
       if (!services.includes(uuid as number)) throw new Error(`no service ${uuid}`);
-      return { getCharacteristic: async () => fakeChar() };
+      const svc = { device, getCharacteristic: async (c: number | string) => ({ ...fakeChar(), uuid: String(c), service: svc }) };
+      return svc;
     },
   };
-  return {
+  const device = {
     id,
     name,
     gatt,
     addEventListener: (type: string, h: () => void) => type === 'gattserverdisconnected' && handlers.add(h),
     removeEventListener: (_type: string, h: () => void) => handlers.delete(h),
   };
+  return device;
 }
 
 type Fake = ReturnType<typeof fakeDevice>;
@@ -75,6 +77,9 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { bl
 console.info = () => {};
 
 const { createDeviceHub } = await import('../src/devices/index.ts');
+const btrace = await import('../src/devices/btrace.ts');
+// Record Bluetooth on for the whole run; the last tests read what it caught
+btrace.setRecording(true);
 
 const until = async (cond: () => boolean, ms: number, what: string) => {
   const end = Date.now() + ms;
@@ -227,6 +232,138 @@ await t('reconnect: off means no search', async () => {
   h3.setAutoConnect(true);
   store.delete('serpentine.autoConnect');
   for (const d of [...h3.devices]) await h3.disconnect(d.id);
+});
+
+await t('record bluetooth: control writes, reads and device events are in the trace', async () => {
+  const trace = btrace.takeTrace();
+  assert.ok(trace, 'a trace was kept');
+  assert.equal(trace.format, 'serpentine-bttrace');
+  const e = trace.entries;
+  const kickrWrites = e.filter((x) => x.dir === 'w' && x.dev === 'KICKR CORE 8663');
+  assert.ok(kickrWrites.some((x) => x.hex === '00' && x.ack === true), 'FTMS Request Control written with response');
+  assert.ok(kickrWrites.some((x) => x.hex === '07'), 'FTMS Start written');
+  assert.ok(e.some((x) => x.dir === 'r' && x.dev === 'KICKR CORE 8663' && x.hex === '50'), 'FTMS feature read');
+  assert.ok(e.some((x) => x.dir === 'e' && /KICKR CORE 8663 connected as trainer/.test(x.msg ?? '')), 'connect event');
+  assert.ok(e.some((x) => x.dir === 'e' && /lost, reconnecting/.test(x.msg ?? '')), 'dropout event');
+  assert.ok(e.every((x, i) => i === 0 || x.t >= e[i - 1]!.t), 'times only go forward');
+});
+
+await t('record bluetooth: off keeps nothing', async () => {
+  btrace.setRecording(false);
+  btrace.traceEvent('ignored');
+  assert.equal(btrace.takeTrace(), null);
+  assert.equal(btrace.toHex(Uint8Array.of(0, 0x0f, 0xff)), '000fff');
+});
+
+// ---- trainer control: what reaches the trainer when the link is slow or says no ----
+
+const CONTROL_POINT = 0x2ad9;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A trainer that notes every write that gets through; writes can be held back or failed, and it can answer. */
+async function scriptedTrainer(id: string, services: (number | string)[]) {
+  const wrote: string[] = []; // control point writes, as hex
+  let gate: Promise<void> | null = null;
+  let open: () => void = () => {};
+  const rig = {
+    wrote,
+    failWrite: (_hex: string): boolean => false,
+    hold() {
+      gate = new Promise<void>((r) => (open = r));
+    },
+    release() {
+      gate = null;
+      open();
+    },
+    answer: (_bytes: number[]) => {},
+  };
+  const device = fakeDevice(id, id, []);
+  const heard: (() => void)[] = []; // everyone listening to the control point
+  device.gatt.getPrimaryService = async (uuid: number | string) => {
+    if (!services.includes(uuid)) throw new Error(`no service ${uuid}`);
+    const svc = {
+      device,
+      getCharacteristic: async (c: number | string) => {
+        const ch = {
+          ...fakeChar(),
+          uuid: String(c),
+          service: svc,
+          value: undefined as DataView | undefined,
+          addEventListener(_type: string, h: () => void) {
+            if (c !== CONTROL_POINT) return;
+            heard.push(h);
+            rig.answer = (bytes) => {
+              ch.value = new DataView(Uint8Array.from(bytes).buffer);
+              for (const f of heard) f();
+            };
+          },
+          async writeValueWithResponse(data: Uint8Array) {
+            if (c !== CONTROL_POINT) return;
+            const hex = btrace.toHex(data);
+            if (gate) await gate;
+            if (rig.failWrite(hex)) throw new Error('write failed');
+            wrote.push(hex);
+          },
+        };
+        return ch;
+      },
+    };
+    return svc;
+  };
+  const h = createDeviceHub();
+  bluetooth.picked = device;
+  await h.pairTrainer();
+  await until(() => h.hasControllableTrainer, 3000, 'the trainer');
+  await sleep(400);
+  wrote.length = 0;
+  return { ...rig, rig, hub: h, done: () => h.disconnect(id) };
+}
+
+const isErg = (hex: string) => hex.startsWith('05');
+const isSim = (hex: string) => hex.startsWith('11');
+
+await t('control: on a slow link, targets the ride has left are never sent', async () => {
+  const { rig, hub: h, done } = await scriptedTrainer('SLOW', [FTMS]);
+  rig.hold();
+  h.setMode({ kind: 'erg', watts: 200 }); // on its way
+  await sleep(20);
+  h.setMode({ kind: 'erg', watts: 210 });
+  h.setMode({ kind: 'erg', watts: 220 });
+  await sleep(300);
+  h.setMode({ kind: 'idle' });
+  await sleep(300);
+  rig.release();
+  await sleep(300);
+  assert.deepEqual(rig.wrote.filter(isErg), ['05c800'], 'only the one already on its way');
+  assert.ok(isSim(rig.wrote.at(-1) ?? ''), `ends on the flat road, wrote ${rig.wrote}`);
+  await done();
+});
+
+await t('control: a Zwift trainer whose way out of ERG fails is told again', async () => {
+  const { rig, hub: h, done } = await scriptedTrainer('ZWIFT', [FTMS, '0000fc82-0000-1000-8000-00805f9b34fb']);
+  h.setMode({ kind: 'erg', watts: 250 });
+  await sleep(300);
+  let failed = 0;
+  rig.failWrite = (hex) => isSim(hex) && failed++ === 0;
+  h.setMode({ kind: 'sim', params: { grade: 3 } });
+  await until(() => rig.wrote.some(isSim), 3000, 'a second try at leaving ERG');
+  assert.ok(failed >= 1);
+  await done();
+});
+
+await t('control: after "not permitted" the trainer gets the current mode, not the refused target', async () => {
+  const { rig, hub: h, done } = await scriptedTrainer('REFUSE', [FTMS]);
+  h.setMode({ kind: 'erg', watts: 250 });
+  await sleep(300);
+  h.setMode({ kind: 'sim', params: { grade: 2 } });
+  await sleep(300);
+  rig.wrote.length = 0;
+  rig.answer([0x80, 0x05, 0x05]); // the 250 W was refused, and the news arrives late
+  await sleep(300);
+  assert.deepEqual(rig.wrote.slice(0, 2), ['00', '07'], 'asks for control again');
+  assert.deepEqual(rig.wrote.filter(isErg), [], `back to ERG: ${rig.wrote}`);
+  assert.ok(rig.wrote.some(isSim), 'and sends the road');
+  await done();
 });
 
 console.log(`\n${n} hub tests passed`);

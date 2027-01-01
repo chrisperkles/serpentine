@@ -69,6 +69,13 @@ p {
   font-size: 14px;
 }
 
+code.copy {
+  cursor: copy;
+  user-select: all;
+  word-break: break-all;
+  color: var(--snow);
+}
+
 .app {
   position: fixed;
   inset: 0;

@@ -67,6 +67,8 @@ export interface SimulatorControls {
 
 export interface DeviceHub {
   readonly supported: boolean; // navigator.bluetooth available
+  /** The browser can hand back devices picked in an earlier session (getDevices), so saved ones reconnect. */
+  readonly remembers: boolean;
   readonly devices: DeviceInfo[];
   /** Stays the same object while only readings change. */
   readonly connections: Connections;

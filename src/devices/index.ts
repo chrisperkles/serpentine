@@ -17,6 +17,7 @@ import * as zwift from './zwift.ts';
 import { createSimulator } from './simulator.ts';
 import { cleanIds, missingKeys, ROLE_ORDER, roleOf, withController, withoutId, withRole, type SavedIds } from './saved.ts';
 import { profileKey } from '../sim/profiles.ts';
+import { beginSetup, endSetup, isRecording, traceBytes, traceEvent } from './btrace.ts';
 import { noteProblem } from '../problems.ts';
 import { connectionsFor } from './connections.ts';
 
@@ -62,7 +63,6 @@ interface Link {
   locked: boolean;
   lastError?: unknown;
   ftmsRetried: Set<number>;
-  lastCmd: Map<number, Uint8Array>;
   attempt: number;
   /** When the link dropped by itself, until it is back. */
   lostAt?: number;
@@ -98,6 +98,30 @@ function viewOf(ch: BluetoothRemoteGATTCharacteristic): DataView {
   return ch.value ?? new DataView(new ArrayBuffer(0));
 }
 
+function rawOf(v: DataView): Uint8Array {
+  return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+}
+
+/** Device and characteristic names for the Bluetooth trace. */
+function traceKey(ch: BluetoothRemoteGATTCharacteristic): [string, string] {
+  const dev = (ch as { service?: { device?: { name?: string; id?: string } } }).service?.device;
+  return [dev?.name || dev?.id || '?', ch.uuid ?? '?'];
+}
+
+/** startNotifications, copying every value into the Bluetooth trace while Record Bluetooth is on. */
+async function listen(ch: BluetoothRemoteGATTCharacteristic): Promise<void> {
+  ch.addEventListener('characteristicvaluechanged', () => {
+    if (isRecording()) traceBytes('n', ...traceKey(ch), rawOf(viewOf(ch)));
+  });
+  await ch.startNotifications();
+}
+
+async function readTraced(ch: BluetoothRemoteGATTCharacteristic): Promise<DataView> {
+  const v = await ch.readValue();
+  if (isRecording()) traceBytes('r', ...traceKey(ch), rawOf(v));
+  return v;
+}
+
 async function tryGet<T>(fn: () => Promise<T>): Promise<T | undefined> {
   try {
     return await fn();
@@ -126,9 +150,10 @@ function storeIds(ids: SavedIds): void {
 const saveId = (role: Role, id: string) => storeIds(withRole(loadIds(), role, id));
 const forgetId = (id: string) => storeIds(withoutId(loadIds(), id));
 
-/** A line for the Mac app's log (Help ▸ Show Log in Finder) and for a problem report. */
-function note(msg: string): void {
+/** A line for the Mac app's log (Help ▸ Show Log in Finder), for a problem report and for the Bluetooth trace. */
+function note(msg: string, dev?: string): void {
   console.info(`[devices] ${msg}`);
+  traceEvent(msg, dev);
   noteProblem('[devices]', msg);
   try {
     (globalThis as { serpentineApp?: { btLog?: (line: string) => void } }).serpentineApp?.btLog?.(msg);
@@ -186,6 +211,13 @@ export function createDeviceHub(): DeviceHub {
   let gearTimer: ReturnType<typeof setTimeout> | undefined;
 
   const sent: { kind?: string; at: number; watts?: number; sim?: Required<SimParams> } = { at: 0 };
+  // resistance writes queued so far (and wind writes): one that a newer one has overtaken is not sent
+  let targetSeq = 0;
+  let windSeq = 0;
+  // ERG targets sent to a Zwift-protocol trainer, and how many an FTMS flat road has since cancelled: it stays in
+  // ERG until that write gets through, so it is repeated until one does
+  let ergSent = 0;
+  let ergLeft = 0;
 
   const sim = createSimulator((m) => {
     const t = Date.now();
@@ -310,7 +342,10 @@ export function createDeviceHub(): DeviceHub {
           fn().then(resolve, reject).finally(() => clearTimeout(timer));
         }),
     );
-    l.queue = run.catch((e) => console.warn('[devices] GATT write failed', e));
+    l.queue = run.catch((e) => {
+      console.warn('[devices] GATT write failed', e);
+      traceEvent(`${nameOf(l)}: write failed: ${(e as Error)?.message ?? e}`);
+    });
     return run.then(
       () => true,
       () => false,
@@ -324,13 +359,31 @@ export function createDeviceHub(): DeviceHub {
     });
   }
 
-  function sendFtms(l: Link, data: Uint8Array) {
-    if (data[0] !== ftms.OP_REQUEST_CONTROL && data[0] !== ftms.OP_START) l.lastCmd.set(data[0]!, data);
-    return send(l, data);
+  /**
+   * A resistance target. Only the newest is worth sending: on a slow link an older one still waiting is skipped, so a
+   * switch to idle never queues behind targets the ride has already left.
+   */
+  function sendTarget(l: Link, seq: number, data: Uint8Array, zwiftChannel = false): Promise<boolean> {
+    return enqueue(l, async () => {
+      if (seq !== targetSeq) return;
+      await (zwiftChannel ? l.zwiftWrite : l.write)?.(data);
+    });
+  }
+
+  /** Takes a Zwift-protocol trainer out of ERG. */
+  function leaveErg(l: Link, seq: number): Promise<boolean> {
+    return enqueue(l, async () => {
+      if (seq !== targetSeq || !l.write) return;
+      const upTo = ergSent;
+      await l.write(ftms.encodeSimParams({ grade: 0 }));
+      ergLeft = upTo;
+    });
   }
 
   async function writeChar(ch: BluetoothRemoteGATTCharacteristic, data: Uint8Array) {
-    if (ch.properties.write || !ch.properties.writeWithoutResponse) {
+    const ack = ch.properties.write || !ch.properties.writeWithoutResponse;
+    if (isRecording()) traceBytes('w', ...traceKey(ch), data, ack);
+    if (ack) {
       await ch.writeValueWithResponse(data as BufferSource);
     } else {
       await ch.writeValueWithoutResponse(data as BufferSource);
@@ -355,8 +408,9 @@ export function createDeviceHub(): DeviceHub {
       sent.kind = 'erg';
       sent.watts = watts;
       sent.at = now;
-      if (l.protocol === 'ftms') void sendFtms(l, ftms.encodeTargetPower(watts)).then(retryIfFailed);
-      else void send(l, fec.encodeFecTargetPower(watts)).then(retryIfFailed);
+      if (l.zwiftWrite) ergSent++;
+      const power = l.protocol === 'ftms' ? ftms.encodeTargetPower(watts) : fec.encodeFecTargetPower(watts);
+      void sendTarget(l, ++targetSeq, power).then(retryIfFailed);
       return;
     }
     const raw = normSim(mode.kind === 'sim' ? mode.params : { grade: 0 });
@@ -382,16 +436,25 @@ export function createDeviceHub(): DeviceHub {
     sent.kind = 'sim';
     sent.sim = target;
     sent.at = now;
+    const seq = ++targetSeq;
     if (native) {
-      if (leavingErg) void sendFtms(l, ftms.encodeSimParams({ grade: 0 }));
-      void sendZwift(l, zwift.encodeSimulation(zwift.simulationFromGrade(target.grade))).then(retryIfFailed);
+      if (ergSent > ergLeft) void leaveErg(l, seq).then(retryIfFailed);
+      void sendTarget(l, seq, zwift.encodeSimulation(zwift.simulationFromGrade(target.grade)), true).then(retryIfFailed);
       if (leavingErg || force) sendPhysical(l);
     } else if (l.protocol === 'ftms') {
-      void sendFtms(l, ftms.encodeSimParams(target)).then(retryIfFailed);
+      void sendTarget(l, seq, ftms.encodeSimParams(target)).then(retryIfFailed);
     } else {
-      if (windChanged) void send(l, fec.encodeFecWind(target.cw, target.windSpeed)).then(retryIfFailed);
-      void send(l, fec.encodeFecTrackResistance(target.grade, target.crr)).then(retryIfFailed);
+      if (windChanged) sendWind(l, fec.encodeFecWind(target.cw, target.windSpeed));
+      void sendTarget(l, seq, fec.encodeFecTrackResistance(target.grade, target.crr)).then(retryIfFailed);
     }
+  }
+
+  // wind is counted apart: a newer target does not always bring new wind with it, so it must not drop the old
+  function sendWind(l: Link, data: Uint8Array) {
+    const seq = ++windSeq;
+    void enqueue(l, async () => {
+      if (seq === windSeq && mode.kind !== 'erg') await l.write?.(data);
+    }).then(retryIfFailed);
   }
 
   function gearedGrade(l: Link, grade: number, now: number): number {
@@ -457,7 +520,7 @@ export function createDeviceHub(): DeviceHub {
       setVal(l.vals, 'heartRate', d.heartRate && d.heartRate > 0 ? d.heartRate : undefined);
       scheduleEmit();
     });
-    await data.startNotifications();
+    await listen(data);
 
     const cp = await svc.getCharacteristic(ftms.FTMS_CONTROL_POINT);
     l.write = (b) => writeChar(cp, b);
@@ -469,23 +532,26 @@ export function createDeviceHub(): DeviceHub {
         return;
       }
       console.warn(`[devices] FTMS op 0x${r.requestOp.toString(16)} failed with result ${r.result}`);
-      const cmd = l.lastCmd.get(r.requestOp);
-      if (r.result === ftms.RESULT_NOT_PERMITTED && cmd && !l.ftmsRetried.has(r.requestOp)) {
+      // a refused flat road leaves a Zwift-protocol trainer in ERG
+      if (r.requestOp === ftms.OP_SET_SIM_PARAMS && l.zwiftWrite) ergLeft = 0;
+      const target = r.requestOp === ftms.OP_SET_TARGET_POWER || r.requestOp === ftms.OP_SET_SIM_PARAMS;
+      if (r.result === ftms.RESULT_NOT_PERMITTED && target && !l.ftmsRetried.has(r.requestOp)) {
         l.ftmsRetried.add(r.requestOp);
         void send(l, ftms.encodeRequestControl());
         void send(l, ftms.encodeStart());
-        void send(l, cmd);
+        // what the ride wants now, not the refused target: it may have left that mode since
+        applyModeNow();
       }
     });
-    await cp.startNotifications();
+    await listen(cp);
 
     void tryGet(async () => {
       const f = await svc.getCharacteristic(ftms.FTMS_FEATURE);
-      await f.readValue();
+      await readTraced(f);
     });
     void tryGet(async () => {
       const r = await svc.getCharacteristic(ftms.FTMS_POWER_RANGE);
-      await r.readValue();
+      await readTraced(r);
     });
 
     await send(l, ftms.encodeRequestControl());
@@ -507,7 +573,7 @@ export function createDeviceHub(): DeviceHub {
       setVal(l.vals, 'speed', d.speed);
       scheduleEmit();
     });
-    await notify.startNotifications();
+    await listen(notify);
   }
 
   async function setupCps(l: Link, svc: BluetoothRemoteGATTService) {
@@ -522,7 +588,7 @@ export function createDeviceHub(): DeviceHub {
       setVal(l.vals, 'cadence', calc.update(m.crank, Date.now()));
       scheduleEmit();
     });
-    await ch.startNotifications();
+    await listen(ch);
   }
 
   async function setupHr(l: Link, svc: BluetoothRemoteGATTService) {
@@ -533,7 +599,7 @@ export function createDeviceHub(): DeviceHub {
       setVal(l.vals, 'heartRate', hr && hr > 0 ? hr : undefined);
       scheduleEmit();
     });
-    await ch.startNotifications();
+    await listen(ch);
   }
 
   function bytesOf(ch: BluetoothRemoteGATTCharacteristic): Uint8Array {
@@ -552,11 +618,11 @@ export function createDeviceHub(): DeviceHub {
       const msg = bytesOf(async);
       if (msg.length) onAsync(msg);
     });
-    await async.startNotifications();
+    await listen(async);
     const tx = await tryGet(() => svc.getCharacteristic(zwift.ZWIFT_SYNC_TX));
     if (tx) {
       tx.addEventListener('characteristicvaluechanged', () => undefined);
-      await tryGet(() => tx.startNotifications());
+      await tryGet(() => listen(tx));
     }
     const rx = await svc.getCharacteristic(zwift.ZWIFT_SYNC_RX);
     l.zwiftWrite = (b) => writeChar(rx, b);
@@ -609,7 +675,7 @@ export function createDeviceHub(): DeviceHub {
     const level = await tryGet(async () => {
       const svc = await server.getPrimaryService(BATTERY_SERVICE);
       const ch = await svc.getCharacteristic(BATTERY_LEVEL);
-      return (await ch.readValue()).getUint8(0);
+      return (await readTraced(ch)).getUint8(0);
     });
     if (level !== undefined) l.battery = level;
   }
@@ -623,7 +689,6 @@ export function createDeviceHub(): DeviceHub {
     l.ftmsAt = 0;
     l.pressed = new Set();
     l.locked = false;
-    l.lastCmd.clear();
     l.ftmsRetried.clear();
     l.queue = Promise.resolve();
     const svcOf = (uuid: BluetoothServiceUUID) => tryGet(() => server.getPrimaryService(uuid));
@@ -670,6 +735,7 @@ export function createDeviceHub(): DeviceHub {
     l.busy = true;
     if (l.state === 'disconnected') l.state = 'connecting';
     scheduleEmit();
+    beginSetup(nameOf(l));
     try {
       await setupLink(l);
       if (l.intentional) {
@@ -678,7 +744,7 @@ export function createDeviceHub(): DeviceHub {
       }
       l.attempt = 0;
       l.state = 'connected';
-      note(l.lostAt ? `${nameOf(l)} back after ${Math.round((Date.now() - l.lostAt) / 1000)} s` : `${nameOf(l)} connected as ${l.role}`);
+      note(l.lostAt ? `${nameOf(l)} back after ${Math.round((Date.now() - l.lostAt) / 1000)} s` : `${nameOf(l)} connected as ${l.role}`, nameOf(l));
       l.lostAt = undefined;
       if (l.role === 'controller') {
         const other = [...links.values()].find((o) => o !== l && o.role === 'controller' && o.state === 'connected');
@@ -703,6 +769,7 @@ export function createDeviceHub(): DeviceHub {
       }
       return false;
     } finally {
+      endSetup(nameOf(l));
       l.busy = false;
     }
   }
@@ -764,7 +831,6 @@ export function createDeviceHub(): DeviceHub {
       pressed: new Set(),
       locked: false,
       ftmsRetried: new Set(),
-      lastCmd: new Map(),
       attempt: 0,
       busy: false,
       intentional: false,
@@ -897,6 +963,9 @@ export function createDeviceHub(): DeviceHub {
   const hub: DeviceHub = {
     get supported() {
       return typeof navigator !== 'undefined' && !!(navigator as { bluetooth?: unknown }).bluetooth;
+    },
+    get remembers() {
+      return typeof bt()?.getDevices === 'function';
     },
     get devices() {
       return devices;
