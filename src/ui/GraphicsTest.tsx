@@ -96,9 +96,17 @@ export function GraphicsTest({ engine, settings, onTesting, onSettings, onClose 
   }, []);
 
   const start = async () => {
+    const canvas = engine.renderer.domElement;
+    const lostMessage = 'The graphics stopped working. Try again once they recover, or restart the app.';
+    if (engine.renderer.getContext().isContextLost()) {
+      setError(lostMessage);
+      return;
+    }
     const controller = new AbortController();
     active.current = controller;
     const interrupt = () => controller.abort('interrupted');
+    const lost = () => controller.abort('lost');
+    canvas.addEventListener('webglcontextlost', lost);
     window.addEventListener('resize', interrupt);
     document.addEventListener('visibilitychange', interrupt);
     setError('');
@@ -112,12 +120,16 @@ export function GraphicsTest({ engine, settings, onTesting, onSettings, onClose 
         signal.addEventListener('abort', () => reject(signal.reason), { once: true });
       });
       const test = run(engine, settings, text => { if (!signal.aborted) setStatus(text); }, signal);
-      setReport(await Promise.race([test, stopped]));
+      const result = await Promise.race([test, stopped]);
+      if (engine.renderer.getContext().isContextLost()) setError(lostMessage);
+      else setReport(result);
     } catch {
       if (controller.signal.reason === 'interrupted') setError('Keep this window visible and the same size during the test.');
+      else if (controller.signal.reason === 'lost') setError(lostMessage);
       else if (controller.signal.aborted) onClose();
       else setError('London couldn’t load. Check your connection and try again.');
     } finally {
+      canvas.removeEventListener('webglcontextlost', lost);
       window.removeEventListener('resize', interrupt);
       document.removeEventListener('visibilitychange', interrupt);
       engine.setOnFrame(undefined);
