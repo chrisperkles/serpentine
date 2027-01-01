@@ -210,4 +210,24 @@ await t('a ride without any power source is not a drop-out', () => {
   assert.equal(session.state.dropout, null);
 });
 
+await t('the saved track is where the rider is, with or without pacers', () => {
+  for (const bots of [[], [5]]) {
+    const { hub } = fakeHub(150);
+    const session = new RideSession({ route, workout: null, settings: { ...settings }, ghost: null, erg: false, holdWatts: null, gears: false, bots }, hub);
+    session.begin();
+    let saved = 0;
+    for (let i = 0; i < 3000; i++) {
+      session.tick(0.02);
+      const { samples } = session.record();
+      if (samples.length === saved) continue;
+      saved = samples.length;
+      const here = pointAt(route, session.state.s);
+      const x = samples.at(-1)!;
+      const what = `${bots.length} pacers, sample ${saved}: saved ${x.alt.toFixed(2)} m, rider at ${here.ele.toFixed(2)} m`;
+      assert.ok(Math.abs(x.lat - here.lat) < 1e-9 && Math.abs(x.alt - here.ele) < 1e-6, what);
+    }
+    assert.ok(saved > 50);
+  }
+});
+
 console.log(`${n} session tests passed`);

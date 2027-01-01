@@ -185,6 +185,8 @@ export interface SessionSnapshot {
 }
 
 const tmp: Partial<RoutePoint> = {};
+/** Where the rider is, kept to the end of the tick for the recorder: `tmp` is reused for the look-ahead and pacers. */
+const riderAt: Partial<RoutePoint> = {};
 
 /** Seconds of altitude change behind the VAM readout: long enough to be steady, short enough to follow a ramp. */
 const VAM_WINDOW = 30;
@@ -578,7 +580,7 @@ export class RideSession {
         this.banner(`Lap ${Math.ceil(st.lap / 2)}`, 'Back up we go', 4);
       }
     }
-    const here = pointAt(route, st.s, tmp);
+    const here = pointAt(route, st.s, riderAt);
     st.grade = here.grade * st.dir;
     st.ele = here.ele;
     if (here.ele > this.gainRef + 1) {
