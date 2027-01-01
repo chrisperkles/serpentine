@@ -523,17 +523,18 @@ export class Engine {
       // the rendered ground (road cuts and fills included): trees and houses must stand on it
       const heightAt = (x: number, z: number) => terrain.groundHeight(x, z);
       const [elements, baked, fields] = await Promise.all([
-        loadOsmElements(route, CORRIDOR, (done, total) => (decorStage = `OpenStreetMap ${done + 1} of ${total}`)),
+        loadOsmElements(route, CORRIDOR, (done, total) => (decorStage = `OpenStreetMap ${done + 1} of ${total}`), !!signal),
         loadBakedTrees(route.id, frame),
         loadFields(route.id),
         Promise.all(jobs),
       ]);
       if (this.world !== world) return;
+      if (signal && !baked) throw new Error('London trees unavailable');
       if (sceneDef && this.world === world) {
         await landmarks.build(sceneDef, frame, (x, z) => terrain.groundHeight(x, z), (x, z) => index.nearest(x, z, halfWidth + 3.8).index >= 0, (x, z) => {
           const n = index.nearest(x, z, 25);
           return n.index < 0 || n.turn ? null : (pointAt(route, n.f * route.step).heading * 180) / Math.PI;
-        });
+        }, !!signal);
       }
       if (biome.id === 'rio') landmarks.addRio(frame);
       if (biome.rockies) {
