@@ -428,6 +428,13 @@ export class Engine {
     };
   }
 
+  get groundVisible() {
+    const w = this.world;
+    const { x, z } = this.camera.position;
+    // Failed tiles leave the queue too. Check the ground we actually draw.
+    return !!w?.terrain.drawnTile(x, z) && !!w.terrain.drawnTile(w.rider.position.x, w.rider.position.z);
+  }
+
   get sceneryReady() {
     const w = this.world;
     return !!w?.buildings && !w.terrain.coarseAtCamera && !w.terrain.pendingNear && w.terrain.visibleTiles > 8;

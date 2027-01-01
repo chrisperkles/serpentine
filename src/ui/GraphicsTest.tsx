@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Engine } from '../engine/Engine.ts';
+import { loadModel } from '../engine/Landmarks.ts';
 import { benchmark } from '../engine/graphicsTest.ts';
 import { buildRoute } from '../geo/route.ts';
 import type { AppSettings } from '../sim/storage.ts';
@@ -11,6 +12,9 @@ async function run(engine: Engine, settings: AppSettings, status: (text: string)
   const response = await fetch('/routes/london.json', { signal });
   if (!response.ok) throw new Error('London unavailable');
   const route = await buildRoute(await response.json());
+  signal.throwIfAborted();
+  // Normal rides can fall back to simpler cyclists. The test needs the full model.
+  await loadModel('rider.glb');
   signal.throwIfAborted();
   engine.setQuality('high');
   engine.setTime('morning');
@@ -49,12 +53,14 @@ async function run(engine: Engine, settings: AppSettings, status: (text: string)
             readySince = 0;
             return;
           }
+          if (!engine.groundVisible) return reject(new Error('Missing ground at the start'));
           readySince ||= now;
           if (now - readySince < 1500) return;
           status('Testing ' + label);
           start = last = now;
           return;
         }
+        if (!engine.groundVisible) return reject(new Error('Missing ground during the test'));
         intervals.push(now - last);
         last = now;
         engine.riderS = START + SPEED * (now - start) / 1000;
