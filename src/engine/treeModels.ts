@@ -8,7 +8,7 @@
 // (high in closed forest, near the ground for open-grown trees).
 
 import * as THREE from 'three';
-import { markShared } from './dispose.ts';
+import { sharedTexture } from './sharedTexture.ts';
 
 export function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -33,31 +33,23 @@ export const REGIONS = {
 export type Region = typeof REGIONS.branch;
 export type RGB = [number, number, number];
 
-const atlases = new Map<string, { tex: THREE.Texture; ready: Promise<THREE.Texture> }>();
-
-/** The foliage atlas of a biome (default: the Alpine one). */
-export function treeAtlas(url = '/textures/foliage.png'): THREE.Texture {
-  let a = atlases.get(url);
-  if (!a) {
-    let tex!: THREE.Texture;
-    const ready = new Promise<THREE.Texture>((resolve, reject) => {
-      tex = new THREE.TextureLoader().load(url, resolve, undefined, reject);
-    });
-    // A later ride or benchmark can retry a failed image request.
-    void ready.catch(() => atlases.delete(url));
+function foliage(url = '/textures/foliage.png') {
+  return sharedTexture(url, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
-    atlases.set(url, (a = { tex: markShared(tex), ready }));
-  }
-  return a.tex;
+  });
+}
+
+/** The foliage atlas of a biome (default: the Alpine one). */
+export function treeAtlas(url?: string): THREE.Texture {
+  return foliage(url).texture;
 }
 
 /** Resolves once the foliage atlas image has loaded (needed to render impostors). */
-export function treeAtlasReady(url = '/textures/foliage.png'): Promise<THREE.Texture> {
-  treeAtlas(url);
-  return atlases.get(url)!.ready;
+export function treeAtlasReady(url?: string): Promise<THREE.Texture> {
+  return foliage(url).ready;
 }
 
 /**

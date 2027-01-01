@@ -25,7 +25,7 @@ import { CameraRig, type CameraMode } from './CameraRig.ts';
 import { Rider, type RiderStyle } from './Rider.ts';
 import { dayOfYear } from './season.ts';
 import { fieldCover, loadFields, type Fields } from './Plantings.ts';
-import { ASPHALT_LIFT, Road } from './Road.ts';
+import { ASPHALT_LIFT, asphaltReady, Road } from './Road.ts';
 import { Sky } from './Sky.ts';
 import { Terrain } from './Terrain.ts';
 import { TerrainShadow } from './TerrainShadow.ts';
@@ -541,6 +541,7 @@ export class Engine {
         Promise.all(jobs),
         // Ground cover and trees must share a successfully loaded atlas in the test.
         signal && treeAtlasReady(biome.atlas),
+        signal && asphaltReady(),
       ]);
       if (this.world !== world) return;
       if (signal && !baked) throw new Error('London trees unavailable');

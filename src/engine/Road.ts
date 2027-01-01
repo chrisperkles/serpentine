@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Route } from '../geo/route.ts';
 import { patchMaterial } from './atmosphere.ts';
 import { ALPINE, type Biome } from './biome.ts';
-import { markShared, WorldGroup } from './dispose.ts';
+import { sharedTexture } from './sharedTexture.ts';
+import { WorldGroup } from './dispose.ts';
 import { dayOfYear } from './season.ts';
 import { parkDriveAtlas, PARK_DRIVE_GLSL } from './parkDrive.ts';
 import { PAVING_GLSL } from './groundTextures.ts';
@@ -34,20 +35,17 @@ function cityProfile(biome: Biome): { kind: number; pts: [number, number][] } | 
   return null;
 }
 
-let asphalt: { color: THREE.Texture; normal: THREE.Texture; rough: THREE.Texture } | null = null;
-
-/** Loaded once per session (every ride used to load its own six). */
 function asphaltTextures() {
-  if (asphalt) return asphalt;
-  const load = (f: string, srgb: boolean) => {
-    const t = new THREE.TextureLoader().load(`/textures/asphalt/${f}`);
+  const load = (file: string) => sharedTexture(`/textures/asphalt/${file}`, (t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-  asphalt = { color: markShared(load('color.jpg', true)), normal: markShared(load('normal.jpg', false)), rough: markShared(load('rough.jpg', false)) };
-  return asphalt;
+    if (file === 'color.jpg') t.colorSpace = THREE.SRGBColorSpace;
+  });
+  return { color: load('color.jpg'), normal: load('normal.jpg'), rough: load('rough.jpg') };
+}
+
+export function asphaltReady() {
+  return Promise.all(Object.values(asphaltTextures()).map(t => t.ready));
 }
 
 function roadMaterial(halfWidth: number, biome: Biome, contact: THREE.Vector4, turn = false) {
@@ -57,9 +55,9 @@ function roadMaterial(halfWidth: number, biome: Biome, contact: THREE.Vector4, t
     roughness: 1,
     metalness: 0,
     color: 0xffffff,
-    normalMap: tex.normal,
+    normalMap: tex.normal.texture,
     normalScale: new THREE.Vector2(0.9, 0.9),
-    roughnessMap: tex.rough,
+    roughnessMap: tex.rough.texture,
     // asphalt only picks up a little sky
     envMapIntensity: 0.35,
   });
@@ -76,7 +74,7 @@ function roadMaterial(halfWidth: number, biome: Biome, contact: THREE.Vector4, t
     shader.uniforms.uDash = { value: new THREE.Vector2(dash, biome.dash[0] + biome.dash[1]) };
     // Mallorca: sun-bleached lighter asphalt, mostly no edge lines, asphalt up to the wall
     shader.uniforms.uMed = { value: biome.id === 'mediterranean' ? 1 : 0 };
-    shader.uniforms.uAsphalt = { value: tex.color };
+    shader.uniforms.uAsphalt = { value: tex.color.texture };
     // red-brown surfaced stretches (The Mall): two [from, to] ranges along the route, empty ones switch it off
     const red = biome.redRoad ?? [];
     shader.uniforms.uRed = { value: new THREE.Vector4(red[0]?.[0] ?? 0, red[0]?.[1] ?? -1, red[1]?.[0] ?? 0, red[1]?.[1] ?? -1) };
