@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Engine } from '../engine/Engine.ts';
-import { measure, presets, recommend, type Result } from '../engine/graphicsTest.ts';
+import { benchmark } from '../engine/graphicsTest.ts';
 import { buildRoute } from '../geo/route.ts';
 import type { AppSettings } from '../sim/storage.ts';
 
@@ -20,12 +20,14 @@ async function run(engine: Engine, settings: AppSettings, status: (text: string)
   engine.ghostS = null;
   engine.paused = false;
   const { kit, accent, bike } = settings;
-  await engine.loadWorld(route, { kit, accent, bike }, p => status(p.detail ?? p.stage), 4.2, signal);
+  await engine.loadWorld(route, { kit, accent, bike }, p => status(p.detail ?? p.stage), 4.2, { benchmark: signal });
   signal.throwIfAborted();
 
-  const results: Result[] = [];
-  for (const preset of presets) {
-    status('Preparing ' + preset.name);
+  return benchmark(async (preset, target) => {
+    signal.throwIfAborted();
+    engine.setFrameCap(target);
+    const label = `${preset.name} at ${target} fps`;
+    status('Preparing ' + label);
     engine.setFastFxaa(preset.fastFxaa);
     engine.setQuality(preset.quality);
     engine.riderS = START;
@@ -49,7 +51,7 @@ async function run(engine: Engine, settings: AppSettings, status: (text: string)
           }
           readySince ||= now;
           if (now - readySince < 1500) return;
-          status('Testing ' + preset.name);
+          status('Testing ' + label);
           start = last = now;
           return;
         }
@@ -62,10 +64,8 @@ async function run(engine: Engine, settings: AppSettings, status: (text: string)
       });
     });
     signal.throwIfAborted();
-    results.push(measure(preset, intervals));
-    if (recommend(results).frameRate === 60) break;
-  }
-  return results;
+    return intervals;
+  });
 }
 
 export function GraphicsTest({ engine, settings, onTesting, onSettings, onClose }: {
@@ -79,7 +79,7 @@ export function GraphicsTest({ engine, settings, onTesting, onSettings, onClose 
   const active = useRef<AbortController | null>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
-  const [results, setResults] = useState<Result[]>([]);
+  const [report, setReport] = useState<Awaited<ReturnType<typeof benchmark>> | null>(null);
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -106,7 +106,7 @@ export function GraphicsTest({ engine, settings, onTesting, onSettings, onClose 
         signal.addEventListener('abort', () => reject(signal.reason), { once: true });
       });
       const test = run(engine, settings, text => { if (!signal.aborted) setStatus(text); }, signal);
-      setResults(await Promise.race([test, stopped]));
+      setReport(await Promise.race([test, stopped]));
     } catch {
       if (controller.signal.reason === 'interrupted') setError('Keep this window visible and the same size during the test.');
       else if (controller.signal.aborted) onClose();
@@ -129,10 +129,10 @@ export function GraphicsTest({ engine, settings, onTesting, onSettings, onClose 
       active.current.abort();
     } else onClose();
   };
-  const choice = results.length ? recommend(results) : null;
+  const choice = report?.best;
   const apply = () => {
     if (!choice) return;
-    const { quality, fastFxaa } = choice.best;
+    const { quality, fastFxaa } = choice;
     onSettings({ ...settings, quality, frameRate: choice.frameRate, fastFxaa: quality === 'low' ? fastFxaa : settings.fastFxaa });
     onClose();
   };
@@ -145,13 +145,14 @@ export function GraphicsTest({ engine, settings, onTesting, onSettings, onClose 
       ) : choice ? (
         <>
           <h2>{choice.steady
-            ? `We recommend ${choice.best.name} at ${choice.frameRate} fps`
-            : `${choice.best.name} ran best at ${choice.best.fps.toFixed(1)} fps`}</h2>
-          {!choice.steady && <p>No preset held a steady 30 fps. You can apply {choice.best.name} with a 30 fps limit or try a smaller window.</p>}
-          <p className="muted small">Average frame rate and percentage of late frames at {choice.frameRate} fps</p>
-          {results.map(r => (
-            <p key={r.name}>{r.name} · {r.fps.toFixed(1)} fps · {Math.round(100 * (choice.frameRate === 60 ? r.late60 : r.late30))}% late</p>
+            ? `We recommend ${choice.name} at ${choice.frameRate} fps`
+            : `${choice.name} ran best at ${choice.fps.toFixed(1)} fps`}</h2>
+          {!choice.steady && <p>No preset held a steady 30 fps. You can apply {choice.name} with a {choice.frameRate} fps limit or try a smaller window.</p>}
+          <p className="muted small">Average frame rate and percentage of late frames with each limit</p>
+          {report.results.map(r => (
+            <div key={r.name + r.frameRate}>{r.name} ({r.frameRate} limit) · {r.fps.toFixed(1)} fps · {Math.round(100 * r.late)}% late</div>
           ))}
+          <br />
           <button className="btn small" onClick={apply}>Apply settings</button>
         </>
       ) : (

@@ -430,14 +430,16 @@ export class Engine {
 
   get sceneryReady() {
     const w = this.world;
-    return !!w?.buildings && w.life.ready && !w.terrain.coarseAtCamera && !w.terrain.pendingNear && w.terrain.visibleTiles > 8;
+    return !!w?.buildings && !w.terrain.coarseAtCamera && !w.terrain.pendingNear && w.terrain.visibleTiles > 8;
   }
 
-  async loadWorld(route: Route, style: RiderStyle, onProgress: (p: LoadProgress) => void, halfWidth = 3.1, signal?: AbortSignal) {
+  async loadWorld(route: Route, style: RiderStyle, onProgress: (p: LoadProgress) => void, halfWidth = 3.1, options?: { benchmark: AbortSignal }) {
+    const signal = options?.benchmark;
     this.unloadWorld();
     lite.on = this.isLite;
     const sceneDef = await loadRouteScene(route.id);
     signal?.throwIfAborted();
+    if (signal && sceneDef?.biome !== 'london') throw new Error('London scene unavailable');
     // scenes/<id>.json "biomeTweaks" adjust the regional look for one route (Sa Calobra's grey rock)
     const biome = biomeFor(route, sceneDef?.biome as string | undefined, {
       ...(sceneDef?.biomeTweaks as Partial<Biome> | undefined),
@@ -498,6 +500,7 @@ export class Engine {
     this.rig.snap();
 
     // forests + villages load in the background; the ride can start without them
+    let sceneryFailed = false;
     let decorStage = 'Loading forests and villages';
     const decor = (async () => {
       const chunk = Math.round(1500 / route.step);
@@ -588,16 +591,22 @@ export class Engine {
         world.square = new Square({ index, heightAt, drawn: terrain, clear: world.halfWidth + 0.4, water: (x, z) => this.coverAt(x, z) === 3, buildings: osm.buildings, paved: biome.paved });
         this.scene.add(world.square);
       }
-      void world.props
+      const props = world.props
         .build(
           route, index, osm, (x, z) => terrain.groundHeight(x, z), halfWidth, biome,
           ((sceneDef?.placements ?? []) as Placement[]).map((p) => lonLatToWorld(frame, p.lon, p.lat)),
           (x, z) => this.coverAt(x, z),
         )
-        .catch((e) => console.warn('props failed', e));
-      void world.life
+        .catch((e) => {
+          sceneryFailed = true;
+          console.warn('props failed', e);
+        });
+      const life = world.life
         .build(route, index, osm, (x, z) => terrain.groundHeight(x, z), (x, z) => this.coverAt(x, z), biome, halfWidth)
-        .catch((e) => console.warn('life failed', e));
+        .catch((e) => {
+          sceneryFailed = true;
+          console.warn('life failed', e);
+        });
       decorStage = 'Building villages';
       await new Promise((r) => setTimeout(r, 0));
       // a landmark structure brings its own walls: OSM buildings inside its clear circles are left out
@@ -608,16 +617,21 @@ export class Engine {
       if (this.world !== world) return;
       world.buildings = buildings;
       this.scene.add(buildings);
+      if (signal) {
+        decorStage = 'Loading street life';
+        await Promise.all([props, life]);
+      }
       decorStage = 'done';
     })().catch((e) => {
       decorStage = 'done';
+      sceneryFailed = true;
       console.warn('OSM unavailable, riding without trees/buildings', e);
       if (this.world === world && !world.cover) this.addCover(world, null);
     });
 
     // stream terrain around the start before handing over
     const t0 = performance.now();
-    await new Promise<void>((resolve) => {
+    await new Promise<void>((resolve, reject) => {
       const check = () => {
         if (signal?.aborted) return resolve();
         const pending = terrain.pendingNear;
@@ -629,7 +643,9 @@ export class Engine {
         });
         const driveReady = !terrain.coarseAtCamera;
         const terrainReady = (driveReady && pending === 0 && terrain.visibleTiles > 8 && waited > 1) || waited > 30;
-        if (terrainReady) resolve();
+        // Rides can start while scenery streams in. A benchmark needs the full scene.
+        if (signal && (sceneryFailed || waited > 60)) return reject(new Error('Incomplete benchmark scenery'));
+        if (terrainReady && (!signal || decorStage === 'done')) resolve();
         else setTimeout(check, 200);
       };
       setTimeout(check, 300);

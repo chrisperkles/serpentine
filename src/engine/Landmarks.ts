@@ -60,6 +60,8 @@ export function loadModel(name: string): Promise<THREE.Group> {
       return markShared(gltf.scene);
     });
     cache.set(name, p);
+    // A temporary download failure must not poison every later ride or test.
+    void p.catch(() => cache.delete(name));
   }
   return p;
 }

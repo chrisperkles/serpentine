@@ -315,7 +315,6 @@ export class Life extends WorldGroup {
   private jumped = true;
   /** A city's crowd is still being built: nothing moves yet, so the first deal happens once everyone exists. */
   private pending = false;
-  get ready() { return !this.pending; }
   /** City streets and Sydney are busy: traffic every few seconds, not every half minute. */
   private busy = false;
   /** Footways near the route where pedestrians are pooled around the rider. */

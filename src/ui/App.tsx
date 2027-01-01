@@ -194,7 +194,7 @@ export function App() {
   }, [screen, summaryGroup]);
 
   useEffect(() => {
-    engine?.setFrameCap(testing ? 60 : settings.frameRate);
+    if (!testing) engine?.setFrameCap(settings.frameRate);
     engine?.setBatterySaver(!testing && settings.batterySaver && onBattery);
   }, [engine, settings.frameRate, settings.batterySaver, onBattery, testing]);
 

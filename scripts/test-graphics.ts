@@ -1,20 +1,36 @@
 import assert from 'node:assert/strict';
-import { measure, presets, recommend } from '../src/engine/graphicsTest.ts';
+import { benchmark, presets } from '../src/engine/graphicsTest.ts';
 
-const [beautiful, balanced, fast, fxaa] = presets;
 const frames = (fps: number) => Array<number>(100).fill(1000 / fps);
-const high = measure(beautiful, frames(52));
-const medium = measure(balanced, frames(60));
-assert.equal(recommend([high, medium]).best, medium);
-assert.equal(recommend([high, medium]).frameRate, 60);
-assert.equal(recommend([high, measure(balanced, frames(55))]).best, high);
-assert.equal(recommend([high]).frameRate, 30);
-const uneven = measure(beautiful, frames(65).fill(33, 0, 10));
-assert.ok(uneven.fps > 57);
-assert.equal(uneven.late60, 0.1);
-assert.equal(recommend([uneven]).frameRate, 30);
-const slow = [measure(fast, frames(25)), measure(fxaa, frames(23))];
-assert.equal(recommend(slow).steady, false);
-assert.equal(recommend(slow).best, slow[0]);
-assert.equal(recommend([...slow, measure(fxaa, frames(60))]).best.fastFxaa, true);
-assert.equal(recommend([measure(beautiful, frames(120))]).frameRate, 60);
+const fast = await benchmark(async () => frames(60));
+assert.equal(fast.results.length, 1);
+assert.equal(fast.best.name, 'Beautiful');
+assert.equal(fast.best.frameRate, 60);
+
+const uneven = frames(65).fill(33, 0, 10);
+const mixed = await benchmark(async p => p.quality === 'high' ? uneven : frames(60));
+assert.ok(mixed.results[0].fps > 57);
+assert.equal(mixed.results[0].late, 0.1);
+assert.equal(mixed.best.name, 'Balanced');
+
+const fallback = await benchmark(async (_, target) => frames(target === 60 ? 52 : 30));
+assert.deepEqual(fallback.results.map(r => r.name), [...presets.map(p => p.name), 'Beautiful']);
+assert.equal(fallback.best.frameRate, 30);
+assert.equal(fallback.best.steady, true);
+
+// Engine skips refreshes until the cap's interval minus 2 ms. On a 75 Hz display
+// the 60 cap delivers 37.5 fps, but the 30 cap delivers only 25.
+const display = await benchmark(async (_, target) => {
+  const tick = 1000 / 75;
+  const refreshes = Math.ceil((1000 / target - 2) / tick);
+  return Array<number>(100).fill(refreshes * tick);
+});
+assert.equal(display.results.length, 8);
+assert.equal(display.results[4].fps, 25);
+assert.equal(display.best.steady, false);
+assert.equal(display.best.frameRate, 60);
+
+const slow = await benchmark(async p => frames(p.fastFxaa ? 24 : 20));
+assert.equal(slow.best.steady, false);
+assert.equal(slow.best.fastFxaa, true);
+assert.equal(slow.best.frameRate, 30);
