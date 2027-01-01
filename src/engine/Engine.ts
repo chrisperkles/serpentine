@@ -428,10 +428,16 @@ export class Engine {
     };
   }
 
-  async loadWorld(route: Route, style: RiderStyle, onProgress: (p: LoadProgress) => void, halfWidth = 3.1) {
+  get sceneryReady() {
+    const w = this.world;
+    return !!w?.buildings && w.life.ready && !w.terrain.coarseAtCamera && !w.terrain.pendingNear && w.terrain.visibleTiles > 8;
+  }
+
+  async loadWorld(route: Route, style: RiderStyle, onProgress: (p: LoadProgress) => void, halfWidth = 3.1, signal?: AbortSignal) {
     this.unloadWorld();
     lite.on = this.isLite;
     const sceneDef = await loadRouteScene(route.id);
+    signal?.throwIfAborted();
     // scenes/<id>.json "biomeTweaks" adjust the regional look for one route (Sa Calobra's grey rock)
     const biome = biomeFor(route, sceneDef?.biome as string | undefined, {
       ...(sceneDef?.biomeTweaks as Partial<Biome> | undefined),
@@ -613,6 +619,7 @@ export class Engine {
     const t0 = performance.now();
     await new Promise<void>((resolve) => {
       const check = () => {
+        if (signal?.aborted) return resolve();
         const pending = terrain.pendingNear;
         const waited = (performance.now() - t0) / 1000;
         onProgress({
@@ -627,11 +634,13 @@ export class Engine {
       };
       setTimeout(check, 300);
     });
+    signal?.throwIfAborted();
     // presets have baked OSM data and finish quickly; don't hold the start for slow Overpass servers
     void decor.finally(() => {
       if (this.world === world) this.settled = performance.now() / 1000 + 5;
     });
     await Promise.race([decor, new Promise((r) => setTimeout(r, 5000))]);
+    signal?.throwIfAborted();
     onProgress({ stage: 'Ready', fraction: 1 });
   }
 

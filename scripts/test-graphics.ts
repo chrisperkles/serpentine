@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { measure, presets, recommend } from '../src/engine/graphicsTest.ts';
+
+const [beautiful, balanced, fast, fxaa] = presets;
+const frames = (fps: number) => Array<number>(100).fill(1000 / fps);
+const high = measure(beautiful, frames(52));
+const medium = measure(balanced, frames(60));
+assert.equal(recommend([high, medium]).best, medium);
+assert.equal(recommend([high, medium]).frameRate, 60);
+assert.equal(recommend([high, measure(balanced, frames(55))]).best, high);
+assert.equal(recommend([high]).frameRate, 30);
+const uneven = measure(beautiful, frames(65).fill(33, 0, 10));
+assert.ok(uneven.fps > 57);
+assert.equal(uneven.late60, 0.1);
+assert.equal(recommend([uneven]).frameRate, 30);
+const slow = [measure(fast, frames(25)), measure(fxaa, frames(23))];
+assert.equal(recommend(slow).steady, false);
+assert.equal(recommend(slow).best, slow[0]);
+assert.equal(recommend([...slow, measure(fxaa, frames(60))]).best.fastFxaa, true);
+assert.equal(recommend([measure(beautiful, frames(120))]).frameRate, 60);

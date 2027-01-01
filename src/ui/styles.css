@@ -4713,3 +4713,26 @@ a.btn {
     transition: none;
   }
 }
+
+.graphics-test {
+  width: min(460px, 90vw);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ink);
+  color: inherit;
+  line-height: 1.5;
+  margin: auto;
+}
+.graphics-test::backdrop { background: rgba(5, 12, 16, 0.72); }
+.graphics-test p { margin: 14px 0; }
+.graphics-test .ghost { margin-left: 12px; }
+.graphics-test.running {
+  visibility: visible;
+  width: fit-content;
+  margin-bottom: 5vh;
+  padding: 12px 18px;
+}
+.graphics-test.running::backdrop { background: transparent; }
+.home:has(.graphics-test.running) { visibility: hidden; }
+.screen-home:has(.graphics-test.running) .scene { visibility: visible; }
