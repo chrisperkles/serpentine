@@ -3,6 +3,7 @@
 
 import { get, set } from 'idb-keyval';
 import { lonLatToWorld } from './mercator.ts';
+import { OFFLINE_ONLY } from './offline.ts';
 import type { Route } from './route.ts';
 
 export interface Polygon {
@@ -253,6 +254,7 @@ export async function loadOsmElements(
   } catch {
     /* IndexedDB unavailable */
   }
+  if (OFFLINE_ONLY) throw new Error('no baked or cached map data for this route (offline only)');
   const boxes = corridorBoxes(route, corridor);
   const groups: string[][] = [];
   for (let i = 0; i < boxes.length; i += 3) groups.push(boxes.slice(i, i + 3));

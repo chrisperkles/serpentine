@@ -8,6 +8,7 @@ directories:
 # main and preload are bundles, so the app needs no node_modules
 files:
   - dist/**/*
+  - "!dist/offline/**/*"  # the offline map mirror (public/offline, GBs) stays out of the app
   - dist-electron/**/*
   - package.json
   - "!**/node_modules/**/*"

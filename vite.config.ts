@@ -6,5 +6,5 @@ export default defineConfig({
   plugins: [react(), serpentineApi()],
   server: { port: 5199 },
   // maplibre resolves its module worker relative to its own file; pre-bundling breaks that
-  optimizeDeps: { exclude: ['maplibre-gl'] },
+  optimizeDeps: { entries: ['index.html'], exclude: ['maplibre-gl'] },
 });

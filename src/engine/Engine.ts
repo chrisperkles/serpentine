@@ -15,7 +15,7 @@ import { lite, NearOnly, splitWide } from './lite.ts';
 import { N8AOPostPass } from 'n8ao';
 import { preloadDemBest } from '../geo/elevation.ts';
 import { lonLatToWorld } from '../geo/mercator.ts';
-import { ESRI, sourcesFor } from '../geo/imagery.ts';
+import { sourcesFor } from '../geo/imagery.ts';
 import { loadOsmElements, parseOsm, type OsmWorld, type Polygon } from '../geo/osm.ts';
 import { lanePoint } from '../geo/lane.ts';
 import { pointAt, reverseRoute, RouteIndex, type Route, type RoutePoint } from '../geo/route.ts';
@@ -463,7 +463,7 @@ export class Engine {
       routeIndex: index,
       roadHalfWidth: halfWidth,
       // scenes/<id>.json "imagery": "esri" picks Esri where the national photo is the wrong season or cast
-      sources: sceneDef?.imagery === 'esri' ? [ESRI] : sourcesFor(p0.lon, p0.lat),
+      sources: sourcesFor(p0.lon, p0.lat, sceneDef?.imagery as string | undefined),
       anisotropy: this.renderer.capabilities.getMaxAnisotropy(),
       detail: this.preset.detail,
       cutWidth: biome.id === 'mediterranean' ? 3.2 : 14,

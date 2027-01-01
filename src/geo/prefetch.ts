@@ -2,8 +2,8 @@
 
 import type { Route } from './route.ts';
 import { mercToTile, lonLatToMerc } from './mercator.ts';
-import { DEM_MAX_Z } from './elevation.ts';
-import type { ImagerySource } from './imagery.ts';
+import { DEM_MAX_Z, isLocalDem } from './elevation.ts';
+import { localImageryState, type ImagerySource } from './imagery.ts';
 
 export interface PrefetchOptions {
   sources: ImagerySource[];
@@ -63,6 +63,7 @@ function planJobs(route: Route, sources: ImagerySource[]): Job[] {
 }
 
 async function fetchDemTile(j: Job, signal?: AbortSignal) {
+  if (await isLocalDem(j.z, j.x, j.y)) return; // the offline mirror has it
   const res = await fetch(demUrl(j.z, j.x, j.y), { signal });
   if (!res.ok) throw new Error(`DEM ${res.status}`);
   await res.arrayBuffer();
@@ -72,7 +73,10 @@ async function fetchDemTile(j: Job, signal?: AbortSignal) {
 async function fetchImageryTile(sources: ImagerySource[], j: Job, signal?: AbortSignal) {
   let lastErr: unknown;
   for (const src of sources) {
-    if (j.z > src.maxZoom) continue;
+    if (j.z > src.maxZoom || j.z < (src.minZoom ?? 0)) continue;
+    const state = await localImageryState(src.id, j.z, j.x, j.y);
+    if (state === 'have') return;
+    if (state === 'miss' || !src.url) continue;
     try {
       const res = await fetch(src.url(j.z, j.x, j.y), { signal });
       if (!res.ok) throw new Error(`${src.id} ${res.status}`);

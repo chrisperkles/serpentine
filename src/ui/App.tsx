@@ -6,6 +6,7 @@ import { Engine, type LoadProgress } from '../engine/Engine.ts';
 import type { CameraMode } from '../engine/CameraRig.ts';
 import { RideAudio } from '../audio/RideAudio.ts';
 import { sourcesFor } from '../geo/imagery.ts';
+import { OFFLINE_ONLY } from '../geo/offline.ts';
 import { prefetchRoute } from '../geo/prefetch.ts';
 import { withLeadIn } from '../geo/leadIn.ts';
 import { buildRoute, findHairpins, type RouteData } from '../geo/route.ts';
@@ -427,7 +428,7 @@ export function App() {
       prefetchAbort.current?.abort();
       prefetchAbort.current = new AbortController();
       const p0 = route;
-      void prefetchRoute(p0, { sources: sourcesFor(p0.lon[0], p0.lat[0]), signal: prefetchAbort.current.signal, concurrency: 4 }).catch(() => undefined);
+      if (!OFFLINE_ONLY) void prefetchRoute(p0, { sources: sourcesFor(p0.lon[0], p0.lat[0]), signal: prefetchAbort.current.signal, concurrency: 4 }).catch(() => undefined);
       const session = new RideSession(
         {
           route,
