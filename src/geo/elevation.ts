@@ -11,6 +11,7 @@ export interface Dem {
   x: number;
   y: number;
   data: Float32Array; // DEM_SIZE², row-major, north row first
+  used?: number; // when it was last asked for or read, in loads; the cache drops the stalest
 }
 
 const demUrl = (z: number, x: number, y: number) =>
@@ -51,6 +52,42 @@ export async function loadDemChain(z: number, x: number, y: number): Promise<Dem
   return loadDem(z, x, y);
 }
 
+/**
+ * Load every tile a mesh for quadtree node (nz, nx, ny) samples at zoom dz: its own chain, and the chains of the
+ * neighbours whose edge it touches. The smooth sampler reads two pixels past a tile's edge; with the neighbour not
+ * loaded it fell back zoom by zoom to the 10 m global DEM along that whole edge, a strip metres off the lidar beside it
+ * whose skirts stood up as walls of stretched ground beside the road.
+ */
+export async function loadDemForNode(dz: number, nz: number, nx: number, ny: number): Promise<void> {
+  const s = nz - dz;
+  const tx = nx >> s;
+  const ty = ny >> s;
+  const own = loadDemChain(dz, tx, ty);
+  // the global tiles fall back to their own coarser zooms, which meet closely enough; only lidar stands off them
+  if (dz <= DEM_MAX_Z) {
+    await own;
+    return;
+  }
+  const last = (1 << s) - 1;
+  const fx = nx - (tx << s);
+  const fy = ny - (ty << s);
+  const idx = await localIndex();
+  const jobs: Promise<unknown>[] = [own];
+  for (let dy = fy === 0 ? -1 : 0; dy <= (fy === last ? 1 : 0); dy++) {
+    for (let dx = fx === 0 ? -1 : 0; dx <= (fx === last ? 1 : 0); dx++) {
+      if (!dx && !dy) continue;
+      // only tiles that exist: offline, a missing one would be its parent enlarged and answer where it should not
+      for (let zz = Math.min(dz, DEM_MAX_Z); zz <= dz; zz++) {
+        const k = dz - zz;
+        const x = (tx + dx) >> k;
+        const y = (ty + dy) >> k;
+        if (zz <= DEM_MAX_Z || idx.has(`${zz}/${x}/${y}`)) jobs.push(loadDem(zz, x, y).catch(() => undefined));
+      }
+    }
+  }
+  await Promise.all(jobs);
+}
+
 /** Highest zoom of the loaded tiles (DEM_MAX_Z unless the route has finer local tiles). */
 export const demTopZoom = () => topZ;
 
@@ -67,6 +104,7 @@ export function hasDetailAt(mx: number, my: number): boolean {
 const pending = new Map<number, Promise<Dem>>();
 const loaded = new Map<number, Dem>();
 const MAX_CACHED = 800;
+let clock = 0;
 
 const key = (z: number, x: number, y: number) => (z * 1048576 + x) * 1048576 + y;
 
@@ -191,15 +229,15 @@ function sanitize(data: Float32Array, z: number, y: number) {
 export function loadDem(z: number, x: number, y: number): Promise<Dem> {
   const k = key(z, x, y);
   let p = pending.get(k);
+  clock++;
+  const hit = loaded.get(k);
+  if (hit) hit.used = clock;
   if (!p) {
     p = fetchDem(z, x, y).then(
       (dem) => {
+        dem.used = clock;
         loaded.set(k, dem);
-        if (loaded.size > MAX_CACHED) {
-          const oldest = loaded.keys().next().value!;
-          loaded.delete(oldest);
-          pending.delete(oldest);
-        }
+        if (loaded.size > MAX_CACHED) evict();
         return dem;
       },
       (err) => {
@@ -210,6 +248,20 @@ export function loadDem(z: number, x: number, y: number): Promise<Dem> {
     pending.set(k, p);
   }
   return p;
+}
+
+/**
+ * Drop the tile nothing has asked for or read the longest. Height lookups count, not only loads: a ride needs more
+ * than the cache holds, and dropping by load order took the ground from under tiles still on screen (walkers in Banff
+ * hung in the sky, groundHeight answered NaN beneath the rider).
+ */
+function evict() {
+  let stale: number | undefined, min = Infinity;
+  for (const [k, dem] of loaded) {
+    if (dem.used! < min) { min = dem.used!; stale = k; }
+  }
+  loaded.delete(stale!);
+  pending.delete(stale!);
 }
 
 export function peekDem(z: number, x: number, y: number): Dem | undefined {
@@ -228,6 +280,7 @@ export function demPixel(z: number, gx: number, gy: number): number {
     if (!dem) return NaN;
     lastDem = dem;
   }
+  dem.used = clock;
   return dem.data[(gy - ty * DEM_SIZE) * DEM_SIZE + (gx - tx * DEM_SIZE)];
 }
 
