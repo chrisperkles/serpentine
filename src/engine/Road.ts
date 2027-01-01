@@ -130,6 +130,22 @@ float rh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.7); }
 float rn(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(rh(i), rh(i + vec2(1, 0)), f.x), mix(rh(i + vec2(0, 1)), rh(i + vec2(1, 1)), f.x), f.y);
+}
+// Markings and noise are shaded, not geometry, so MSAA never smooths them: a hard step() on a 12 cm line
+// flips pixels on and off as the camera creeps forward. These average each pattern over the pixel's footprint
+// w (metres, from fwidth); a line much thinner than a pixel settles to its mean coverage instead of breaking up.
+float band(float d, float hw, float w) {
+  return clamp((min(d + 0.5 * w, hw) - max(d - 0.5 * w, -hw)) / w, 0.0, 1.0);
+}
+// integral of a pulse train with on-fraction duty (x in periods)
+float pulseInt(float x, float duty) { return floor(x) * duty + min(fract(x), duty); }
+float pulses(float x, float duty, float w) {
+  return clamp((pulseInt(x + 0.5 * w, duty) - pulseInt(x - 0.5 * w, duty)) / w, 0.0, 1.0);
+}
+// value noise at frequency f (cycles per metre) faded to its mean once a cycle is under ~2 pixels
+float rnAA(vec2 p, vec2 f, vec2 w) {
+  float k = smoothstep(0.25, 0.6, max(w.x * f.x, w.y * f.y));
+  return mix(rn(p * f), 0.5, k);
 }`,
       )
       .replace(
@@ -139,6 +155,7 @@ float rn(vec2 p) {
   float along = vRoad.y;  // metres along route
   float a = abs(across);
   vec2 p = vec2(across, along);
+  vec2 fw = max(fwidth(p), vec2(1e-4));
   vec3 scan = texture2D(uAsphalt, p / ${TILE.toFixed(2)}).rgb;
   vec3 scan2 = texture2D(uAsphalt, p.yx / 7.3 + 0.37).rgb;
   // Ma-2210: resurfaced, lighter grey, few visible cracks (blurred scan = cracks fade out)
@@ -161,15 +178,15 @@ float rn(vec2 p) {
   float track = exp(-tk * tk);
   asphalt *= 1.0 - 0.12 * track;
   vec3 paint = vec3(0.86, 0.86, 0.82);
-  float wear = 0.75 + 0.25 * rn(p * vec2(4.0, 0.6));
-  float edge = step(abs(a - (uHalf - mix(0.28, 1.1, uYellow))), 0.07) * (1.0 - uMed) * (1.0 - uStreet);
+  float wear = 0.75 + 0.25 * rnAA(p, vec2(4.0, 0.6), fw);
+  float edge = band(a - (uHalf - mix(0.28, 1.1, uYellow)), 0.07, fw.x) * (1.0 - uMed) * (1.0 - uStreet);
   // centre dashes: Austria 6 m / 12 m, Spain (M-1.3) 3.5 m / 9 m
-  float dash = step(fract(along / uDash.y), uDash.x / uDash.y);
-  float centre = step(a, 0.06) * dash * step(2.6, uHalf) * step(0.01, uDash.x);
+  float dash = pulses(along / uDash.y, uDash.x / uDash.y, fw.y / uDash.y);
+  float centre = band(across, 0.06, fw.x) * dash * step(2.6, uHalf) * step(0.01, uDash.x);
   // yellow: a dashed line on straights, two solid lines on bends
-  float dbl = step(abs(a - 0.11), 0.045);
+  float dbl = band(a - 0.11, 0.045, fw.x);
   centre = mix(centre, mix(centre, dbl, step(0.5, vNoPass)), uYellow);
-  float lane = step(abs(across + uLane), 0.06) * step(0.01, uLane);
+  float lane = band(across + uLane, 0.06, fw.x) * step(0.01, uLane);
   // where another leg of the route lies over this one (a tight hook) neither carries its lines across the other
   float clear = 1.0 - step(0.001, vOver.x);
   // kerb and pavement of this side lie across another pass: plain asphalt there
@@ -183,11 +200,11 @@ float rn(vec2 p) {
   col = mix(col, vec3(0.78, 0.6, 0.06) * wear, yl);
   gPaint = max(gPaint, yl * wear);
   // gravel shoulder
-  float sh = smoothstep(uHalf - 0.02, uHalf + 0.06, a);
+  float sh = smoothstep(uHalf - 0.02 - fw.x, uHalf + 0.06 + fw.x, a);
   // a thin dark seam of grit and soil where the asphalt meets the verge
-  vec3 gravel = mix(vec3(0.15, 0.14, 0.11), vec3(0.22, 0.2, 0.16), rn(p * 6.0));
+  vec3 gravel = mix(vec3(0.15, 0.14, 0.11), vec3(0.22, 0.2, 0.16), rnAA(p, vec2(6.0), fw));
   // Mallorca: the asphalt crumbles into the red-brown dusty verge
-  gravel = mix(gravel, vec3(0.42, 0.33, 0.25) * (0.8 + 0.3 * rn(p * 9.0)), uMed);
+  gravel = mix(gravel, vec3(0.42, 0.33, 0.25) * (0.8 + 0.3 * rnAA(p, vec2(9.0), fw)), uMed);
   col = mix(col, gravel, sh);
   float aw = fwidth(along);
   vec2 kp = vec2(a - uHalf, along);
@@ -238,7 +255,7 @@ float rn(vec2 p) {
   } else {
   diffuseColor.rgb = col;
   // a narrow strip of gravel then the verge (wide soft fades read as a grey smear)
-  diffuseColor.a = 1.0 - smoothstep(uHalf + 0.04, uHalf + 0.22, a);
+  diffuseColor.a = 1.0 - smoothstep(uHalf + 0.04 - fw.x, uHalf + 0.22 + fw.x, a);
   }
   ${autumn ? `
   // Leaf drift only at an edge with a corresponding deciduous crown above it.
