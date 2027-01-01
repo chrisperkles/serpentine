@@ -417,7 +417,7 @@ export function App() {
         if (r.routeId !== route.id) continue;
         for (const e of r.segments ?? []) segmentBests[e.id] = Math.min(segmentBests[e.id] ?? Infinity, e.time);
       }
-      const segments = [...findSegments(route), ...(await stravaSegs)].sort((a, b) => a.start - b.start);
+      const segments = [...findSegments(route), ...findSegments(route, -1), ...(await stravaSegs)].sort((a, b) => a.start - b.start);
       const stravaOnly = segments.filter((g) => g.strava);
       const pacerSeg =
         (cfg.stravaKom || cfg.stravaPr) && stravaOnly.length

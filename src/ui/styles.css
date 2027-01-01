@@ -4430,6 +4430,62 @@ a.btn {
   color: var(--g2);
 }
 
+/* before the start: where the road goes, in the clear space between the power panel and the map */
+.ride-intro {
+  position: absolute;
+  top: calc(18 * var(--u));
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(calc(380 * var(--u)), calc(100vw - 1180 * var(--u)), calc(940 * var(--u)));
+  padding: calc(16 * var(--u)) calc(22 * var(--u)) calc(18 * var(--u));
+  border-radius: calc(14 * var(--u));
+  background: rgba(13, 27, 36, 0.62);
+  backdrop-filter: blur(6px);
+  text-align: left;
+}
+
+/* tablets, phones and small windows: the card would cover the route's name */
+@media (max-width: 1439px), (max-height: 799px) {
+  .ride-intro {
+    display: none;
+  }
+}
+
+.ri-where {
+  font-family: var(--cond);
+  font-weight: 600;
+  font-size: calc(28 * var(--u));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.ri-blurb {
+  margin: calc(6 * var(--u)) 0 calc(14 * var(--u));
+  font-size: calc(30 * var(--u));
+  line-height: 1.25;
+}
+
+.ri-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(10 * var(--u)) calc(34 * var(--u));
+  margin: 0;
+}
+
+.ri-facts dt {
+  font-size: calc(20 * var(--u));
+  color: var(--label);
+}
+
+.ri-facts dd {
+  margin: 0;
+  font-family: var(--cond);
+  font-weight: 700;
+  font-size: calc(36 * var(--u));
+  line-height: 1.1;
+}
+
 /* ---------- account ---------- */
 
 .account-card .row,

@@ -725,15 +725,15 @@ export class RideSession {
 
   private updateSegments(prevS: number, power: number) {
     const st = this.st;
-    if (st.dir !== 1) {
-      this.segRuns = [];
-      st.segment = null;
-      return;
-    }
+    const dir = st.dir;
+    // turning round drops the runs of the other way: the ride back has its own hills (segments.ts findBack)
+    this.segRuns = this.segRuns.filter((r) => (r.seg.dir ?? 1) === dir);
     // runs can overlap (a Strava segment inside the full climb)
     for (const seg of this.segments) {
+      if ((seg.dir ?? 1) !== dir) continue;
       // <= : a segment from the route's start (s = 0, the full climb without the lead-in) starts on the first metre
-      if (prevS <= seg.start && st.s > seg.start && !this.segRuns.some((r) => r.seg.id === seg.id)) {
+      const crossed = dir === 1 ? prevS <= seg.start && st.s > seg.start : prevS >= seg.end && st.s < seg.end;
+      if (crossed && !this.segRuns.some((r) => r.seg.id === seg.id)) {
         this.segRuns.push({ seg, t0: st.elapsed, power: 0, n: 0 });
         const sub = `${((seg.end - seg.start) / 1000).toFixed(1)} km at ${seg.avgGrade.toFixed(1)} %`;
         this.banner(seg.name, seg.strava ? `${sub}, from Strava` : sub, 3);
@@ -745,7 +745,7 @@ export class RideSession {
       r.power += power;
       r.n++;
       const t = st.elapsed - r.t0;
-      if (!(st.s >= r.seg.end || (this.route.loop && st.s < prevS))) continue;
+      if (!(dir === 1 ? st.s >= r.seg.end || (this.route.loop && st.s < prevS) : st.s <= r.seg.start)) continue;
       const pr = this.prTime(r.seg);
       const kom = r.seg.strava?.kom ?? null;
       const effort = { id: r.seg.id, name: r.seg.name, time: t, power: r.power / Math.max(r.n, 1) };
@@ -774,12 +774,13 @@ export class RideSession {
     const t = st.elapsed - r.t0;
     const pr = this.prTime(r.seg);
     const kom = r.seg.strava?.kom ?? null;
-    const frac = Math.min(1, Math.max(0, (st.s - r.seg.start) / (r.seg.end - r.seg.start)));
+    const into = dir === 1 ? st.s - r.seg.start : r.seg.end - st.s;
+    const frac = Math.min(1, Math.max(0, into / (r.seg.end - r.seg.start)));
     st.segment = {
       id: r.seg.id,
       name: r.seg.name,
       elapsed: t,
-      remaining: Math.max(0, r.seg.end - st.s),
+      remaining: Math.max(0, dir === 1 ? r.seg.end - st.s : st.s - r.seg.start),
       pr,
       delta: pr !== null && frac > 0.05 ? t - pr * frac : null,
       kom,
