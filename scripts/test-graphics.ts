@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { Texture, TextureLoader } from 'three';
+import { treeAtlas, treeAtlasReady } from '../src/engine/treeModels.ts';
 import { benchmark, presets } from '../src/engine/graphicsTest.ts';
 
 const frames = (fps: number) => Array<number>(100).fill(1000 / fps);
@@ -34,3 +36,27 @@ const slow = await benchmark(async p => frames(p.fastFxaa ? 24 : 20));
 assert.equal(slow.best.steady, false);
 assert.equal(slow.best.fastFxaa, true);
 assert.equal(slow.best.frameRate, 30);
+
+// Ground cover requests the texture synchronously. The benchmark must wait for the
+// same download and be able to retry it without reloading the app.
+const original = TextureLoader.prototype.load;
+try {
+  const atlas = '/test-foliage.png';
+  let attempts = 0;
+  TextureLoader.prototype.load = (_url, onLoad, _progress, onError) => {
+    const texture = new Texture<HTMLImageElement>();
+    const attempt = ++attempts;
+    queueMicrotask(() => attempt === 1 ? onError?.(new Error('Unavailable')) : onLoad?.(texture));
+    return texture;
+  };
+  const first = treeAtlas(atlas);
+  const pending = treeAtlasReady(atlas);
+  assert.equal(treeAtlas(atlas), first);
+  await assert.rejects(pending, /Unavailable/);
+  const retry = treeAtlas(atlas);
+  assert.notEqual(retry, first);
+  assert.equal(await treeAtlasReady(atlas), retry);
+  assert.equal(attempts, 2);
+} finally {
+  TextureLoader.prototype.load = original;
+}

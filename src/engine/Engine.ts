@@ -31,6 +31,7 @@ import { Terrain } from './Terrain.ts';
 import { TerrainShadow } from './TerrainShadow.ts';
 import { buildHoodoos, HOODOO_IN } from './banffRock.ts';
 import { clearWaterMask, setSurfaceMask, setTerrainBiome, setWaterMask, terrainUniforms } from './terrainMaterial.ts';
+import { treeAtlasReady } from './treeModels.ts';
 import { Vegetation } from './Vegetation.ts';
 import { LakeShore } from './lakeShore.ts';
 import { Square } from './wolfgangSquare.ts';
@@ -503,11 +504,15 @@ export class Engine {
     this.world = world;
     this.settled = Infinity;
     if (this.pendingFog) this.setTime(this.timeId);
-    shadow.build(frame, route.bounds).catch((e) => console.warn('terrain shadows unavailable', e));
     this.rig.snap();
 
     // forests + villages load in the background; the ride can start without them
     let sceneryFailed = false;
+    const failed = (message: string) => (e: unknown) => {
+      sceneryFailed = true;
+      console.warn(message, e);
+    };
+    const shadows = shadow.build(frame, route.bounds).catch(failed('terrain shadows unavailable'));
     let decorStage = 'Loading forests and villages';
     const decor = (async () => {
       const chunk = Math.round(1500 / route.step);
@@ -534,6 +539,8 @@ export class Engine {
         loadBakedTrees(route.id, frame),
         loadFields(route.id),
         Promise.all(jobs),
+        // Ground cover and trees must share a successfully loaded atlas in the test.
+        signal && treeAtlasReady(biome.atlas),
       ]);
       if (this.world !== world) return;
       if (signal && !baked) throw new Error('London trees unavailable');
@@ -584,13 +591,14 @@ export class Engine {
       this.addCover(world, osm, fields);
       decorStage = 'Growing forests';
       await new Promise((r) => setTimeout(r, 0));
+      if (this.world !== world) return;
       const leafEdges = !biome.evergreen && !biome.carFree && dayOfYear() >= 270 ? new Float32Array(route.n * 2) : undefined;
       const trees = new Vegetation(route, index, osm, {
         leafEdges, day: biome.day,
         corridor: baked ? 550 : CORRIDOR, spacing: 6.5, roadHalfWidth: halfWidth, heightAt, baked, renderer: this.renderer, biome,
         rawHeightAt: (x, z) => terrain.heightAt(x, z),
       });
-      if (this.world !== world) return;
+      const foliage = trees.ready.catch(failed('distant trees unavailable'));
       if (leafEdges) road.setLeafEdges(leafEdges);
       world.trees = trees;
       this.scene.add(trees);
@@ -605,16 +613,10 @@ export class Engine {
           ((sceneDef?.placements ?? []) as Placement[]).map((p) => lonLatToWorld(frame, p.lon, p.lat)),
           (x, z) => this.coverAt(x, z),
         )
-        .catch((e) => {
-          sceneryFailed = true;
-          console.warn('props failed', e);
-        });
+        .catch(failed('props failed'));
       const life = world.life
         .build(route, index, osm, (x, z) => terrain.groundHeight(x, z), (x, z) => this.coverAt(x, z), biome, halfWidth)
-        .catch((e) => {
-          sceneryFailed = true;
-          console.warn('life failed', e);
-        });
+        .catch(failed('life failed'));
       decorStage = 'Building villages';
       await new Promise((r) => setTimeout(r, 0));
       // a landmark structure brings its own walls: OSM buildings inside its clear circles are left out
@@ -626,15 +628,15 @@ export class Engine {
       world.buildings = buildings;
       this.scene.add(buildings);
       if (signal) {
-        decorStage = 'Loading street life';
-        await Promise.all([props, life]);
+        decorStage = 'Loading scenery';
+        await Promise.all([props, life, foliage, shadows]);
       }
       decorStage = 'done';
     })().catch((e) => {
       decorStage = 'done';
       sceneryFailed = true;
-      console.warn('OSM unavailable, riding without trees/buildings', e);
-      if (this.world === world && !world.cover) this.addCover(world, null);
+      console.warn(signal ? 'Benchmark scenery unavailable' : 'OSM unavailable, riding without trees/buildings', e);
+      if (!signal && this.world === world && !world.cover) this.addCover(world, null);
     });
 
     // stream terrain around the start before handing over

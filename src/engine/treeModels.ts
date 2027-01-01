@@ -39,9 +39,12 @@ const atlases = new Map<string, { tex: THREE.Texture; ready: Promise<THREE.Textu
 export function treeAtlas(url = '/textures/foliage.png'): THREE.Texture {
   let a = atlases.get(url);
   if (!a) {
-    let done!: (t: THREE.Texture) => void;
-    const ready = new Promise<THREE.Texture>((r) => (done = r));
-    const tex = new THREE.TextureLoader().load(url, (t) => done(t));
+    let tex!: THREE.Texture;
+    const ready = new Promise<THREE.Texture>((resolve, reject) => {
+      tex = new THREE.TextureLoader().load(url, resolve, undefined, reject);
+    });
+    // A later ride or benchmark can retry a failed image request.
+    void ready.catch(() => atlases.delete(url));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     tex.generateMipmaps = true;

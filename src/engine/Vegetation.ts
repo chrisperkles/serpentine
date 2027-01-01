@@ -227,6 +227,8 @@ const parkModels = (full: boolean): Record<Kind, THREE.BufferGeometry> => ({
 export class Vegetation extends WorldGroup {
   private buckets: Bucket[] = [];
   private tiles: Tile[] = [];
+  /** Distant trees stay transparent until their texture has been rendered. */
+  readonly ready: Promise<void> = Promise.resolve();
   private nearDistance = NEAR;
   private drifting: number[] = [];
   private hero: HeroTrees | null = null;
@@ -439,7 +441,7 @@ export class Vegetation extends WorldGroup {
       const far6 = [near.spruceF, near.spruceO, near.beechF, near.beechO, near.extraA, near.extraB];
       // impostors are drawn from the full trees, in KINDS order
       if (full) heroKinds.forEach((k, i) => (far6[KINDS.indexOf(k)] = full[i][0]));
-      void treeAtlasReady(biome.atlas).then((tex) => {
+      this.ready = treeAtlasReady(biome.atlas).then((tex) => {
         if (this.disposed) return;
         farMat.map = renderImpostorAtlas(renderer, far6.slice(0, full && !pines && !syd ? full.length : six ? 6 : 4), tex);
         farMat.needsUpdate = true;
