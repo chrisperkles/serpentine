@@ -2,7 +2,7 @@
 //   PORT=5299 node scripts/probe-memory.mjs [gaisberg formentor gaisberg …] [--settle=25000]
 // Loads each world straight through the engine (no ride, no trainer), lets forests, villages and terrain
 // stream in, then unloads it and prints renderer.info.memory and the draw-call count.
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const args = process.argv.slice(2);
 const settle = Number(args.find((a) => a.startsWith('--settle='))?.slice(9) ?? 25000);

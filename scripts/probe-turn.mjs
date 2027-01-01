@@ -1,7 +1,7 @@
 // Ride through a route's end turnaround and log position: node scripts/probe-turn.mjs <route> <atFromEnd> <seconds> [cam]
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 const [route = 'gaisberg', back = '60', secs = '40', cam = 'chase'] = process.argv.slice(2);
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`http://localhost:5199/?ride=${route}&sim=1&watts=320&at=0&cam=${cam}&time=noon&go=0`);

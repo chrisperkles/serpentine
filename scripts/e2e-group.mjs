@@ -1,7 +1,7 @@
 // Group ride end to end: a host opens a room on Gaisberg, a guest joins with the code, the host starts it, both
 // ride on the keyboard simulator, then a third rider joins late and starts next to the group.
 // PORT=5299 node scripts/e2e-group.mjs [ws://127.0.0.1:8787 for a local relay]
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const port = process.env.PORT ?? 5199;
 const relay = process.argv[2] ? `&relay=${encodeURIComponent(process.argv[2])}` : '';

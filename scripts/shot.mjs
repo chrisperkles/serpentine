@@ -1,10 +1,10 @@
 // Screenshot helper: node scripts/shot.mjs "<query>" out.png [extraWaitMs]
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 const [query = '', out = 'shots/shot.png', extra = '4000'] = process.argv.slice(2);
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
-  args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'],
+  args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'],
 });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
 const logs = [];

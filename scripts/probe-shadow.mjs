@@ -1,8 +1,8 @@
 // Dump the terrain shadow texture + route overlay: node scripts/probe-shadow.mjs [time]
 import { writeFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 const time = process.argv[2] ?? 'golden';
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 await page.goto(`http://localhost:5199/?ride=gaisberg&sim=1&at=100&cam=chase&time=${time}`);
 await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 150000, polling: 500 });

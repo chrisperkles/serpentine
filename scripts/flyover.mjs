@@ -3,7 +3,7 @@
 // The engine is paused and stepped with engine.frame(1/30); the camera follows a shot list.
 import { mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const [time = 'inversion', seconds = '48', out = 'shots/gaisberg/flyover.mp4'] = args;
@@ -22,12 +22,12 @@ const dir = `shots/${route}/frames-${time}`;
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 // captures render the same on battery: the app's battery saver would drop to 30 fps and Balanced
 await page.addInitScript(() => { navigator.getBattery = () => Promise.resolve({ charging: true, level: 1, addEventListener() {}, removeEventListener() {} }); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`http://localhost:5199/?ride=${route}&sim=1&watts=270&at=${plan.at}&cam=chase&time=${time}`);
+await page.goto(`http://localhost:${process.env.PORT ?? 5199}/?ride=${route}&sim=1&watts=270&at=${plan.at}&cam=chase&time=${time}`);
 await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 150000, polling: 500 });
 await page.keyboard.press('h');
 // nothing but the 3D view in the film

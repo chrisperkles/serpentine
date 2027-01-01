@@ -1,10 +1,10 @@
 // End-to-end: home → simulator → pick climb + workout → ride → end → summary → .fit → history
 // npm run e2e -- --fxaa runs the ride on Fast with FXAA instead of Beautiful.
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 import { BlendFunction } from 'postprocessing';
 import pkg from '../package.json' with { type: 'json' };
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, acceptDownloads: true });
 // A fresh profile would open the welcome or the release notes over Settings.
 await ctx.addInitScript((version) => {

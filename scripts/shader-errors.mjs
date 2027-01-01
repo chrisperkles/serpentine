@@ -1,6 +1,6 @@
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 const [query] = process.argv.slice(2);
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
 page.on('console', async (m) => {
   if (m.type() !== 'error' && m.type() !== 'warning') return;
