@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { hub } from '../devices/index.ts';
+import { setRecording, takeTrace } from '../devices/btrace.ts';
 import { host } from '../native/host.ts';
 import { Engine, type LoadProgress } from '../engine/Engine.ts';
 import type { CameraMode } from '../engine/CameraRig.ts';
 import { RideAudio } from '../audio/RideAudio.ts';
 import { sourcesFor } from '../geo/imagery.ts';
+import { OFFLINE_ONLY } from '../geo/offline.ts';
 import { prefetchRoute } from '../geo/prefetch.ts';
 import { withLeadIn } from '../geo/leadIn.ts';
 import { buildRoute, findHairpins, type RouteData } from '../geo/route.ts';
@@ -26,6 +28,7 @@ import { LIBRARY } from '../workouts/index.ts';
 import { GroupError, GroupRide, newRiderId } from '../net/group.ts';
 import type { MemberInfo, Result } from '../net/protocol.ts';
 import { fmtTime } from './format.ts';
+import { download } from './download.ts';
 import { Home, type GroupRequest, type HomeTab, type StartRequest } from './Home.tsx';
 import { needsPick, takeOpenSettings } from '../sim/profiles.ts';
 import { Hud } from './Hud.tsx';
@@ -191,6 +194,8 @@ export function App() {
     engine?.setBatterySaver(settings.batterySaver && onBattery);
   }, [engine, settings.frameRate, settings.batterySaver, onBattery]);
 
+  useEffect(() => setRecording(settings.recordBluetooth), [settings.recordBluetooth]);
+
   // a ride that never reached "End ride" (battery, crash, reload): Home offers to carry on, save or discard it
   useEffect(() => {
     if (screen !== 'home' || TEST_START) return;
@@ -338,6 +343,9 @@ export function App() {
     }
     await clearUnfinished();
     setUnfinished(null);
+    // short rides too: pairing and dropouts are what the trace is for
+    const trace = takeTrace();
+    if (trace) download(JSON.stringify(trace), `bluetooth-${rec.id}.json`, 'application/json');
     return { record: rec, stats, summitTime, previousBest: prev?.summary.summitTime ?? null, feedback: await feedbackFor(rec) };
   };
 
@@ -410,7 +418,7 @@ export function App() {
         if (r.routeId !== route.id) continue;
         for (const e of r.segments ?? []) segmentBests[e.id] = Math.min(segmentBests[e.id] ?? Infinity, e.time);
       }
-      const segments = [...findSegments(route), ...(await stravaSegs)].sort((a, b) => a.start - b.start);
+      const segments = [...findSegments(route), ...findSegments(route, -1), ...(await stravaSegs)].sort((a, b) => a.start - b.start);
       const stravaOnly = segments.filter((g) => g.strava);
       const pacerSeg =
         (cfg.stravaKom || cfg.stravaPr) && stravaOnly.length
@@ -420,7 +428,7 @@ export function App() {
       prefetchAbort.current?.abort();
       prefetchAbort.current = new AbortController();
       const p0 = route;
-      void prefetchRoute(p0, { sources: sourcesFor(p0.lon[0], p0.lat[0]), signal: prefetchAbort.current.signal, concurrency: 4 }).catch(() => undefined);
+      if (!OFFLINE_ONLY) void prefetchRoute(p0, { sources: sourcesFor(p0.lon[0], p0.lat[0]), signal: prefetchAbort.current.signal, concurrency: 4 }).catch(() => undefined);
       const session = new RideSession(
         {
           route,

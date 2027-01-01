@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const args = process.argv.slice(2);
 // values may contain '=' themselves
@@ -22,14 +22,14 @@ const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')).filter(
 const outDir = `shots/${route}/match`;
 mkdirSync(outDir, { recursive: true });
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 // captures render the same on battery: the app's battery saver would drop to 30 fps and Balanced
 await page.addInitScript(() => { navigator.getBattery = () => Promise.resolve({ charging: true, level: 1, addEventListener() {}, removeEventListener() {} }); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 for (const e of manifest) {
   const at = Math.max(0, Math.round(e.routeKm * 1000) - 30);
-  await page.goto(`http://localhost:5199/?ride=${route}&sim=1&watts=0&at=${at}&cam=chase&time=${time}`);
+  await page.goto(`http://localhost:${process.env.PORT ?? 5199}/?ride=${route}&sim=1&watts=0&at=${at}&cam=chase&time=${time}`);
   await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 150000, polling: 500 });
   await page.keyboard.press('h');
   await page.addStyleTag({ content: '.app > :not(canvas) { visibility: hidden !important; }' });

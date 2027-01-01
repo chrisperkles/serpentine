@@ -15,10 +15,10 @@ import { lite, NearOnly, splitWide } from './lite.ts';
 import { N8AOPostPass } from 'n8ao';
 import { preloadDemBest } from '../geo/elevation.ts';
 import { lonLatToWorld } from '../geo/mercator.ts';
-import { ESRI, sourcesFor } from '../geo/imagery.ts';
+import { sourcesFor } from '../geo/imagery.ts';
 import { loadOsmElements, parseOsm, type OsmWorld, type Polygon } from '../geo/osm.ts';
 import { lanePoint } from '../geo/lane.ts';
-import { pointAt, RouteIndex, type Route, type RoutePoint } from '../geo/route.ts';
+import { pointAt, reverseRoute, RouteIndex, type Route, type RoutePoint } from '../geo/route.ts';
 import { rideLight, applyTime, atmo, clearTunnels, TIMES } from './atmosphere.ts';
 import { Buildings } from './Buildings.ts';
 import { CameraRig, type CameraMode } from './CameraRig.ts';
@@ -99,6 +99,8 @@ interface World {
   ocean: Ocean | null;
   signs: Signs | null;
   marks: SegmentMarks | null;
+  /** The hills of the ride back, drawn on the road as seen from the other direction; only shown on the way back. */
+  marksBack: SegmentMarks | null;
 }
 
 /**
@@ -176,6 +178,8 @@ export class Engine {
   riderEffort = 0.5;
   ghostS: number | null = null;
   ghostDir: 1 | -1 = 1;
+  /** The ghost's lane: the rider's, or beside it while they are together. */
+  private ghostLateral = 1.7;
   bots: { s: number; dir: 1 | -1; speed: number }[] = [];
   private botRiders: Rider[] = [];
   /** The others in a group ride, from the session each frame. */
@@ -459,7 +463,7 @@ export class Engine {
       routeIndex: index,
       roadHalfWidth: halfWidth,
       // scenes/<id>.json "imagery": "esri" picks Esri where the national photo is the wrong season or cast
-      sources: sceneDef?.imagery === 'esri' ? [ESRI] : sourcesFor(p0.lon, p0.lat),
+      sources: sourcesFor(p0.lon, p0.lat, sceneDef?.imagery as string | undefined),
       anisotropy: this.renderer.capabilities.getMaxAnisotropy(),
       detail: this.preset.detail,
       cutWidth: biome.id === 'mediterranean' ? 3.2 : 14,
@@ -481,6 +485,7 @@ export class Engine {
       ocean: route.minEle < 40 && !biome.noSea ? new Ocean() : null,
       signs: null,
       marks: null,
+      marksBack: null,
     };
     this.scene.add(world.tunnels);
     if (world.ocean) this.scene.add(world.ocean);
@@ -969,14 +974,24 @@ export class Engine {
       this.scene.remove(w.square);
       w.square.dispose();
     }
-    if (w.marks) {
-      this.scene.remove(w.marks);
-      w.marks.dispose();
+    for (const m of [w.marks, w.marksBack]) {
+      if (!m) continue;
+      this.scene.remove(m);
+      m.dispose();
     }
     for (const r of [w.rider, w.ghost]) {
       this.scene.remove(r);
       disposeObject(r);
     }
+  }
+
+  /** The way out's arches and paint, or the way back's, by the direction the rider is going. */
+  private showMarks() {
+    const w = this.world;
+    if (!w) return;
+    const back = this.riderDir === -1;
+    if (w.marks) w.marks.visible = !back || !w.marksBack;
+    if (w.marksBack) w.marksBack.visible = back;
   }
 
   /** Arches, road paint and countdown boards for the ride's segments; `featured` is the Strava segment the pacers race. */
@@ -985,12 +1000,25 @@ export class Engine {
     if (!w) return;
     await loadMarkFonts();
     if (this.world !== w) return;
-    if (w.marks) {
-      this.scene.remove(w.marks);
-      w.marks.dispose();
+    for (const m of [w.marks, w.marksBack]) {
+      if (!m) continue;
+      this.scene.remove(m);
+      m.dispose();
     }
-    w.marks = new SegmentMarks(w.route, segments, featured, w.halfWidth, (x, z) => w.terrain.groundHeight(x, z));
+    const ground = (x: number, z: number) => w.terrain.groundHeight(x, z);
+    const out = segments.filter((g) => (g.dir ?? 1) === 1);
+    w.marks = new SegmentMarks(w.route, out, featured, w.halfWidth, ground);
     this.scene.add(w.marks);
+    // the ride back: the same code on the road read from the far end (arches face the rider coming that way)
+    const back = segments.filter((g) => g.dir === -1);
+    w.marksBack = null;
+    if (back.length) {
+      const L = w.route.length;
+      const flipped = back.map((g): Segment => ({ ...g, start: L - g.end, end: L - g.start, dir: 1 }));
+      w.marksBack = new SegmentMarks(reverseRoute(w.route), flipped, null, w.halfWidth, ground);
+      this.scene.add(w.marksBack);
+    }
+    this.showMarks();
   }
 
   /**
@@ -1242,13 +1270,19 @@ export class Engine {
     const w = this.world;
     if (w) {
       const { route } = w;
+      this.showMarks();
       this.placeRider(w.rider, this.riderS, this.riderDir, route);
       const yaw = w.rider.rotation.y;
       w.road.bikeContact.set(w.rider.position.x, w.rider.position.z, Math.sin(yaw), Math.cos(yaw));
       w.rider.update(dt, this.riderSpeed, this.riderCadence, this.riderEffort, pointAt(route, this.riderS, tmp).grade * this.riderDir);
       if (this.ghostS !== null) {
         w.ghost.visible = true;
-        this.placeRider(w.ghost, this.ghostS, this.ghostDir, route);
+        // going the same way and within a few bike lengths of the rider, it rides a lane further out, on the rider's
+        // centre-line side: through the rider it was drawn half hidden by the rider's own body
+        const near = this.ghostDir === this.riderDir && Math.abs(this.ghostS - this.riderS) < 16;
+        const out = near ? this.lateral - Math.sign(this.lateral || 1) * 1.05 : this.lateral;
+        this.ghostLateral += (out - this.ghostLateral) * (1 - Math.exp(-dt * 3));
+        this.placeRider(w.ghost, this.ghostS, this.ghostDir, route, this.ghostLateral);
         w.ghost.update(dt, this.riderSpeed, 85);
       } else w.ghost.visible = false;
       this.botRiders.forEach((rider, i) => {

@@ -5,7 +5,7 @@
 // Writes shots/hud/<prefix>-<case>.png and -2m.png. PORT defaults to 5199.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const [prefix = 'hud', only] = process.argv.slice(2);
 const CASES = {
@@ -17,7 +17,7 @@ const CASES = {
 };
 mkdirSync('shots/hud', { recursive: true });
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 for (const name of only ? only.split(',') : Object.keys(CASES)) {
   const page = await browser.newPage({ viewport: { width: 1728, height: 1117 }, deviceScaleFactor: 2 });
   await page.goto(`http://localhost:${process.env.PORT ?? 5199}/?ride=gaisberg&sim=1&nobt=1&${CASES[name]}`);

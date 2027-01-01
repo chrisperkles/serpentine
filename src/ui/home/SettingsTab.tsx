@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { clearTileCache, tileCacheStats } from '../../geo/tileCache.ts';
 import { activeProfile, MAIN, removeProfile, switchProfile } from '../../sim/profiles.ts';
 import { openRidesFolder, type AppSettings } from '../../sim/storage.ts';
+import { takeTrace } from '../../devices/btrace.ts';
+import { download } from '../download.ts';
 import { AccountCard } from './AccountCard.tsx';
 import { ReportProblem } from '../ReportProblem.tsx';
 import { DrivetrainSection } from './DrivetrainSection.tsx';
@@ -216,6 +218,29 @@ export function SettingsTab({
             What's new
           </button>
         </div>
+        <label className="toggle">
+          <input type="checkbox" checked={settings.recordBluetooth} onChange={(e) => set('recordBluetooth', e.target.checked)} />
+          <span>Record Bluetooth: every message to and from your trainer, sensors and controllers</span>
+        </label>
+        {settings.recordBluetooth && (
+          <>
+            <p className="muted small">
+              Left on, it starts with the app, so pairing is included. The log downloads as a .json file (bluetooth-…) when a
+              ride ends.
+            </p>
+            <div className="row">
+              <button
+                className="btn ghost small"
+                onClick={() => {
+                  const trace = takeTrace();
+                  if (trace) download(JSON.stringify(trace), `bluetooth-${trace.saved.replace(/[:.]/g, '-')}.json`, 'application/json');
+                }}
+              >
+                Save Bluetooth log now
+              </button>
+            </div>
+          </>
+        )}
       </section>
 
       <section>

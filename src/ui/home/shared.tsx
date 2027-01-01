@@ -282,6 +282,16 @@ export function DevicesPanel({ riding = false }: { riding?: boolean }) {
           {host.ios ? "Bluetooth isn't available. Allow it for Serpentine in Settings, then open the app again." : 'Bluetooth needs Chrome or Edge on a desktop. The keyboard simulator still works.'}
         </p>
       )}
+      {hub.supported && !hub.remembers && (
+        // Chrome only hands back devices from an earlier session behind this flag; without it every reload forgets them
+        <p className="error">
+          Chrome forgets paired devices on every restart or reload. To keep them: open{' '}
+          <code className="copy" onClick={(e) => void navigator.clipboard?.writeText(e.currentTarget.textContent ?? '')} title="Click to copy">
+            chrome://flags/#enable-web-bluetooth-new-permissions-backend
+          </code>{' '}
+          in the address bar, set it to Enabled, relaunch Chrome and connect each device once more.
+        </p>
+      )}
       <ul className="device-rows">
         {ROWS.flatMap((r) => [
           row(r.role, r.label, connections[r.role], r.pair),

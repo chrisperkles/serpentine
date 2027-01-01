@@ -20,3 +20,10 @@ research/*/board*.jpg
 __pycache__/
 dist-electron
 dist-app
+.venv/
+# offline map mirror (scripts/bake-offline.py): GBs of third-party tiles, rebuilt from the plans
+public/offline
+
+# local caches and logs
+.vite-test/
+logs_tmp/

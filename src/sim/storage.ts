@@ -45,6 +45,8 @@ export interface AppSettings extends RiderSettings {
   frameRate: 30 | 60 | 120;
   /** Unplugged: at most 30 fps, Beautiful drops to Balanced (Engine.setBatterySaver). */
   batterySaver: boolean;
+  /** Keep a trace of all Bluetooth traffic (devices/btrace.ts), saved as a file when a ride is stored. */
+  recordBluetooth: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   leadIn: true,
   frameRate: 60,
   batterySaver: true,
+  recordBluetooth: false,
 };
 
 const SETTINGS_KEY = 'serpentine.settings';

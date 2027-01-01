@@ -2,6 +2,7 @@
 // Austria is backed by the 10 m national DTM, elsewhere mostly SRTM/3DEP.
 
 import { MERC_MAX, mercToTile, tileBoundsMerc } from './mercator.ts';
+import { OFFLINE_ONLY } from './offline.ts';
 
 export const DEM_MAX_Z = 15;
 export const DEM_SIZE = 256;
@@ -11,6 +12,7 @@ export interface Dem {
   x: number;
   y: number;
   data: Float32Array; // DEM_SIZE², row-major, north row first
+  used?: number; // when it was last asked for or read, in loads; the cache drops the stalest
 }
 
 const demUrl = (z: number, x: number, y: number) =>
@@ -51,6 +53,42 @@ export async function loadDemChain(z: number, x: number, y: number): Promise<Dem
   return loadDem(z, x, y);
 }
 
+/**
+ * Load every tile a mesh for quadtree node (nz, nx, ny) samples at zoom dz: its own chain, and the chains of the
+ * neighbours whose edge it touches. The smooth sampler reads two pixels past a tile's edge; with the neighbour not
+ * loaded it fell back zoom by zoom to the 10 m global DEM along that whole edge, a strip metres off the lidar beside it
+ * whose skirts stood up as walls of stretched ground beside the road.
+ */
+export async function loadDemForNode(dz: number, nz: number, nx: number, ny: number): Promise<void> {
+  const s = nz - dz;
+  const tx = nx >> s;
+  const ty = ny >> s;
+  const own = loadDemChain(dz, tx, ty);
+  // the global tiles fall back to their own coarser zooms, which meet closely enough; only lidar stands off them
+  if (dz <= DEM_MAX_Z) {
+    await own;
+    return;
+  }
+  const last = (1 << s) - 1;
+  const fx = nx - (tx << s);
+  const fy = ny - (ty << s);
+  const idx = await localIndex();
+  const jobs: Promise<unknown>[] = [own];
+  for (let dy = fy === 0 ? -1 : 0; dy <= (fy === last ? 1 : 0); dy++) {
+    for (let dx = fx === 0 ? -1 : 0; dx <= (fx === last ? 1 : 0); dx++) {
+      if (!dx && !dy) continue;
+      // only tiles that exist: offline, a missing one would be its parent enlarged and answer where it should not
+      for (let zz = Math.min(dz, DEM_MAX_Z); zz <= dz; zz++) {
+        const k = dz - zz;
+        const x = (tx + dx) >> k;
+        const y = (ty + dy) >> k;
+        if (zz <= DEM_MAX_Z || idx.has(`${zz}/${x}/${y}`)) jobs.push(loadDem(zz, x, y).catch(() => undefined));
+      }
+    }
+  }
+  await Promise.all(jobs);
+}
+
 /** Highest zoom of the loaded tiles (DEM_MAX_Z unless the route has finer local tiles). */
 export const demTopZoom = () => topZ;
 
@@ -67,6 +105,7 @@ export function hasDetailAt(mx: number, my: number): boolean {
 const pending = new Map<number, Promise<Dem>>();
 const loaded = new Map<number, Dem>();
 const MAX_CACHED = 800;
+let clock = 0;
 
 const key = (z: number, x: number, y: number) => (z * 1048576 + x) * 1048576 + y;
 
@@ -106,9 +145,33 @@ export async function localDemCovers(points: Iterable<[number, number]>, z: numb
   return true;
 }
 
+// The offline mirror (scripts/bake-offline.py): every AWS tile the routes need, kept in public/offline/dem, which
+// git ignores. Baked tiles above win; AWS answers only for tiles in neither.
+let mirrorTiles: Promise<Set<string>> | null = null;
+function mirrorIndex(): Promise<Set<string>> {
+  mirrorTiles ??= fetch('/offline/dem/index.json')
+    .then((r) => (r.ok ? r.json() : { tiles: [] }))
+    .then((j: { tiles: string[] }) => new Set(j.tiles))
+    .catch(() => new Set<string>());
+  return mirrorTiles;
+}
+
+/** True when the tile is on disk (baked or mirrored), so nothing needs fetching from AWS. */
+export async function isLocalDem(z: number, x: number, y: number): Promise<boolean> {
+  const k = `${z}/${x}/${y}`;
+  return (await localIndex()).has(k) || (await mirrorIndex()).has(k);
+}
+
 async function fetchDem(z: number, x: number, y: number): Promise<Dem> {
   const local = (await localIndex()).has(`${z}/${x}/${y}`);
-  const res = await fetch(local ? `/dem/${z}/${x}/${y}.png` : demUrl(z, x, y));
+  const mirrored = !local && (await mirrorIndex()).has(`${z}/${x}/${y}`);
+  // Offline, a tile the mirror lacks is its parent enlarged: failing it left a hole in the terrain, and the skirts
+  // around the hole stood up as grey walls on the horizon.
+  if (OFFLINE_ONLY && !local && !mirrored) {
+    if (z <= 1) throw new Error(`DEM ${z}/${x}/${y}: not in the offline mirror`);
+    return enlarge(await loadDem(z - 1, x >> 1, y >> 1), z, x, y);
+  }
+  const res = await fetch(local ? `/dem/${z}/${x}/${y}.png` : mirrored ? `/offline/dem/${z}/${x}/${y}.png` : demUrl(z, x, y));
   if (!res.ok) throw new Error(`DEM ${z}/${x}/${y}: ${res.status}`);
   const bmp = await createImageBitmap(await res.blob(), {
     colorSpaceConversion: 'none',
@@ -126,6 +189,25 @@ async function fetchDem(z: number, x: number, y: number): Promise<Dem> {
   // a fine tile that reaches past its lidar says so with 0 0 0 (-32768 m): no data, the coarser tile answers there
   if (local && z > DEM_MAX_Z) for (let i = 0; i < data.length; i++) if (data[i] < -32767) data[i] = NaN;
   sanitize(data, z, y);
+  return { z, x, y, data };
+}
+
+/** One quarter of a parent tile, scaled up bilinearly to a full tile. */
+function enlarge(parent: Dem, z: number, x: number, y: number): Dem {
+  const half = DEM_SIZE / 2;
+  const ox = (x & 1) * half, oy = (y & 1) * half;
+  const data = new Float32Array(DEM_SIZE * DEM_SIZE);
+  for (let j = 0; j < DEM_SIZE; j++) {
+    const fy = Math.min(DEM_SIZE - 1, oy + j / 2);
+    const y0 = Math.floor(fy), y1 = Math.min(DEM_SIZE - 1, y0 + 1), ty = fy - y0;
+    for (let i = 0; i < DEM_SIZE; i++) {
+      const fx = Math.min(DEM_SIZE - 1, ox + i / 2);
+      const x0 = Math.floor(fx), x1 = Math.min(DEM_SIZE - 1, x0 + 1), tx = fx - x0;
+      const a = parent.data[y0 * DEM_SIZE + x0] * (1 - tx) + parent.data[y0 * DEM_SIZE + x1] * tx;
+      const b = parent.data[y1 * DEM_SIZE + x0] * (1 - tx) + parent.data[y1 * DEM_SIZE + x1] * tx;
+      data[j * DEM_SIZE + i] = a * (1 - ty) + b * ty;
+    }
+  }
   return { z, x, y, data };
 }
 
@@ -191,15 +273,15 @@ function sanitize(data: Float32Array, z: number, y: number) {
 export function loadDem(z: number, x: number, y: number): Promise<Dem> {
   const k = key(z, x, y);
   let p = pending.get(k);
+  clock++;
+  const hit = loaded.get(k);
+  if (hit) hit.used = clock;
   if (!p) {
     p = fetchDem(z, x, y).then(
       (dem) => {
+        dem.used = clock;
         loaded.set(k, dem);
-        if (loaded.size > MAX_CACHED) {
-          const oldest = loaded.keys().next().value!;
-          loaded.delete(oldest);
-          pending.delete(oldest);
-        }
+        if (loaded.size > MAX_CACHED) evict();
         return dem;
       },
       (err) => {
@@ -210,6 +292,20 @@ export function loadDem(z: number, x: number, y: number): Promise<Dem> {
     pending.set(k, p);
   }
   return p;
+}
+
+/**
+ * Drop the tile nothing has asked for or read the longest. Height lookups count, not only loads: a ride needs more
+ * than the cache holds, and dropping by load order took the ground from under tiles still on screen (walkers in Banff
+ * hung in the sky, groundHeight answered NaN beneath the rider).
+ */
+function evict() {
+  let stale: number | undefined, min = Infinity;
+  for (const [k, dem] of loaded) {
+    if (dem.used! < min) { min = dem.used!; stale = k; }
+  }
+  loaded.delete(stale!);
+  pending.delete(stale!);
 }
 
 export function peekDem(z: number, x: number, y: number): Dem | undefined {
@@ -228,6 +324,7 @@ export function demPixel(z: number, gx: number, gy: number): number {
     if (!dem) return NaN;
     lastDem = dem;
   }
+  dem.used = clock;
   return dem.data[(gy - ty * DEM_SIZE) * DEM_SIZE + (gx - tx * DEM_SIZE)];
 }
 

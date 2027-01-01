@@ -1,3 +1,4 @@
+import { OFFLINE_ONLY } from '../geo/offline.ts';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { parseGpx } from '../geo/gpx.ts';
 import type { RouteData } from '../geo/route.ts';
@@ -295,7 +296,16 @@ export function Home({
         </div>
       )}
 
-      {builder && (
+      {builder && OFFLINE_ONLY && (
+        <div className="modal" role="dialog" aria-label="Draw a route" onClick={() => setBuilder(false)}>
+          <div className="builder" onClick={(e) => e.stopPropagation()}>
+            <h2>Draw a route</h2>
+            <p>Drawing a route needs a live map and routing service. Take ?offline=1 out of the address to use it.</p>
+            <button onClick={() => setBuilder(false)}>Close</button>
+          </div>
+        </div>
+      )}
+      {builder && !OFFLINE_ONLY && (
         <Suspense fallback={<div className="modal" />}>
           <RouteBuilder
             onClose={() => setBuilder(false)}

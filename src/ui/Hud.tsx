@@ -16,6 +16,7 @@ import { drawProfile } from './profile.ts';
 import { WorkoutChart } from './WorkoutChart.tsx';
 import type { GroupRide } from '../net/group.ts';
 import { GroupPanel, GroupStartOverlay, RideOnToasts, rideOnTarget } from './GroupHud.tsx';
+import { RideIntro } from './RideIntro.tsx';
 
 export function Hud({
   session,
@@ -104,6 +105,15 @@ export function Hud({
     for (let i = 0; i < route.n; i++) dist[i] = i * route.step;
     return { dist, ele: route.ele };
   }, [route]);
+  // riding back, the chart is the road as the rider now meets it: end first, climbs and descents swapped, so the
+  // colours and the marker's run left to right are right at the turnaround
+  const back = st.dir === -1;
+  const profileBack = useMemo(() => {
+    const ele = new Float32Array(route.n);
+    for (let i = 0; i < route.n; i++) ele[i] = route.ele[route.n - 1 - i];
+    return { dist: profile.dist, ele };
+  }, [route, profile]);
+  const shown = (v: number) => (back ? route.length - clampS(v) : clampS(v));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -234,16 +244,16 @@ export function Hud({
   }, [actions, session]);
 
   const profileRef = useCanvas(
-    (c) => drawProfile(c, profile, { marker: clampS(st.s), ghost: st.ghostS === null ? null : clampS(st.ghostS), progress: st.dir === 1 ? clampS(st.s) : undefined, padTop: 10, minSpan: 200, bins: Math.round(Math.min(140, Math.max(36, route.length / 200))) }),
-    [st.s, st.ghostS, profile],
+    (c) => drawProfile(c, back ? profileBack : profile, { marker: shown(st.s), ghost: st.ghostS === null ? null : shown(st.ghostS), progress: shown(st.s), padTop: 10, minSpan: 200, bins: Math.round(Math.min(140, Math.max(36, route.length / 200))) }),
+    [st.s, st.ghostS, profile, back],
   );
   const mapRef = useCanvas(
     (c) =>
       drawMinimap(
         c, route, st.s, st.ghostS, st.bots.filter((b) => b.active !== false).map((b) => b.s),
-        st.riders.filter((r) => !r.stale).map((r) => ({ s: r.s, colour: r.kit })),
+        st.riders.filter((r) => !r.stale).map((r) => ({ s: r.s, colour: r.kit })), st.dir,
       ),
-    [st.s, st.ghostS, st.bots, st.riders, route],
+    [st.s, st.ghostS, st.bots, st.riders, route, st.dir],
   );
 
   const ftp = settings.ftp;
@@ -514,6 +524,7 @@ export function Hud({
         </div>
       )}
 
+      {st.status === 'ready' && !group && <RideIntro route={route} />}
       {st.status === 'ready' && group && (
         <GroupStartOverlay
           group={group}
@@ -600,7 +611,7 @@ function Stat({ value, unit, className, style }: { value: string; unit: string; 
 const BOT_COLORS = ['#2f7de1', '#f2c230', '#2fb36d', '#9b5de5', '#f15bb5'];
 
 function drawMinimap(
-  c: HTMLCanvasElement, route: Route, s: number, ghost: number | null, bots: number[] = [], riders: { s: number; colour: string }[] = [],
+  c: HTMLCanvasElement, route: Route, s: number, ghost: number | null, bots: number[] = [], riders: { s: number; colour: string }[] = [], dir: 1 | -1 = 1,
 ) {
   const dpr = window.devicePixelRatio || 1;
   const w = c.clientWidth;
@@ -632,7 +643,7 @@ function drawMinimap(
   for (let i = stride; i < route.n; i += stride) {
     const [ax, ay] = P(i - stride);
     const [bx, by] = P(i);
-    ctx.strokeStyle = gradeColor(route.grade[i]);
+    ctx.strokeStyle = gradeColor(route.grade[i] * dir);
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(ax, ay);

@@ -1,6 +1,6 @@
 // Races, ready marks, invite links, ride-ons, results and keep-together, end to end on the keyboard simulator.
 // PORT=5299 node scripts/e2e-race.mjs [ws://127.0.0.1:8787 for a local relay]
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const port = process.env.PORT ?? 5199;
 const relay = process.argv[2] ? `&relay=${encodeURIComponent(process.argv[2])}` : '';

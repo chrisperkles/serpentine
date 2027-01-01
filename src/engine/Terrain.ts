@@ -3,7 +3,7 @@
 // until all four children are ready, skirts hide LOD cracks.
 
 import * as THREE from 'three';
-import { demZoomFor, hasDetailAt, heightAtMerc, heightAtMercSmooth, heightBest, heightBestSmooth, loadDemChain } from '../geo/elevation.ts';
+import { demZoomFor, hasDetailAt, heightAtMerc, heightAtMercSmooth, heightBest, heightBestSmooth, loadDemForNode } from '../geo/elevation.ts';
 import { loadImageryTile, type ImagerySource } from '../geo/imagery.ts';
 import { tileBoundsMerc, type WorldFrame } from '../geo/mercator.ts';
 import { pointAt, type Route, type RouteIndex } from '../geo/route.ts';
@@ -275,12 +275,17 @@ export class Terrain extends THREE.Group {
     try {
       // heights come from the finest local tile there is (1 m lidar along Gaisberg's road), else the global z15
       const dz = await demZoomFor(node.z, node.x, node.y);
-      const shift = node.z - dz;
       node.fine = dz >= 17 && node.z >= MAX_Z;
-      const demJob = loadDemChain(dz, node.x >> shift, node.y >> shift);
+      const demJob = loadDemForNode(dz, node.z, node.x, node.y);
       const texJob = this.loadTexture(node, abort.signal);
       await demJob;
       const tex = await texJob;
+      if (abort.signal.aborted) {
+        tex?.dispose();
+        return;
+      }
+      // the texture can take long enough for other loads to evict these heights; reload any that went
+      await loadDemForNode(dz, node.z, node.x, node.y);
       if (abort.signal.aborted) {
         tex?.dispose();
         return;
@@ -319,7 +324,25 @@ export class Terrain extends THREE.Group {
         bmp = await createImageBitmap(t, { imageOrientation: 'flipY' });
         t.close();
       } catch {
-        return null;
+        if (signal.aborted) return null;
+        // past a source's finest zoom (Sentinel-2 stops at 14; lidar routes mesh to 19 by the road): the ancestor tile
+        // at that source's finest zoom, cropped to this node, instead of the flat placeholder colour.
+        // Sources in order, each only at its own top zoom (scripts/bake-offline.py mirrors exactly these requests).
+        for (const s of src) {
+          const up = node.z - s.maxZoom;
+          if (up <= 0) continue;
+          try {
+            const t = await loadImageryTile([s], s.maxZoom, node.x >> up, node.y >> up, signal);
+            const n = 2 ** up, w = t.width / n, h = t.height / n;
+            const sx = (node.x - ((node.x >> up) << up)) * w, sy = (node.y - ((node.y >> up) << up)) * h;
+            bmp = await createImageBitmap(t, sx, sy, w, h, { imageOrientation: 'flipY', resizeWidth: 256, resizeHeight: 256, resizeQuality: 'high' });
+            t.close();
+            break;
+          } catch {
+            if (signal.aborted) return null;
+          }
+        }
+        if (!bmp) return null;
       }
     }
     const tex = new THREE.Texture(bmp as unknown as HTMLImageElement);

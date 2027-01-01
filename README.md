@@ -37,7 +37,7 @@ The app runs the same build as the Chrome version, in its own copy of Chromium, 
 
 ## Start from the source
 
-Double-click `Serpentine.command` (or `npm start`). It starts the local server on port 5199 and opens Chrome. Use Chrome or Edge: Safari has no Web Bluetooth. `npm run app` builds and opens the Mac app from the source instead.
+Double-click `Serpentine.command` (or `npm start`); on Windows, `Serpentine-Windows.cmd`. It starts the local server on port 5199 and opens Chrome. Use Chrome or Edge: Safari has no Web Bluetooth. `npm run app` builds and opens the Mac app from the source instead.
 
 Before pairing, quit Zwift and Zwift Companion. A trainer accepts only one controlling app at a time.
 
@@ -50,6 +50,7 @@ Before pairing, quit Zwift and Zwift Companion. A trainer accepts only one contr
 - **Trainer difficulty:** the share of the real gradient sent to the trainer. 100 % feels every percent of the road; Zwift's default is 50 %. Change it mid-ride with `−` / `=` or the Ride's D-pad up/down.
 - **Virtual gears:** 24 gears (Zwift's ratios 0.75–5.49, gear 12 neutral) or a real drivetrain (see Drivetrain below). On a KICKR Core Zwift One or Zwift Hub the trainer runs the gears natively over Zwift's trainer protocol; other FTMS trainers get them emulated through the gradient.
 - **Hold watts:** the trainer holds a fixed power for the whole ride; the shifters change it by ±10 W. In ERG workouts the shifters scale intensity by ±5 %.
+- **No network (optional):** mirror the map tiles of the routes you ride and start the app with `?offline=1`: [docs/offline.md](docs/offline.md).
 - **History:** every ride is saved as `.json` + Strava-ready `.fit` in `~/Documents/Serpentine/rides` (override with `SERPENTINE_DATA`). The History screen shows totals, weekly training load, climb records and best efforts.
 - **On all your devices:** riding needs no account. With a free one, your riders, rides, plans, workouts and routes are the same on your Mac, iPhone, iPad and PC; what you already have goes along. It's encrypted on your device, so nobody else can read it. How it works: [docs/sync.md](docs/sync.md).
 - **Ride together:** friends on their own Macs ride the same route with you. **Ride together** opens a group ride or a race and gives an invite link (it opens Serpentine and joins) and a five-letter code. Everyone says ready and waits at the start until the leader starts, then sets off on the same countdown; late riders start next to the group. You see each other in your kits with names and W/kg, the gaps (places in a race), sit in a friend's draft and send ride-ons (`R`). **Keep everyone together** holds riders of different strength to the group's pace with their own watts; a race ends at the top (or after a lap) with a result for everyone. Each ride is still your own in History and on Strava. How it works: [docs/multiplayer.md](docs/multiplayer.md).

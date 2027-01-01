@@ -93,6 +93,17 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   adds. Now flat: 90 geometries and 52 textures after every ride. Check with `scripts/probe-memory.mjs`; to find a
   leak, wrap `gl.createTexture`/`deleteTexture` and record stacks. Where: `src/engine/dispose.ts`,
   `Engine.unloadWorld`, `Engine.updateEnvironment`.
+- **Road lines and asphalt shimmered while riding; distant edge lines broke into jumping dashes.** The markings and
+  the fine gravel and wear noise are shaded with hard `step()`s, and MSAA only smooths geometry edges, so a 12–14 cm
+  line under a pixel wide flipped pixels on and off as the camera crept forward. Hills, trees and the rider were
+  steady. Worst at 1× pixel ratio (a Windows screen at 100 % scaling). Fix: lines, dashes and shoulder ramps are
+  box-filtered over the pixel's footprint (`fwidth`), so a thin far line settles to its mean coverage, and noise
+  finer than about two pixels fades to its mean (`band`, `pulses`, `rnAA`). Where: `Road.ts` `roadMaterial`.
+- **Olive placeholder squares beside the road on lidar routes outside Austria.** Terrain tiles at zoom 19 (meshed
+  by the road where there is zoom-17 lidar) ask for imagery at zoom 20, then at 19; Esri stops at 18, so they took
+  the flat olive fallback colour. No request failed,
+  so the network log showed nothing: list the visible nodes whose map is the 1×1 fallback. Fix: past the sources'
+  finest zoom, crop the ancestor tile at that zoom. Where: `Terrain.loadTexture`.
 
 ## Placement and geometry
 
@@ -313,6 +324,22 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - **The mosaic promenade** is the road ribbon's right ledge, widened over 40 m at each end of a span (`biome.promenade`,
   per-vertex width and pattern in the `roadZ` attribute), patterns in GLSL (`rioGround.ts`), faded to their mean tone by pixel
   footprint so they never shimmer. Ipanema/Leblon: black pills ringed in white stone; Copacabana: 0.4 m waves.
+- **Offline, a missing DEM tile left a hole.** `fetchDem` threw, the terrain node failed, and the neighbours'
+  skirts stood up around the hole. A missing tile now enlarges its parent quarter. Where: `src/geo/elevation.ts`.
+- **Walls of stretched ground beside the road where lidar tiles meet.** The smooth sampler reads two pixels past
+  a tile's edge. A terrain node only loaded its own DEM tile chain, so a node built before its neighbour had loaded
+  fell back, zoom by zoom, to the 10 m global DEM along the shared edge: a strip 10 m above the lidar beside it, with
+  its skirts standing up as walls. Riding from the start loads tiles in a different order from a jump (`at=`), which
+  is why jump shots never showed it. Load the edge neighbours' chains before meshing (`loadDemForNode`). Comparing
+  every visible mesh with force-loaded heights found the bad column in one run, after skirt and eviction theories
+  had failed. Where: `src/geo/elevation.ts` and `src/engine/Terrain.ts`.
+- **A mirrored tile set must not share a folder, or an index, with the committed bakes.** The first mirror run wrote 19,865
+  AWS tiles into `public/dem/` and into its tracked `index.json`: a fresh clone would have listed tiles it did not have
+  and every one would 404. The mirror lives in `public/offline/` (git-ignored) with its own index; `elevation.ts` reads
+  baked, then mirror, then AWS. Where: `scripts/bake-offline.py`, `elevation.ts` (`mirrorIndex`).
+- **Esri can't be in the offline mirror.** Its terms do not allow bulk download. The mirror takes an open source per region
+  instead (`docs/offline.md`), read from disk only; online the app still asks Esri. Grading tuned on one source needs a
+  fresh look on the other. Where: `src/geo/imagery.ts`.
 
 ## Capture and review
 
@@ -334,6 +361,28 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   Sun shadows also only render within about 32 m of the rider, so far objects never show one.
 - **Same colour on a pennant and its arch hides the pennant.** The flamme rouge's red triangle on a red arch read as
   a notch; on navy it reads. Where: `SegmentMarks.ts` `skinCanvas`.
+- **Capture fps was the loading, not the scene.** v18 logged 15–17 fps where v17 had 51; the lidar tiles were not the
+  cause (hidden, still 16). Far terrain keeps streaming for about 50 s after near tiles report pending 0, and fps
+  during that is low; settled, the same view holds 60. v17 happened to finish loading inside its 26 s wait. Fix:
+  both capture scripts wait for the terrain to settle (`scripts/settle.mjs`: pending 0 and the tile count still for
+  3 s, at most `--settle` ms) and log "settled Ns" or "NOT SETTLED" with the fps two seconds later.
+- **On Windows every `page.screenshot` timed out.** The capture scripts launch Chrome with `--use-angle=metal`,
+  which has no Windows backend; the frame never presents. The scripts now pass it on macOS only (ANGLE picks
+  Direct3D 11 on Windows). Where: every `scripts/*.mjs` that launches Chrome.
+- **The rider-bound cameras can't frame a bridge or a landmark from the bank.** `scripts/shot-look.mjs` places the
+  camera by route distance, offset and height and looks at a second such point ("1270,40,6>1290,0,-2:noon").
+- **A scripted traversal stayed at the start.** Setting `engine.riderS` while paused did nothing: the ride
+  session's per-frame callback wrote the simulated position back, and the chase rig eased in over seconds. Detach
+  `onFrame` and `rig.snap()` after every jump. Where: `scripts/ridefilm.mjs`.
+- **Captures downloaded gigabytes of map tiles (a bandwidth alert: 5.9 GB, 1.6 GB of it from wien.gv.at).** Every page
+  Playwright opens starts with an empty cache, and the app's own tile cache belongs to one port and profile, so each
+  shot fetched its whole view again. Fix: `scripts/browser.mjs` keeps the tiles in `~/.cache/serpentine/tiles` for every
+  port, worktree and run. One-off probes import `chromium` from it too, never from `playwright` (only
+  `test-tilecache.mjs` and `probe-load.mjs` do, because they measure a cold load).
+- **Paused frames with the HUD up kept costing review rounds.** The capture scripts pressed `h` once to hide the
+  HUD; now and then the key landed before the HUD listened, and the frame showed the pause overlay (three of 33 in
+  round 12, more in earlier rounds). Fix: press until the "H shows the HUD" hint appears, checking before each
+  press so a late first press isn't undone. Where: `scripts/shot-look.mjs`, `scripts/shots-set.mjs`.
 
 ## Devices and riding
 
@@ -649,6 +698,51 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   hardly any detail. Fix: it carries the bank texture's clumps and a little straw, and a patchy gravel seam (verge mask,
   noise threshold, 0.4 weight) breaks the edge. The mask is 4.5 m wide and blurred, so a real narrow ditch line needs
   geometry or a distance field, not this mask. Not done.
+- **Paired devices were forgotten on every reload in Chrome on Windows.** Chrome 158 has no
+  `navigator.bluetooth.getDevices()` (and no `watchAdvertisements`) unless the
+  `enable-web-bluetooth-new-permissions-backend` flag is on, so the saved ids had nothing to match and the reconnect
+  search quietly did nothing. The Mac app has its own `getDevices` (`electron/preload.ts`). Fix: the Devices panel
+  says how to turn the flag on when `hub.remembers` is false, and the Windows launcher passes
+  `--enable-features=WebBluetoothNewPermissionsBackend` (that only counts if Chrome wasn't running yet). Probe it with
+  a real Chrome over CDP: Playwright's own launch has no `navigator.bluetooth` at all. Where: `devices/index.ts`
+  `remembers`, `ui/home/shared.tsx`, `Serpentine-Windows.cmd`.
+- **The desktop icon opened a white page with "Translate from German?"** `index.html` said `lang="de"` for an
+  English UI, and on a cold start Vite bundles dependencies for about 9 s before React mounts, with nothing on the
+  page meanwhile. Fix: `lang="en"`, `translate="no"` and `notranslate`; a dark "Starting Serpentine…" in `#root`
+  that says to relaunch if the server stopped; the launcher asks for `/src/main.tsx` before it opens Chrome so
+  the bundling happens first. Where: `index.html`, `Serpentine-Windows.cmd`.
+- **Saved rides followed a pacer instead of the rider.** `pointAt` writes into a shared scratch object; the tick kept
+  a reference to it as `here`, then reused it for the 4 m gradient look-ahead and for every pacer before the 1 Hz
+  sample was recorded. The ride on screen was right; the saved GPS track and altitude were not. Fix: the rider's
+  point gets its own object. Lesson: a result that has to survive the function must not live in a scratch object.
+  Where: `src/sim/session.ts`.
+- **The trainer could be sent, or left on, an ERG target the ride had left.** Three causes: writes queued first-in,
+  first-out, so on a slow link old targets went out ahead of the newest; the FTMS write that takes a Zwift-protocol
+  trainer out of ERG was never retried; and "control not permitted" replayed the refused bytes. Fix: skip any queued
+  target a newer one has overtaken, repeat the ERG exit until it succeeds, and after a refusal send the current mode.
+  Found by code review, tested with a fake trainer, not yet on a real one. Where: `src/devices/index.ts`.
+- **The first real Bluetooth trace had no handshake.** The first trace (a Proform bridge and a TICKR
+  strap, 23 min) has no Request Control, no Start and no feature reads, only notifications from 0.6 s on. Cause (the
+  rider's account): a first ride was started and quit to add the strap, and ending a ride saves the trace and starts
+  a fresh one, so the trainer's connection, made before it, was never in the second. Fix: every device's latest
+  handshake (entries made between `beginSetup` and `endSetup`, marked `setup`) carries into the next trace with
+  negative times, and recording starts in `main.tsx` before anything can connect, with a "recording started" marker.
+  The trace was otherwise sound: bike data parses, average power 168.7 W against the FIT file's 169, every write
+  answered `80 11 01` in 111 ms median. It is now `scripts/fixtures/bttrace-proform-ride.json` (first 215 s,
+  strap renamed, heart rate made up) and `scripts/test-btrace-replay.ts` plays it through the hub. Where: `src/devices/btrace.ts`,
+  `src/devices/index.ts` (`connectLink`), `src/main.tsx`.
+- **The handshake is now in the trace (2026-12-12, 2 min ride).** Connecting to the Proform took 0.2 s: Request Control
+  (answered `80 00 01` in 20 ms), Start (`80 07 01`), a read of Feature (`82 40 00 00 04 20 00 00`: cadence, resistance
+  level, power; targets resistance and bike simulation, no target power, so no ERG), then the idle road write
+  `11 0000 0000 28 33`. The first connection attempt failed at 2.8 s ("no longer in range": the bike wakes when
+  pedalled) and the second worked. The hub also reads the Power Range characteristic (0x2AD8), which this firmware
+  does not have (it has Resistance Range 0x2AD6); the failed read is not traced. Fixture
+  `scripts/fixtures/bttrace-proform-handshake.json`, checked in `test-btrace-replay.ts`.
+- **A segment is only active in the direction it was found for.** The ride back needs its own list and its own marks
+  (`reverseRoute` flips the route and its spans, the marks are built on that), the profile flips with `st.dir`, and the
+  minimap colours by `grade * dir`. Where: `segments.ts` (`findBack`), `Engine.ts` (`marksBack`), `Hud.tsx`.
+- **The ghost rider looked half there beside the player.** It rides the same line as the player, so the two bodies interpenetrate.
+  Fix: it eases 1.05 m sideways while it is within 16 m of the player in the same direction. Where: `Engine.ts` (`ghostLateral`).
 
 ## Central Park, 2026-12-13
 

@@ -11,6 +11,11 @@ export interface Segment {
   end: number; // m
   kind: 'climb' | 'steep' | 'hill' | 'sprint' | 'strava';
   avgGrade: number;
+  /**
+   * Which way it is ridden. `start` and `end` are always metres along the route with start < end; a segment ridden on
+   * the way back (-1) begins at `end` and finishes at `start`. Absent means 1.
+   */
+  dir?: 1 | -1;
   /** Strava segments: record times in seconds, from the official API. */
   strava?: { id: number; kom: number | null; qom: number | null; pr: number | null };
 }
@@ -34,7 +39,60 @@ function avgGrade(r: Route, a: number, b: number): number {
   return ((r.ele[j] - r.ele[i]) / Math.max(b - a, 1)) * 100;
 }
 
-export function findSegments(r: Route): Segment[] {
+/**
+ * The hills of the ride back, which are the descents of the ride out: climbs of the reversed profile, in
+ * the route's own distances. Only on routes that turn round (rolling and flat ones); a climb comes back down.
+ */
+function findBack(r: Route): Segment[] {
+  const out = findBackHills(r);
+  // the sprint straight is ridden both ways: the same stretch, flipped
+  const sprint = findSegments(r, 1).find((g) => g.kind === 'sprint');
+  const top = r.length - (r.turnEnd?.rejoin ?? 0) - 12;
+  if (sprint && sprint.end <= top && !r.loop && r.category !== 'climb' && r.category !== 'city') {
+    out.push({ ...sprint, id: 'sprint-back', avgGrade: -sprint.avgGrade, dir: -1 });
+  }
+  return out.sort((x, y) => y.start - x.start);
+}
+
+function findBackHills(r: Route): Segment[] {
+  if (r.loop || r.category === 'climb' || r.category === 'city') return [];
+  const L = r.length;
+  // the rider joins the road again `rejoin` m before the end: nothing can start in the turnaround
+  const top = L - (r.turnEnd?.rejoin ?? 0) - 12;
+  const out: Segment[] = [];
+  const add = (id: string, name: string, foot: number, summit: number) => {
+    const to = Math.min(foot, top);
+    if (to - summit < 300) return;
+    out.push({ id, name, start: summit, end: to, kind: 'hill', avgGrade: ((r.ele[Math.round(summit / r.step)] - r.ele[Math.round(to / r.step)]) / (to - summit)) * 100, dir: -1 });
+  };
+  // the same window growing as the way out, over the profile read from the far end
+  const step = r.step;
+  const grade = (i: number) => -r.grade[r.n - 1 - i];
+  let i = 0, n = 0;
+  while (i < r.n - 1 && n < 3) {
+    if (grade(i) < 2.5) {
+      i++;
+      continue;
+    }
+    let j = i, dips = 0;
+    while (j < r.n - 1 && (grade(j) > 1 || (dips += step) < 80)) {
+      if (grade(j) > 1) dips = 0;
+      j++;
+    }
+    const foot = L - i * step, summit = L - j * step;
+    const g = ((r.ele[r.n - 1 - j] - r.ele[r.n - 1 - i]) / Math.max(foot - summit, 1)) * 100;
+    if (foot - summit >= 500 && g >= 3) {
+      n++;
+      add(`hill-back-${n}`, `Hill at km ${(summit / 1000).toFixed(1)}`, foot, summit);
+    }
+    i = j + 1;
+  }
+  return out.sort((x, y) => y.start - x.start);
+}
+
+/** The timed segments of the ride out (dir 1) or of the ride back (dir -1: only the hills; the way back has no climb record). */
+export function findSegments(r: Route, dir: 1 | -1 = 1): Segment[] {
+  if (dir === -1) return findBack(r);
   const out: Segment[] = [];
   const L = r.length;
   if (r.category === 'climb') {
@@ -56,8 +114,8 @@ export function findSegments(r: Route): Segment[] {
     }
     return out;
   }
-  // hills: grow windows while the smoothed grade stays uphill
   const step = r.step;
+  // hills: grow windows while the smoothed grade stays uphill
   let i = 0;
   let hills = 0;
   while (i < r.n - 1 && hills < 3) {

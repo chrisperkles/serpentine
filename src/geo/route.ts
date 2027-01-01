@@ -737,6 +737,26 @@ function turnPoint(p: TurnPath, u: number, out: Partial<RoutePoint>): RoutePoint
 }
 
 /**
+ * The road as a rider coming back meets it: samples in reverse order, headings turned round, climbs and descents
+ * swapped. A distance s on this route is `length - s` on the original. Used to draw what the ride back needs (segment
+ * arches and road paint) with the code that draws them going out.
+ */
+export function reverseRoute(r: Route): Route {
+  const flip = <T extends Float32Array | Float64Array>(a: T): T => a.slice().reverse() as T;
+  const heading = flip(r.heading).map((h) => h + Math.PI);
+  const span = (a: [number, number][]): [number, number][] => a.map(([from, to]) => [r.length - to, r.length - from] as [number, number]);
+  return {
+    ...r,
+    x: flip(r.x), z: flip(r.z), ele: flip(r.ele), lon: flip(r.lon), lat: flip(r.lat), radius: flip(r.radius), heading,
+    grade: flip(r.grade).map((g) => -g),
+    tunnels: span(r.tunnels), underpasses: [],
+    bridges: r.bridges.map((b) => ({ ...b, a: r.length - b.b, b: r.length - b.a, rampA: b.rampB, rampB: b.rampA, level: b.level && span(b.level) })),
+    overpasses: r.overpasses.map((o) => ({ ...o, s: r.length - o.s })), dupe: r.dupe.slice().reverse(),
+    turnEnd: null, turnStart: null, leadIn: 0, leadInShift: 0,
+  };
+}
+
+/**
  * Move a rider along the route by ds metres (≥ 0) in direction dir. Loops wrap; point-to-point
  * routes ride the turnaround at each end and come back. `turned` tells which end was rounded.
  */
