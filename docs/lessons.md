@@ -1163,6 +1163,10 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - **The rider sank into the road where a route leaves a stretch it rides twice** (Banff km 19.0, Sydney km 7.4 and 14.85):
   each pass is smoothed along its own way, and where they part they came out up to 1.3 m apart. Both passes now meet
   halfway, at crossings too. Where: `src/geo/crossings.ts`, `scripts/test-crossings.ts`.
+- **New elevation tiles made the ride hitch, at every graphics quality.** The junk filter sorted the neighbours of all 65,536
+  pixels of each tile on the main thread. It now sorts only where a neighbour is further away than the limit, with the same
+  result. If Beautiful and Fast drop the same frames, profile the CPU first. Where: `sanitize` in `src/geo/elevation.ts`,
+  `scripts/test-elevation.ts`.
 
 ## Rides and accounts
 
