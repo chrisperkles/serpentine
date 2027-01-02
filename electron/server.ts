@@ -93,12 +93,13 @@ export async function startServer(root: string, port: number): Promise<{ close: 
       res.end();
     }
   };
-  // Chromium may try either loopback address for "localhost"
+  // Chromium may try either loopback address for "localhost". ::1 is optional: a system without that address says
+  // EADDRNOTAVAIL, one with IPv6 switched off completely EAFNOSUPPORT.
   const listen = (host: string) =>
     new Promise<Server | null>((resolve, reject) => {
       const server = createServer(handle);
       server.once('error', (e: NodeJS.ErrnoException) =>
-        host === '::1' && e.code === 'EADDRNOTAVAIL' ? resolve(null) : reject(e),
+        host === '::1' && (e.code === 'EADDRNOTAVAIL' || e.code === 'EAFNOSUPPORT') ? resolve(null) : reject(e),
       );
       server.listen(port, host, () => resolve(server));
     });

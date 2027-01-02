@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -100,6 +101,27 @@ try {
     const r = await call('PUT', '/api/rides/test-ride-3', page, '{not json');
     assert.equal(r.status, 500);
     assert.deepEqual(JSON.parse(r.text), { error: 'Server error' });
+  });
+
+  await t('starts without IPv6, whichever way the system says so', async () => {
+    const listen = Server.prototype.listen;
+    // no ::1 address, or IPv6 switched off completely
+    for (const code of ['EADDRNOTAVAIL', 'EAFNOSUPPORT']) {
+      Server.prototype.listen = function (this: Server, ...args: unknown[]) {
+        if (args[1] !== '::1') return Reflect.apply(listen, this, args) as Server;
+        process.nextTick(() => this.emit('error', Object.assign(new Error(`listen ${code} ::1`), { code })));
+        return this;
+      };
+      try {
+        (await startServer(dist, PORT + 1)).close();
+      } finally {
+        Server.prototype.listen = listen;
+      }
+    }
+  });
+
+  await t('a port in use is still an error, with the code the app looks at', async () => {
+    await assert.rejects(startServer(dist, PORT), { code: 'EADDRINUSE' });
   });
 } finally {
   server.close();

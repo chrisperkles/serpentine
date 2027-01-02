@@ -328,7 +328,9 @@ if (!app.requestSingleInstanceLock()) {
       log('server failed', e);
       dialog.showErrorBox(
         'Serpentine cannot start',
-        `Port ${PORT} is already in use. Quit whatever uses it (another copy of Serpentine?) and open Serpentine again.\n\n${String(e)}`,
+        (e as NodeJS.ErrnoException).code === 'EADDRINUSE'
+          ? `Port ${PORT} is already in use. Quit whatever uses it (another copy of Serpentine?) and open Serpentine again.\n\n${String(e)}`
+          : `The local server on port ${PORT} did not start.\n\n${String(e)}`,
       );
       app.quit();
       return;
