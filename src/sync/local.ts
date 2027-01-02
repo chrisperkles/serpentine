@@ -11,7 +11,7 @@ import { arrived } from './signal.ts';
 /** What belongs to the rider. Name and jersey go with the rider itself. */
 const RIDER = [
   'ftp', 'weight', 'bikeWeight', 'accent', 'bike', 'difficulty', 'drivetrain', 'customDrivetrain', 'time', 'erg', 'ghost', 'gears',
-  'holdWatts', 'bots', 'leadIn',
+  'holdWatts', 'bots', 'leadIn', 'showStrava', 'showGarmin', 'showTrainingPeaks', 'showIntervals',
 ] as const satisfies readonly (keyof AppSettings)[];
 /** What belongs to the device: graphics, sound, and Strava, whose key never leaves the computer. */
 type DeviceOnly =

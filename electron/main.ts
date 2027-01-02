@@ -5,10 +5,11 @@
 
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { cpus, homedir, totalmem } from 'node:os';
-import { join } from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, session, shell } from 'electron';
+import { basename, join } from 'node:path';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, screen, session, shell } from 'electron';
 import { attachBluetooth } from './bluetooth.ts';
 import { fromApp, isAppUrl, ORIGIN, PORT } from './origin.ts';
+import { savedFit } from '../server/api.ts';
 import { startServer } from './server.ts';
 import { REPORT_TO } from '../src/problems.ts';
 import { attachUpdates } from './updates.ts';
@@ -285,6 +286,18 @@ function attachSettings() {
     } catch (err) {
       log('settings backup failed', err);
     }
+  });
+  // Electron silently cancels a drag with an empty icon, including on Linux.
+  const fitIcon = nativeImage.createFromPath(join(__dirname, 'drag.png')).resize({ width: 32 });
+  ipcMain.handle('ride:fit-name', (e, id: string) => {
+    const file = fromApp(e) && savedFit(id);
+    return file && !fitIcon.isEmpty() ? basename(file) : null;
+  });
+  ipcMain.handle('ride:drag-fit', (e, id: string) => {
+    const file = fromApp(e) && savedFit(id);
+    if (!file || fitIcon.isEmpty()) return false;
+    e.sender.startDrag({ file, icon: fitIcon });
+    return true;
   });
   ipcMain.on('invite:take', (e) => {
     e.returnValue = fromApp(e) ? pendingInvite : null;

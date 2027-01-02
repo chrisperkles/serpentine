@@ -2,19 +2,21 @@
 // requests from other websites or rebound host names are turned away. Runs on its own port with a scratch
 // data folder, never the owner's ~/Documents/Serpentine or a running app's :5198.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { Server } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 const data = mkdtempSync(join(tmpdir(), 'serpentine-api-'));
 // read by server/api.ts when it loads
-process.env.SERPENTINE_DATA = data;
+process.env.SERPENTINE_DATA = relative(process.cwd(), data);
 const dist = join(data, 'dist');
 mkdirSync(dist);
 writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Serpentine</title>');
 const { startServer } = await import('../electron/server.ts');
+
+const { savedFit } = await import('../server/api.ts');
 
 const PORT = 5296;
 const SELF = `http://localhost:${PORT}`;
@@ -119,6 +121,22 @@ try {
 
   await t('ride ids cannot leave the rides folder', async () => {
     assert.equal((await call('PUT', '/api/rides/..%2F..%2Fescape', page, ride('x'))).status, 400);
+  });
+
+  await t('desktop drag uses the indexed FIT and rejects missing files and links', async () => {
+    assert.equal(savedFit('test-ride-1'), null);
+    const body = JSON.stringify({ ...JSON.parse(ride('Gaisberg')), fit: 'RklU' });
+    const result = await call('PUT', '/api/rides/another-ride', page, body);
+    const file = join(data, 'rides', JSON.parse(result.text).file + '.fit');
+    assert.match(file, /_Test_Gaisberg_2\.fit$/);
+    assert.equal(savedFit('another-ride'), file);
+    assert.equal(savedFit('../another-ride'), null);
+    rmSync(file);
+    assert.equal(savedFit('another-ride'), null);
+    // Windows can require administrator rights to create symlinks.
+    if (process.platform === 'win32') return;
+    symlinkSync(join(data, 'rides', 'index.json'), file);
+    assert.equal(savedFit('another-ride'), null);
   });
 
   await t('errors do not leak details', async () => {

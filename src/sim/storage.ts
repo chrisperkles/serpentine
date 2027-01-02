@@ -41,6 +41,11 @@ export interface AppSettings extends RiderSettings {
   stravaPacerSegment: number | null;
   /** Start preset routes that have one on their easy lead-in (src/geo/leadIn.ts). */
   leadIn: boolean;
+  /** Manual upload links on the ride summary. */
+  showStrava: boolean;
+  showGarmin: boolean;
+  showTrainingPeaks: boolean;
+  showIntervals: boolean;
   /** Frames per second at most; 120 only helps on a ProMotion display and costs twice the power of 60. */
   frameRate: 30 | 60 | 120;
   /** Unplugged: at most 30 fps, Beautiful drops to Balanced (Engine.setBatterySaver). */
@@ -75,6 +80,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stravaPr: false,
   stravaPacerSegment: null,
   leadIn: true,
+  showStrava: true,
+  showGarmin: false,
+  showTrainingPeaks: false,
+  showIntervals: true,
   frameRate: 60,
   batterySaver: true,
 };

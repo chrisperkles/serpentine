@@ -321,7 +321,8 @@ export function App() {
   const storeRide = async (rec: RideRecord, summitTime: number | null): Promise<SummaryData> => {
     const stats = rideStats(rec.samples, rec.ftp);
     const prev = await bestRideFor(rec.routeId, !!rec.leadIn);
-    if (rec.samples.length >= 30) {
+    const tooShort = rec.samples.length < 30;
+    if (!tooShort) {
       await saveRide(rec, {
         id: rec.id,
         name: rec.name,
@@ -345,7 +346,7 @@ export function App() {
     }
     await clearUnfinished();
     setUnfinished(null);
-    return { record: rec, stats, summitTime, previousBest: prev?.summary.summitTime ?? null, feedback: await feedbackFor(rec) };
+    return { record: rec, stats, tooShort, summitTime, previousBest: prev?.summary.summitTime ?? null, feedback: await feedbackFor(rec) };
   };
 
   /**
@@ -848,6 +849,7 @@ export function App() {
       {screen === 'summary' && summary && (
         <Summary
           data={summary}
+          settings={settings}
           group={summaryGroup}
           backLabel="Back to climbs"
           weight={settings.weight}
@@ -863,6 +865,7 @@ export function App() {
       {screen === 'detail' && summary && (
         <Summary
           data={summary}
+          settings={settings}
           backLabel="Back to history"
           onBack={() => {
             setHomeTab('history');
