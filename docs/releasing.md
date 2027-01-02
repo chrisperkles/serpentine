@@ -10,11 +10,17 @@ It checks again every four hours, downloads updates in the background and instal
 ## Cutting a release
 
 ```sh
+git fetch origin && git switch -c release-1.1.0 origin/main
 npm version 1.1.0 --no-git-tag-version
 # write "## 1.1.0" in CHANGELOG.md, and set MARKETING_VERSION in ios/App/App.xcodeproj to the same version
 git commit -am "Release 1.1.0"
+git push -u origin release-1.1.0 && gh pr create --fill
+# once its checks are green and it is merged:
+git fetch origin && git switch --detach origin/main && npm ci
 ./scripts/release-app.sh --publish
 ```
+
+`main` only takes pull requests with green checks, from everyone, so the version goes in through one as well.
 
 The section in `CHANGELOG.md` becomes the release text. The Mac app shows it while it installs the update, and every app
 shows it once on the first start of the new version. Without a section the tests and the script stop.
@@ -23,7 +29,7 @@ shows it once on the first start of the new version. Without a section the tests
 (typecheck and tests, as on CI) fails. It builds the web app and the
 Electron bundles, has electron-builder sign the app with the Developer ID (hardened runtime), notarize and
 staple it and pack the DMG and the ZIP, then signs, notarizes and staples the DMG as well. With `--publish` it
-pushes HEAD to `main` (fast-forward only) and creates the release `v1.1.0` with the DMG, the ZIP, their
+only runs on the newest commit of `main` and creates the release `v1.1.0` with the DMG, the ZIP, their
 blockmaps and `latest-mac.yml`. Without `--publish` it stops after the build; everything is in `dist-app/`.
 
 Installed copies only take a higher version, so the version in `package.json` always goes up.
@@ -65,9 +71,8 @@ npx electron-builder --mac --publish never -c.mac.notarize=false -c.extraMetadat
 
 ## Linux AppImage
 
-Pull requests that change `electron/`, `electron-builder.yml`, `package.json`, `package-lock.json`,
-`scripts/release-app.sh` or the Linux workflow run a read-only build on Ubuntu. The check fails if the x86-64
-AppImage or `latest-linux.yml` is missing or empty. PR builds skip both uploads.
+Pull requests that touch the app shells build the AppImage too, in the [Apps workflow](../.github/workflows/apps.yml). That check
+fails if the x86-64 AppImage or `latest-linux.yml` is missing or empty, and uploads nothing.
 
 Publishing a stable release in `chrisperkles/serpentine` starts the [Linux AppImage workflow](../.github/workflows/linux-release.yml).
 The Ubuntu build checks that the tag is `v` followed by the version in `package.json`. It installs the locked

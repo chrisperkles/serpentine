@@ -44,7 +44,8 @@ Bluetooth. `npm start` and `npm run app` are for the Mac; everywhere else use `n
 ## How a PR gets merged
 
 1. **CI** runs types, tests and a build on Linux, Windows and macOS. PRs that touch the Mac, Windows or iOS app, or the Linux
-   AppImage, also build that app. Your first PR waits until Chris starts CI for it, GitHub asks for that.
+   AppImage, also build the apps. `main` takes nothing without these checks, from anyone, Chris included. When `main` has moved on, press
+   **Update branch** on your PR so they run on the two together. Your first PR waits until Chris starts CI for it, GitHub asks for that.
 2. **A review** against the checklist below, by Chris or an agent working for him. If something is missing, it says exactly what.
 3. **Chris merges.**
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Builds the Mac app: signed with the Developer ID, notarized and stapled, as a DMG (the first install) and a
-# ZIP (what installed copies update from). With --publish it pushes and puts both on the GitHub release
+# ZIP (what installed copies update from). With --publish it puts both on the GitHub release
 # v<version>; installed apps find it through latest-mac.yml within a few hours. See docs/releasing.md.
 #
 #   ./scripts/release-app.sh             build and notarize into dist-app/
-#   ./scripts/release-app.sh --publish   then push and create the GitHub release
+#   ./scripts/release-app.sh --publish   then create the GitHub release, from main only
 #
 # The release text is the version's section in CHANGELOG.md; the update window shows it.
 set -euo pipefail
@@ -19,11 +19,19 @@ ZIP="dist-app/Serpentine-${VERSION}-mac.zip"
 PUBLISH=0
 [ "${1:-}" = "--publish" ] && PUBLISH=1
 
-# A release is a commit on main (--publish pushes HEAD there, fast-forward only), and its version has to be
-# new: installed copies only take a higher one.
+# A release is the newest commit on main, where it came through a pull request with green checks: nobody pushes to main
+# directly. Its version has to be new: installed copies only take a higher one.
 if [ -n "$(git status --porcelain)" ]; then
     echo "ERROR: commit first — the working tree has changes." >&2
     exit 1
+fi
+if [ "$PUBLISH" = "1" ]; then
+    git fetch --quiet origin main
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+        echo "ERROR: --publish releases the newest commit on main, and this is another one. Merge the release's pull request," >&2
+        echo "then: git fetch origin && git switch --detach origin/main" >&2
+        exit 1
+    fi
 fi
 if gh release view "v${VERSION}" >/dev/null 2>&1; then
     echo "ERROR: v${VERSION} is already released — bump the version (npm version <x.y.z> --no-git-tag-version)." >&2
@@ -87,7 +95,6 @@ if [ "$PUBLISH" = "0" ]; then
     exit 0
 fi
 
-git push origin HEAD:main
 gh release create "v${VERSION}" "$DMG" "$ZIP" dist-app/*.blockmap dist-app/latest-mac.yml \
     --target "$(git rev-parse HEAD)" --title "Serpentine ${VERSION}" --notes "$NOTES"
 echo "Published ${VERSION}. Installed copies pick it up within a few hours, or at Serpentine ▸ Check for Updates…"
