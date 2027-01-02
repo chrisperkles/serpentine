@@ -29,7 +29,7 @@ Node 24. Chrome or Edge to ride.
 npm ci
 npm run dev          # http://localhost:5199
 npm run check        # types and tests; run it before every commit
-npx vite build       # CI runs this too
+npx vite build       # CI runs this too, and both on Linux, Windows and macOS
 ```
 
 - `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` skips a large download you only need for the Mac app.
@@ -90,6 +90,8 @@ problem in front of you is often already in there.
 - Pass every new material through `patchMaterial` in `src/engine/atmosphere.ts`; calling it twice is harmless. Place
   objects with `terrain.groundHeight`, the flattened road surface, not the raw heights.
 - Reach devices only through `DeviceHub` (`src/devices`).
+- New code has to run on Linux, Windows and macOS. A file path comes from `fileURLToPath(new URL(…))`, never from `.pathname`, and a
+  system command needs its counterpart on the other two.
 - Port 5198 and the format of the data folder never change: riders' rides and settings hang on them.
 - Existing routes look the same after your change, unless their look is the task. New region settings are optional fields
   in `biome.ts` that do nothing when absent.

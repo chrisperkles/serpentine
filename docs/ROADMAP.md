@@ -45,11 +45,12 @@ It already runs from source in Chrome or Edge, and
 people can just install:
 
 - 🙋 **Fixes for running from source:** the anti-aliasing problem on Windows, and anything else that rider had to change.
-- 🙋 **Small gaps:** "Open rides folder" calls macOS's `open` (`server/api.ts`), `npm start` is a zsh script, most
-  capture and probe scripts ask Chrome for Metal (`shots-set.mjs` no longer does).
-- **The app:** an installer target and an `.ico` in `electron-builder.yml`; invite links, which reach a running Windows
+- 🙋 **Small gaps:** `npm start` is a zsh script, most capture and probe scripts ask Chrome for Metal (`shots-set.mjs` no
+  longer does).
+- **The app:** `npm run app:dist:win` packs one into `dist-app/win-unpacked`, and CI checks that it builds. Nobody has
+  ridden it. Missing: an installer target and an `.ico` in `electron-builder.yml`; invite links, which reach a running Windows
   app through `second-instance` instead of `open-url` (`electron/main.ts`); the log and diagnostics texts; updates from
-  `latest.yml`; a Windows build in CI.
+  `latest.yml`.
 - **Signing.** Without a certificate Windows warns about an unknown publisher. Chris decides whether to pay for one.
 - 🙋 **Trainer test** on Windows: pairing, reconnect, Zwift Ride.
 

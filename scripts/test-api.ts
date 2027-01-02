@@ -88,6 +88,30 @@ try {
     assert.equal((JSON.parse((await call('GET', '/api/rides')).text) as unknown[]).length, 2);
   });
 
+  // a script can't stand in for explorer.exe, so on Windows a person has to click the button
+  if (process.platform !== 'win32') {
+    await t("the rides folder opens with the system's own command", async () => {
+      const bin = join(data, 'bin');
+      const openedWith = (name: string) => join(data, `opened-with-${name}`);
+      mkdirSync(bin);
+      for (const name of ['open', 'xdg-open']) {
+        writeFileSync(join(bin, name), `#!/bin/sh\n[ "$1" = "${join(data, 'rides')}" ] && : > "${openedWith(name)}"\n`, { mode: 0o755 });
+      }
+      const path = process.env.PATH;
+      process.env.PATH = `${bin}:${path}`;
+      const [right, wrong] = process.platform === 'darwin' ? ['open', 'xdg-open'] : ['xdg-open', 'open'];
+      try {
+        assert.equal((await call('POST', '/api/open', page)).status, 200);
+        // the server doesn't wait for the command
+        for (let i = 0; i < 100 && !existsSync(openedWith(right)); i++) await new Promise((r) => setTimeout(r, 20));
+      } finally {
+        process.env.PATH = path;
+      }
+      assert.ok(existsSync(openedWith(right)), `${right} did not get the rides folder`);
+      assert.ok(!existsSync(openedWith(wrong)), `${wrong} was called`);
+    });
+  }
+
   await t('a rebound host name gets nothing', async () => {
     assert.equal((await call('GET', '/api/rides', { host: 'evil.example' })).status, 403);
   });

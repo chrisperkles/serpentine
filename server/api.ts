@@ -14,6 +14,8 @@ const ROOT = process.env.SERPENTINE_DATA ?? join(homedir(), 'Documents', 'Serpen
 const RIDES = join(ROOT, 'rides');
 const INDEX = join(RIDES, 'index.json');
 const strava = createStrava(ROOT);
+/** Shows a folder in the system's file manager. */
+const OPEN = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer.exe' : 'xdg-open';
 
 interface IndexEntry {
   id: string;
@@ -96,7 +98,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (parts[0] === 'strava') return strava(req, res, url, parts);
     if (parts[0] === 'open' && req.method === 'POST') {
       mkdirSync(RIDES, { recursive: true });
-      execFile('open', [RIDES]);
+      execFile(OPEN, [RIDES]);
       return send(res, 200, { ok: true });
     }
     if (parts[0] === 'store') {

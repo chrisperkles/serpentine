@@ -6,6 +6,9 @@
   "author": "Chris Perkles",
   "main": "dist-electron/main.cjs",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -22,6 +25,7 @@
     "app:typecheck": "tsc -p electron",
     "app:dist": "npm run build && node electron/build.mjs && electron-builder --mac --publish never",
     "app:dist:linux": "npm run build && node electron/build.mjs && electron-builder --linux AppImage --x64 --publish never",
+    "app:dist:win": "npm run build && node electron/build.mjs && electron-builder --win dir --x64 --publish never",
     "app:release": "./scripts/release-app.sh",
     "ios:sync": "npm run build && cap sync ios",
     "ios:open": "cap open ios"
