@@ -6,11 +6,11 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { createStrava } from './strava.ts';
 
-const ROOT = process.env.SERPENTINE_DATA ?? join(homedir(), 'Documents', 'Serpentine');
+const ROOT = resolve(process.env.SERPENTINE_DATA ?? join(homedir(), 'Documents', 'Serpentine'));
 const RIDES = join(ROOT, 'rides');
 const INDEX = join(RIDES, 'index.json');
 const strava = createStrava(ROOT);
