@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { desktop } from '../native/desktop.ts';
+import type { AppSettings } from '../sim/storage.ts';
+import { uploadLinks } from './activitySharing.ts';
 import { encodeFit, fitFileName } from '../sim/fit.ts';
 import type { RideStats } from '../sim/stats.ts';
 import type { RideRecord } from '../sim/types.ts';
@@ -19,6 +22,8 @@ export interface SummaryData {
   previousBest: number | null;
   /** Saving failed (disk full, server gone): shown with a retry, the ride's autosaved copy is kept meanwhile. */
   unsaved?: boolean;
+  /** Short rides can still be exported, but have no file in History. */
+  tooShort?: boolean;
   /** A queued ride: the routes before this one, each saved as its own ride. */
   earlier?: string[];
   /** One line on the workout's hard intervals. */
@@ -27,6 +32,7 @@ export interface SummaryData {
 
 export function Summary({
   data,
+  settings,
   backLabel,
   onBack,
   onAgain,
@@ -37,6 +43,7 @@ export function Summary({
   group,
 }: {
   data: SummaryData;
+  settings: AppSettings;
   /** The group of the ride just ended, still connected: results of those still riding arrive here. */
   group?: GroupRide | null;
   backLabel: string;
@@ -144,10 +151,8 @@ export function Summary({
             </ul>
           </div>
         )}
+        <ShareRide key={record.id} data={data} settings={settings} />
         <div className="s-actions">
-          <button className="btn" onClick={() => download(encodeFit(record), fitFileName(record), 'application/vnd.ant.fit')}>
-            {host.ios ? 'Share .fit for Strava' : 'Download .fit for Strava'}
-          </button>
           {onAgain && (
             <button className="btn ghost" onClick={onAgain}>
               Ride it again
@@ -167,12 +172,78 @@ export function Summary({
               </button>
             ))}
         </div>
-        <p className="muted small">
-          {data.unsaved ? 'Not saved yet. ' : host.ios ? 'Saved in the app, with a copy in the Files app. ' : 'Saved in Documents/Serpentine/rides. '}
-          Upload the .fit on strava.com/upload or intervals.icu and it shows up as a Virtual Ride.
-        </p>
       </div>
     </div>
+  );
+}
+
+function ShareRide({ data, settings }: { data: SummaryData; settings: AppSettings }) {
+  const { record, unsaved, tooShort } = data;
+  const links = uploadLinks.filter(([key]) => settings[key]);
+  const { fitName, dragFit } = desktop() ?? {};
+  const [name, setName] = useState<string | null>();
+  useEffect(() => {
+    if (!fitName || unsaved || tooShort) return;
+    let active = true;
+    const refresh = () => void fitName(record.id).catch(() => null).then((file) => {
+      if (active) setName(file);
+    });
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+    };
+  }, [fitName, record.id, unsaved, tooShort]);
+
+  function hint() {
+    if (tooShort) return 'Rides under 30 seconds are not saved. You can still export this ride as a FIT file.';
+    if (unsaved) return 'This ride hasn\'t been saved. You can still export a copy.';
+    if (host.ios) return 'Share the FIT file from your device or find it in the Files app under Serpentine.';
+    if (!fitName || !dragFit) return 'Download the FIT file, then upload it manually. You can drag saved rides from the desktop app.';
+    if (name === null) return 'The saved FIT file is unavailable. Download a new copy to upload it.';
+    return null;
+  }
+
+  return (
+    <section className="s-share" aria-label="Share ride">
+      <header>
+        <h2>Share ride</h2>
+        <button className="btn" onClick={() => download(encodeFit(record), fitFileName(record), 'application/vnd.ant.fit')}>
+          {host.ios ? 'Share FIT file' : 'Download FIT file'}
+        </button>
+      </header>
+      {links.length > 0 && (
+        <div className="s-uploads">
+          <span>Open upload page</span>
+          {links.map(([key, label, url]) => (
+            <a key={key} className="btn ghost small" href={url} target="_blank" rel="noreferrer">
+              {label} <span aria-hidden="true">↗</span>
+            </a>
+          ))}
+        </div>
+      )}
+      {name && dragFit && !unsaved && !tooShort ? (
+        <div className="s-fit" draggable onDragStart={(event) => {
+          event.preventDefault();
+          void dragFit(record.id).catch(() => false).then((ok) => {
+            if (!ok) setName(null);
+          });
+        }}>
+          <svg width="16" height="24" viewBox="0 0 16 24" fill="currentColor" aria-hidden="true">
+            <circle cx="4" cy="4" r="2" /><circle cx="12" cy="4" r="2" />
+            <circle cx="4" cy="12" r="2" /><circle cx="12" cy="12" r="2" />
+            <circle cx="4" cy="20" r="2" /><circle cx="12" cy="20" r="2" />
+          </svg>
+          <div>
+            <b>Drag to upload</b>
+            <div>{name}</div>
+          </div>
+        </div>
+      ) : (
+        <p>{hint()}</p>
+      )}
+    </section>
   );
 }
 

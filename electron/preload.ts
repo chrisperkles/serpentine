@@ -42,6 +42,8 @@ function backup() {
 if (version !== null) {
   contextBridge.exposeInMainWorld('serpentineApp', {
     version,
+    fitName: (id: string) => ipcRenderer.invoke('ride:fit-name', id),
+    dragFit: (id: string) => ipcRenderer.invoke('ride:drag-fit', id),
     btPicked: (id: string, name: string, options: string) => ipcRenderer.send('bt:picked', id, name, options),
     btReconnect: (ids: string[]) => ipcRenderer.invoke('bt:reconnect', ids) as Promise<string[]>,
     btCancel: () => ipcRenderer.invoke('bt:cancel') as Promise<void>,

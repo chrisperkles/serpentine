@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { clearTileCache, tileCacheStats } from '../../geo/tileCache.ts';
 import { activeProfile, MAIN, removeProfile, switchProfile } from '../../sim/profiles.ts';
 import { openRidesFolder, type AppSettings } from '../../sim/storage.ts';
+import { uploadLinks } from '../activitySharing.ts';
 import { AccountCard } from './AccountCard.tsx';
 import { ReportProblem } from '../ReportProblem.tsx';
 import { DrivetrainSection } from './DrivetrainSection.tsx';
@@ -159,6 +160,17 @@ export function SettingsTab({
             </span>
             <input type="range" min={0} max={100} value={Math.round(settings[key] * 100)} onChange={(e) => set(key, Number(e.target.value) / 100)} />
             {note && <small>{note}</small>}
+          </label>
+        ))}
+      </section>
+
+      <section>
+        <h2>Activity sharing</h2>
+        <p className="muted small">Choose which upload links appear on your ride summary. You upload the file yourself.</p>
+        {uploadLinks.map(([key, name]) => (
+          <label className="toggle" key={key}>
+            <input type="checkbox" checked={settings[key]} onChange={(e) => set(key, e.target.checked)} />
+            <span>{name}</span>
           </label>
         ))}
       </section>

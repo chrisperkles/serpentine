@@ -1924,8 +1924,88 @@ h2 {
   margin-right: 4px;
 }
 
+.s-share {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 18px 20px;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.s-share header,
+.s-uploads {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.s-share header {
+  justify-content: space-between;
+}
+
+.s-uploads a {
+  text-decoration: none;
+}
+
+.s-fit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--ink);
+  border: 2px dashed var(--signal);
+  border-radius: 6px;
+  cursor: grab;
+  user-select: none;
+  overflow-wrap: anywhere;
+}
+
+.s-fit svg {
+  flex: none;
+}
+
+.s-fit svg,
+.s-fit b {
+  color: var(--signal);
+}
+
+.s-fit b {
+  font: 600 20px/1.3 var(--cond);
+}
+
+.s-fit:hover {
+  background: var(--ink-3);
+}
+
+.s-fit:active {
+  cursor: grabbing;
+}
+
+@media (max-width: 540px) {
+  .summary-inner {
+    padding-inline: 16px;
+  }
+
+  .s-share {
+    padding: 14px;
+  }
+
+  .s-uploads > span {
+    width: 100%;
+  }
+
+  .s-fit {
+    padding: 12px;
+    gap: 10px;
+  }
+}
+
 .s-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 14px;
 }
