@@ -404,6 +404,12 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   scripts that step a paused engine with `engine.frame(dt)` still get exactly dt. Where: `src/sim/clock.ts`,
   `App.tsx` (`SimClock`, the fallback timer), `Engine.frame(dt)` hands `live` to the frame callback;
   `scripts/test-session.ts`.
+- **"60 fps" was 48 on a 144 Hz screen, 45 at 90 Hz and 37.5 at 75 Hz.** The limit counted from the last frame drawn, so
+  what a wait ran over was lost each time. `adaptScale` took the missing frames for a slow computer and drew less sharply,
+  and the graphics test would have recommended 30 fps on a fast one. Fix: what a frame is late by comes off the next wait,
+  as long as it is less than one refresh (more is a busy computer). Screens at 60, 120 and 240 Hz draw the same frames as
+  before. Found by arithmetic, tested with simulated screens only. Where: `src/engine/frameLimit.ts`, `graphicsTest.ts`
+  (`late`), `scripts/test-graphics.ts`.
 
 - **Manhattan was built from Austrian farmhouses.** A route outside the Mediterranean box got the Alpine biome, so
   Central Park's skyline was white plaster blocks with red hip roofs, cut off at 80 m, plus spruces, cows, cars,
@@ -1163,6 +1169,10 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
 - **The rider sank into the road where a route leaves a stretch it rides twice** (Banff km 19.0, Sydney km 7.4 and 14.85):
   each pass is smoothed along its own way, and where they part they came out up to 1.3 m apart. Both passes now meet
   halfway, at crossings too. Where: `src/geo/crossings.ts`, `scripts/test-crossings.ts`.
+- **New elevation tiles made the ride hitch, at every graphics quality.** The junk filter sorted the neighbours of all 65,536
+  pixels of each tile on the main thread. It now sorts only where a neighbour is further away than the limit, with the same
+  result. If Beautiful and Fast drop the same frames, profile the CPU first. Where: `sanitize` in `src/geo/elevation.ts`,
+  `scripts/test-elevation.ts`.
 
 ## Rides and accounts
 

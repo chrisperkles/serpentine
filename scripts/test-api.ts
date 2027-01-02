@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
@@ -90,6 +91,30 @@ try {
     assert.equal((JSON.parse((await call('GET', '/api/rides')).text) as unknown[]).length, 2);
   });
 
+  // a script can't stand in for explorer.exe, so on Windows a person has to click the button
+  if (process.platform !== 'win32') {
+    await t("the rides folder opens with the system's own command", async () => {
+      const bin = join(data, 'bin');
+      const openedWith = (name: string) => join(data, `opened-with-${name}`);
+      mkdirSync(bin);
+      for (const name of ['open', 'xdg-open']) {
+        writeFileSync(join(bin, name), `#!/bin/sh\n[ "$1" = "${join(data, 'rides')}" ] && : > "${openedWith(name)}"\n`, { mode: 0o755 });
+      }
+      const path = process.env.PATH;
+      process.env.PATH = `${bin}:${path}`;
+      const [right, wrong] = process.platform === 'darwin' ? ['open', 'xdg-open'] : ['xdg-open', 'open'];
+      try {
+        assert.equal((await call('POST', '/api/open', page)).status, 200);
+        // the server doesn't wait for the command
+        for (let i = 0; i < 100 && !existsSync(openedWith(right)); i++) await new Promise((r) => setTimeout(r, 20));
+      } finally {
+        process.env.PATH = path;
+      }
+      assert.ok(existsSync(openedWith(right)), `${right} did not get the rides folder`);
+      assert.ok(!existsSync(openedWith(wrong)), `${wrong} was called`);
+    });
+  }
+
   await t('a rebound host name gets nothing', async () => {
     assert.equal((await call('GET', '/api/rides', { host: 'evil.example' })).status, 403);
   });
@@ -118,6 +143,27 @@ try {
     const r = await call('PUT', '/api/rides/test-ride-3', page, '{not json');
     assert.equal(r.status, 500);
     assert.deepEqual(JSON.parse(r.text), { error: 'Server error' });
+  });
+
+  await t('starts without IPv6, whichever way the system says so', async () => {
+    const listen = Server.prototype.listen;
+    // no ::1 address, or IPv6 switched off completely
+    for (const code of ['EADDRNOTAVAIL', 'EAFNOSUPPORT']) {
+      Server.prototype.listen = function (this: Server, ...args: unknown[]) {
+        if (args[1] !== '::1') return Reflect.apply(listen, this, args) as Server;
+        process.nextTick(() => this.emit('error', Object.assign(new Error(`listen ${code} ::1`), { code })));
+        return this;
+      };
+      try {
+        (await startServer(dist, PORT + 1)).close();
+      } finally {
+        Server.prototype.listen = listen;
+      }
+    }
+  });
+
+  await t('a port in use is still an error, with the code the app looks at', async () => {
+    await assert.rejects(startServer(dist, PORT), { code: 'EADDRINUSE' });
   });
 } finally {
   server.close();

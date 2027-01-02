@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { noteLines } from '../electron/notes.ts';
 import { compareVersions, newsSince, parseChangelog } from '../src/news.ts';
 
@@ -28,7 +29,9 @@ assert.deepEqual(noteLines('- **One** two\n- three'), ['One two', 'three']);
 assert.deepEqual(noteLines('<li>&lt;img src=x onerror=alert(1)&gt;</li>'), ['<img src=x onerror=alert(1)>'], 'text, shown with textContent');
 assert.deepEqual(noteLines(null), []);
 
-const notes = execFileSync(process.execPath, [new URL('release-notes.ts', import.meta.url).pathname, version], { encoding: 'utf8' });
+// not .pathname: on Windows that gives /C:/…
+const script = fileURLToPath(new URL('release-notes.ts', import.meta.url));
+const notes = execFileSync(process.execPath, [script, version], { encoding: 'utf8' });
 assert.equal(noteLines(notes, 99).length, entries.find((e) => e.version === version)!.items.length);
-assert.throws(() => execFileSync(process.execPath, [new URL('release-notes.ts', import.meta.url).pathname, '0.0.1'], { stdio: 'pipe' }));
+assert.throws(() => execFileSync(process.execPath, [script, '0.0.1'], { stdio: 'pipe' }));
 console.log('news: ok');

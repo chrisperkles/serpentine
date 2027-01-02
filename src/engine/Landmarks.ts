@@ -60,6 +60,8 @@ export function loadModel(name: string): Promise<THREE.Group> {
       return markShared(gltf.scene);
     });
     cache.set(name, p);
+    // A temporary download failure must not poison every later ride or test.
+    void p.catch(() => cache.delete(name));
   }
   return p;
 }
@@ -87,6 +89,7 @@ export class Landmarks extends WorldGroup {
     scene: RouteScene, frame: WorldFrame, groundAt: (x: number, z: number) => number, onRoad?: (x: number, z: number) => boolean,
     /** The route's heading in degrees (clockwise from north) at the nearest road point, or null off the road. */
     roadHeading?: (x: number, z: number) => number | null,
+    requireModels = false,
   ) {
     for (const p of scene.procedural ?? []) {
       const obj = makeLondonLandmark(p.kind);
@@ -144,6 +147,7 @@ export class Landmarks extends WorldGroup {
         });
         this.add(obj);
       } catch (e) {
+        if (requireModels) throw e;
         console.warn('landmark failed', p.model, e);
       }
     }

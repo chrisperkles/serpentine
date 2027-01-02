@@ -225,6 +225,7 @@ export async function loadOsmElements(
   route: Route,
   corridor: number,
   onProgress?: (done: number, total: number) => void,
+  requireBothBakes = false,
 ): Promise<OsmElement[]> {
   // presets ship with baked OSM data
   try {
@@ -237,15 +238,16 @@ export async function loadOsmElements(
         if (more.ok && more.headers.get('content-type')?.includes('json')) {
           const have = new Set(baked.map((e) => `${e.type}${e.id}`));
           for (const e of (await more.json()) as OsmElement[]) if (!have.has(`${e.type}${e.id}`)) baked.push(e);
-        }
-      } catch {
-        /* no extras */
+        } else if (requireBothBakes) throw new Error('Missing extra map data');
+      } catch (e) {
+        if (requireBothBakes) throw e;
       }
       return baked;
     }
-  } catch {
-    /* not baked */
+  } catch (e) {
+    if (requireBothBakes) throw e;
   }
+  if (requireBothBakes) throw new Error('Missing map data');
   const cacheKey = `osm:v2:${route.id}:${route.n}:${corridor}`;
   try {
     const cached = await get<OsmElement[]>(cacheKey);

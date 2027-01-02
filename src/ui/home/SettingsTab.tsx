@@ -24,11 +24,13 @@ const SOUND = [
 export function SettingsTab({
   settings,
   set,
+  onTest,
   onGuide,
   onNews,
 }: {
   settings: AppSettings;
   set: <K extends keyof AppSettings>(k: K, v: AppSettings[K]) => void;
+  onTest?: () => void;
   onGuide: () => void;
   onNews: () => void;
 }) {
@@ -109,6 +111,7 @@ export function SettingsTab({
 
       <section>
         <h2>World</h2>
+        {onTest && <p><button className="btn ghost small" onClick={onTest}>Test graphics</button></p>}
         <div className="segmented" role="radiogroup" aria-label="Graphics quality">
           {(['low', 'medium', 'high'] as const).map((q) => (
             <button key={q} role="radio" aria-checked={settings.quality === q} className={settings.quality === q ? 'on' : ''} onClick={() => set('quality', q)}>

@@ -136,8 +136,9 @@ async function fetchDem(z: number, x: number, y: number): Promise<Dem> {
  * (sea level where a whole patch is junk). NaN marks "no data" in a fine local tile and is left alone.
  * The cliff limit is never below 150 m, so retaining walls and rock steps in 1 m lidar stay (they are a few
  * metres high); it only scales up with the pixel at coarse zooms.
+ * Runs on the main thread for every tile that arrives during a ride, so ordinary ground must stay cheap.
  */
-function sanitize(data: Float32Array, z: number, y: number) {
+export function sanitize(data: Float32Array, z: number, y: number) {
   const N = DEM_SIZE;
   const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / 2 ** z)));
   const pixel = (40075016.7 * Math.cos(lat)) / 2 ** z / N;
@@ -152,7 +153,15 @@ function sanitize(data: Float32Array, z: number, y: number) {
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
       const i = r * N + c;
-      if (bad?.[i] || data[i] !== data[i]) continue;
+      const h = data[i];
+      if (bad?.[i] || h !== h) continue;
+      // The median is one of the neighbours: if none is over the limit away, neither is the median.
+      if (
+        r > 0 && c > 0 && r < N - 1 && c < N - 1 &&
+        !(Math.abs(data[i - N - 1] - h) > limit || Math.abs(data[i - N] - h) > limit || Math.abs(data[i - N + 1] - h) > limit ||
+          Math.abs(data[i - 1] - h) > limit || Math.abs(data[i + 1] - h) > limit ||
+          Math.abs(data[i + N - 1] - h) > limit || Math.abs(data[i + N] - h) > limit || Math.abs(data[i + N + 1] - h) > limit)
+      ) continue;
       near.length = 0;
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
