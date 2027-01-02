@@ -2,10 +2,10 @@
 // requests from other websites or rebound host names are turned away. Runs on its own port with a scratch
 // data folder, never the owner's ~/Documents/Serpentine or a running app's :5198.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 
 const data = mkdtempSync(join(tmpdir(), 'serpentine-api-'));
 // read by server/api.ts when it loads
@@ -92,19 +92,23 @@ try {
   if (process.platform !== 'win32') {
     await t("the rides folder opens with the system's own command", async () => {
       const bin = join(data, 'bin');
-      const opened = join(data, 'opened');
+      const openedWith = (name: string) => join(data, `opened-with-${name}`);
       mkdirSync(bin);
-      for (const name of ['open', 'xdg-open']) writeFileSync(join(bin, name), `#!/bin/sh\nprintf '%s' "${name} $1" > "${opened}"\n`, { mode: 0o755 });
+      for (const name of ['open', 'xdg-open']) {
+        writeFileSync(join(bin, name), `#!/bin/sh\n[ "$1" = "${join(data, 'rides')}" ] && : > "${openedWith(name)}"\n`, { mode: 0o755 });
+      }
       const path = process.env.PATH;
-      process.env.PATH = `${bin}${delimiter}${path}`;
+      process.env.PATH = `${bin}:${path}`;
+      const [right, wrong] = process.platform === 'darwin' ? ['open', 'xdg-open'] : ['xdg-open', 'open'];
       try {
         assert.equal((await call('POST', '/api/open', page)).status, 200);
         // the server doesn't wait for the command
-        for (let i = 0; i < 100 && !(existsSync(opened) && readFileSync(opened, 'utf8')); i++) await new Promise((r) => setTimeout(r, 20));
+        for (let i = 0; i < 100 && !existsSync(openedWith(right)); i++) await new Promise((r) => setTimeout(r, 20));
       } finally {
         process.env.PATH = path;
       }
-      assert.equal(readFileSync(opened, 'utf8'), `${process.platform === 'darwin' ? 'open' : 'xdg-open'} ${join(data, 'rides')}`);
+      assert.ok(existsSync(openedWith(right)), `${right} did not get the rides folder`);
+      assert.ok(!existsSync(openedWith(wrong)), `${wrong} was called`);
     });
   }
 
