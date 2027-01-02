@@ -11,6 +11,7 @@ import {
   VignetteEffect,
 } from 'postprocessing';
 import { host } from '../native/host.ts';
+import { FrameLimit } from './frameLimit.ts';
 import { lite, NearOnly, splitWide } from './lite.ts';
 import { N8AOPostPass } from 'n8ao';
 import { preloadDemBest } from '../geo/elevation.ts';
@@ -192,7 +193,7 @@ export class Engine {
   private fpsCap = 60;
   /** Battery saver: at most 30 fps, Beautiful drops to Balanced. */
   private saving = false;
-  private lastFrame = -Infinity;
+  private frameLimit = new FrameLimit();
   /** Scripted camera (flyover capture): replaces the rig's camera each frame. */
   cameraOverride: ((cam: THREE.PerspectiveCamera) => void) | null = null;
 
@@ -1245,9 +1246,7 @@ export class Engine {
 
   private loop = (now = performance.now()) => {
     this.raf = requestAnimationFrame(this.loop);
-    // 2 ms of slack so a 60 fps cap on a 120 Hz display renders every second frame, not every third
-    if (now - this.lastFrame < 1000 / this.maxFps - 2) return;
-    this.lastFrame = now;
+    if (!this.frameLimit.due(now, this.maxFps)) return;
     this.clock.update();
     if (this.paused) return;
     const took = this.clock.getDelta();

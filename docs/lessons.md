@@ -404,6 +404,12 @@ symptom (what it looked like), cause, fix and where. Newest at the bottom of eac
   scripts that step a paused engine with `engine.frame(dt)` still get exactly dt. Where: `src/sim/clock.ts`,
   `App.tsx` (`SimClock`, the fallback timer), `Engine.frame(dt)` hands `live` to the frame callback;
   `scripts/test-session.ts`.
+- **"60 fps" was 48 on a 144 Hz screen, 45 at 90 Hz and 37.5 at 75 Hz.** The limit counted from the last frame drawn, so
+  what a wait ran over was lost each time. `adaptScale` took the missing frames for a slow computer and drew less sharply,
+  and the graphics test would have recommended 30 fps on a fast one. Fix: what a frame is late by comes off the next wait,
+  as long as it is less than one refresh (more is a busy computer). Screens at 60, 120 and 240 Hz draw the same frames as
+  before. Found by arithmetic, tested with simulated screens only. Where: `src/engine/frameLimit.ts`, `graphicsTest.ts`
+  (`late`), `scripts/test-graphics.ts`.
 
 - **Manhattan was built from Austrian farmhouses.** A route outside the Mediterranean box got the Alpine biome, so
   Central Park's skyline was white plaster blocks with red hip roofs, cut off at 80 m, plus spruces, cows, cars,

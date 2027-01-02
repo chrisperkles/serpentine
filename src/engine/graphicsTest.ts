@@ -12,8 +12,9 @@ type Target = 60 | 30;
 
 function measure(preset: Preset, frameRate: Target, intervals: number[]) {
   const fps = 1000 * intervals.length / intervals.reduce((sum, ms) => sum + ms, 0);
-  // Allow half a frame for timing jitter. A missed refresh at the target rate still counts.
-  const late = intervals.filter(ms => ms > 1500 / frameRate).length / intervals.length;
+  // 60 fps on a 72 or 75 Hz screen leaves out a refresh now and then: up to 28 ms between frames, and nobody is slow.
+  // A missed refresh on a 60 Hz screen (33 ms at 60, 50 ms at 30) still counts.
+  const late = intervals.filter(ms => ms > 1000 / frameRate + 12).length / intervals.length;
   return { ...preset, frameRate, fps, late, steady: fps >= frameRate * 0.95 && late <= 0.05 };
 }
 
