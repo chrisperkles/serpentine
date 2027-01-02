@@ -2,10 +2,11 @@
 
 Counted once a day by `scripts/stats.mjs` from what GitHub publishes. The app reports nothing.
 
-**62 downloads** of the Mac app so far.
+**64 downloads** of the Mac app so far.
 
 | Day | New downloads | Updates | App looked for an update | Visitors | Page views | Stars |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2027-01-01 | 2 | 0 | 0 | – | – | 12 |
 | 2026-12-31 | 8 | 4 | 5 | – | – | 11 |
 | 2026-12-30 | 3 | 0 | 1 | – | – | 11 |
 | 2026-12-29 | 9 | 6 | 10 | – | – | 11 |
@@ -18,7 +19,7 @@ used. Visitors are people on the GitHub page, not on the website. Days are UTC. 
 
 | Version | Downloads | Updates | Looked for an update |
 | --- | ---: | ---: | ---: |
-| 1.3.1 | 8 | 3 | 3 |
+| 1.3.1 | 10 | 3 | 3 |
 | 1.3.0 | 6 | 5 | 9 |
 | 1.2.0 | 13 | 3 | 6 |
 | 1.1.5 | 5 | 6 | 34 |
