@@ -1,20 +1,13 @@
-# Builds the Mac, Windows, iPhone and iPad apps, unsigned, when a pull request touches what goes into their shells. It only
-# shows that they still build: nothing is uploaded, and nobody rides them here. Linux has its own in linux-release.yml.
-# Pull requests that touch none of these paths skip this, so don't make it a required check.
+# Builds the Mac, Windows, Linux, iPhone and iPad apps, unsigned, when a pull request touches what goes into their shells. It
+# only shows that they still build: nothing is uploaded, and nobody rides them here. Releases: linux-release.yml for Linux,
+# scripts/release-app.sh for the Mac.
+#
+# It starts for every pull request, because `main` requires the last job, "apps": a workflow that GitHub skips because of
+# `paths` never reports, and the pull request would wait forever. Which files count is decided in the first job.
 name: Apps
 
 on:
   pull_request:
-    paths:
-      - .github/workflows/apps.yml
-      - capacitor.config.ts
-      - electron/**
-      - electron-builder.yml
-      - ios/**
-      - package.json
-      - package-lock.json
-      - server/**
-      - src/native/**
 
 permissions:
   contents: read
@@ -24,7 +17,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.files.outputs.apps }}
+    steps:
+      # the pull request merged into main, and its parents: the first one is main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: files
+        shell: bash
+        run: |
+          # a file moved out of one of these folders counts too, so no renames
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if grep -E '^(electron/|ios/|server/|src/native/|\.github/workflows/(apps|linux-release)\.yml$|capacitor\.config\.ts$|electron-builder\.yml$|package(-lock)?\.json$|scripts/release-app\.sh$)' <<<"$files"; then
+            echo "apps=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "Nothing that goes into the apps' shells."
+            echo "apps=false" >>"$GITHUB_OUTPUT"
+          fi
+
   desktop:
+    needs: changes
+    if: needs.changes.outputs.apps == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +57,10 @@ jobs:
             os: windows-latest
             build: npm run app:dist:win
             app: dist-app/win-unpacked/Serpentine.exe
+          - name: Linux
+            os: ubuntu-latest
+            build: npm run app:dist:linux
+            app: dist-app/Serpentine-*-linux-x86_64.AppImage dist-app/latest-linux.yml
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -54,10 +77,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: ${{ matrix.build }}
-      - run: test -s "${{ matrix.app }}"
+      - name: The app is there
+        run: for file in ${{ matrix.app }}; do test -s "$file" || exit 1; done
 
   ios:
     name: iPhone and iPad
+    needs: changes
+    if: needs.changes.outputs.apps == 'true'
     # the app needs the iOS 27 SDK and Swift tools 6.4
     runs-on: xcode-27
     timeout-minutes: 30
@@ -80,3 +106,22 @@ jobs:
           xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug
           -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" -quiet
           CODE_SIGNING_ALLOWED=NO
+
+  # The one check that `main` requires: green when every app built, or when none had to.
+  apps:
+    needs: [changes, desktop, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.apps }}
+          DESKTOP: ${{ needs.desktop.result }}
+          IOS: ${{ needs.ios.result }}
+        run: |
+          echo "needed: $NEEDED, desktop: $DESKTOP, iPhone and iPad: $IOS"
+          test "$CHANGES" = success
+          if [ "$NEEDED" = false ]; then exit 0; fi
+          test "$DESKTOP" = success
+          test "$IOS" = success
