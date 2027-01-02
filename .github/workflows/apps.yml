@@ -1,0 +1,82 @@
+# Builds the Mac, Windows, iPhone and iPad apps, unsigned, when a pull request touches what goes into their shells. It only
+# shows that they still build: nothing is uploaded, and nobody rides them here. Linux has its own in linux-release.yml.
+# Pull requests that touch none of these paths skip this, so don't make it a required check.
+name: Apps
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/apps.yml
+      - capacitor.config.ts
+      - electron/**
+      - electron-builder.yml
+      - ios/**
+      - package.json
+      - package-lock.json
+      - server/**
+      - src/native/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the Mac app's icon needs actool from Xcode 26 or later (electron/after-pack.cjs)
+          - name: Mac
+            os: xcode-27
+            build: npm run app:dist -- --dir -c.mac.identity=null -c.mac.notarize=false
+            app: dist-app/mac-arm64/Serpentine.app/Contents/MacOS/Serpentine
+          - name: Windows
+            os: windows-latest
+            build: npm run app:dist:win
+            app: dist-app/win-unpacked/Serpentine.exe
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: ${{ matrix.build }}
+      - run: test -s "${{ matrix.app }}"
+
+  ios:
+    name: iPhone and iPad
+    # the app needs the iOS 27 SDK and Swift tools 6.4
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run ios:sync
+      - name: The Xcode project in Git knows every plugin in package.json
+        run: git diff --exit-code ios
+      - name: Build for the simulator
+        run: >-
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" -quiet
+          CODE_SIGNING_ALLOWED=NO

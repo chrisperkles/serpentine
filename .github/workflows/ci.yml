@@ -1,5 +1,6 @@
-# Typecheck, unit tests and a production build on every push to main and every pull request.
-# The Electron binary is not needed for any of it, so the install skips its download.
+# Typecheck, unit tests and a production build on every push to main and every pull request, on the three systems people
+# ride and develop on. The Electron binary is not needed for any of it, so the install skips its download.
+# The apps themselves are built in apps.yml and linux-release.yml.
 name: CI
 
 on:
@@ -10,9 +11,20 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request replaces the run before it; every commit on main keeps its own
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      # what breaks on one system says nothing about the others
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

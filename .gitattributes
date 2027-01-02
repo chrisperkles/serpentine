@@ -1,0 +1,6 @@
+# The same line endings on every system. Git on Windows would otherwise turn them into CRLF, and the next person's diff
+# shows every line as changed.
+* text=auto eol=lf
+# cmd.exe wants its own
+*.cmd text eol=crlf
+*.bat text eol=crlf
