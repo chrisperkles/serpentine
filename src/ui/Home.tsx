@@ -1,3 +1,5 @@
+import type { Engine } from '../engine/Engine.ts';
+import { GraphicsTest } from './GraphicsTest.tsx';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { parseGpx } from '../geo/gpx.ts';
 import type { RouteData } from '../geo/route.ts';
@@ -61,6 +63,7 @@ function store(key: string, v: string) {
 }
 
 export function Home({
+  testEngine, onTesting,
   settings,
   onSettings,
   onStart,
@@ -74,6 +77,8 @@ export function Home({
   queue,
   onQueue,
 }: {
+  testEngine: Engine | null;
+  onTesting: (running: boolean) => void;
   settings: AppSettings;
   onSettings: (s: AppSettings) => void;
   onStart: (r: StartRequest) => void;
@@ -104,6 +109,7 @@ export function Home({
   const [welcome, setWelcome] = useState(needsWelcome);
   // the guide follows the welcome; after an update, what it brought
   const [tour, setTour] = useState(false);
+  const [offerTest, setOfferTest] = useState(() => welcome || stored<string>('serpentine.offerGraphics', 'no') === 'yes');
   const [news, setNews] = useState(() => (welcome ? [] : unseenNews()));
   const startTour = () => {
     onTab('ride');
@@ -278,7 +284,7 @@ export function Home({
           />
         )}
         {tab === 'history' && <History embedded onBack={() => onTab('ride')} onOpen={onOpenRide} />}
-        {tab === 'settings' && <SettingsTab settings={settings} set={set} onGuide={startTour} onNews={() => setNews(latestNews())} />}
+        {tab === 'settings' && <SettingsTab onTest={testEngine ? () => setOfferTest(true) : undefined} settings={settings} set={set} onGuide={startTour} onNews={() => setNews(latestNews())} />}
       </div>
 
       {devicesOpen && (
@@ -313,6 +319,7 @@ export function Home({
         <Welcome
           settings={settings}
           onJoined={() => {
+            if (testEngine) store('serpentine.offerGraphics', 'yes');
             markWelcomed();
             markNewsSeen();
             // everything reads the riders that came in, and asks who's riding if there are several
@@ -324,6 +331,14 @@ export function Home({
             markNewsSeen();
             setWelcome(false);
             startTour();
+          }}
+        />
+      )}
+      {offerTest && testEngine && !welcome && !tour && !picker && !devicesOpen && !invite && (
+        <GraphicsTest engine={testEngine} settings={settings} onSettings={onSettings} onTesting={onTesting}
+          onClose={() => {
+            setOfferTest(false);
+            store('serpentine.offerGraphics', 'no');
           }}
         />
       )}

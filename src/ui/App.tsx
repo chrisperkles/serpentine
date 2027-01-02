@@ -75,6 +75,12 @@ const GROUP_COUNTDOWN = 10;
 /** Started by a test URL (?ride=…): no unload prompt and no unfinished-ride card. */
 const TEST_START = new URLSearchParams(location.search).has('ride');
 
+function supportsGraphicsTest() {
+  // iPad Safari can identify itself as a Mac.
+  const ipad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  return !host.ios && !ipad && /^(Linux|Mac)/.test(navigator.platform) && !/Android|iPhone|iPad|CrOS/.test(navigator.userAgent);
+}
+
 function stoppedAt(t: number): string {
   const d = new Date(t);
   const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -98,6 +104,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [unfinished, setUnfinished] = useState<UnfinishedRide | null>(null);
+  const [testing, setTesting] = useState(false);
   const battery = useBattery();
   const onBattery = !!battery && !battery.charging;
   const lastStart = useRef<StartRequest | null>(null);
@@ -150,12 +157,12 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    engine?.setQuality(settings.quality);
-  }, [engine, settings.quality]);
+    if (!testing) engine?.setQuality(settings.quality);
+  }, [engine, settings.quality, testing]);
 
   useEffect(() => {
-    engine?.setFastFxaa(settings.fastFxaa);
-  }, [engine, settings.fastFxaa]);
+    if (!testing) engine?.setFastFxaa(settings.fastFxaa);
+  }, [engine, settings.fastFxaa, testing]);
 
   // sync between devices (src/sync): never while a ride loads or runs. What comes in may be the rider's settings.
   useEffect(() => {
@@ -187,9 +194,9 @@ export function App() {
   }, [screen, summaryGroup]);
 
   useEffect(() => {
-    engine?.setFrameCap(settings.frameRate);
-    engine?.setBatterySaver(settings.batterySaver && onBattery);
-  }, [engine, settings.frameRate, settings.batterySaver, onBattery]);
+    if (!testing) engine?.setFrameCap(settings.frameRate);
+    engine?.setBatterySaver(!testing && settings.batterySaver && onBattery);
+  }, [engine, settings.frameRate, settings.batterySaver, onBattery, testing]);
 
   // a ride that never reached "End ride" (battery, crash, reload): Home offers to carry on, save or discard it
   useEffect(() => {
@@ -791,6 +798,8 @@ export function App() {
       {screen === 'home' && (
         <>
           <Home
+            testEngine={!TEST_START && supportsGraphicsTest() ? engine : null}
+            onTesting={setTesting}
             settings={settings}
             onSettings={updateSettings}
             onStart={(r) => void start(r)}
