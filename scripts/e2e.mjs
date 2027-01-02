@@ -103,7 +103,7 @@ await page.waitForSelector('.summary');
 step('summary visible');
 await page.waitForTimeout(800);
 await page.screenshot({ path: 'shots/e2e-summary.png' });
-const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download \.fit/ }).click()]);
+const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download FIT file', exact: true }).click()]);
 const path = `shots/${dl.suggestedFilename()}`;
 await dl.saveAs(path);
 step(`downloaded ${path}`);

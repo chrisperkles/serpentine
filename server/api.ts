@@ -3,7 +3,7 @@
 // can be dragged straight into Strava.
 
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -28,6 +28,19 @@ function readIndex(): IndexEntry[] {
     return JSON.parse(readFileSync(INDEX, 'utf8')) as IndexEntry[];
   } catch {
     return [];
+  }
+}
+
+/** Only the desktop process needs the path. The page supplies a ride id, never a path. */
+export function savedFit(id: string): string | null {
+  if (typeof id !== 'string' || !safeId(id)) return null;
+  try {
+    const file = readIndex().find((entry) => entry.id === id)?.file;
+    if (!file || !/^[a-z0-9_-]+$/i.test(file)) return null;
+    const path = resolve(RIDES, `${file}.fit`);
+    return lstatSync(path).isFile() ? path : null;
+  } catch {
+    return null;
   }
 }
 
